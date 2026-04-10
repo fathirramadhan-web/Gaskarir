@@ -1,0 +1,88 @@
+import { createClient } from '@/lib/supabase/server'
+import type { UpdateProfileDTO, Database } from '@/types'
+
+type ProfileRow = Database['public']['Tables']['profiles']['Row']
+
+export class ProfileService {
+  /**
+   * Get profile for the specified user
+   */
+  static async getProfile(userId: string): Promise<ProfileRow> {
+    const supabase = await createClient()
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabase as any)
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single()
+
+    if (error) throw error
+    if (!data) throw new Error('Profile not found')
+    return data as ProfileRow
+  }
+
+  /**
+   * Update profile for the specified user
+   */
+  static async updateProfile(userId: string, updates: UpdateProfileDTO): Promise<ProfileRow> {
+    const supabase = await createClient()
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabase as any)
+      .from('profiles')
+      .update({
+        full_name: updates.fullName,
+        avatar_url: updates.avatarUrl,
+        preferred_language: updates.preferredLanguage,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId)
+      .select()
+      .single()
+
+    if (error) throw error
+    if (!data) throw new Error('Profile not found')
+    return data as ProfileRow
+  }
+
+  /**
+   * Increment session count and update streak
+   */
+  static async recordSession(userId: string): Promise<ProfileRow> {
+    const supabase = await createClient()
+
+    // Get current profile to calculate streak
+    const profile = await this.getProfile(userId)
+    const now = new Date()
+    const lastSession = profile.last_session_at
+      ? new Date(profile.last_session_at)
+      : null
+
+    let newStreak = 1
+    if (lastSession) {
+      const diffHours =
+        (now.getTime() - lastSession.getTime()) / (1000 * 60 * 60)
+      if (diffHours < 48) {
+        newStreak = profile.current_streak + 1
+      }
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabase as any)
+      .from('profiles')
+      .update({
+        total_sessions: profile.total_sessions + 1,
+        current_streak: newStreak,
+        last_session_at: now.toISOString(),
+        updated_at: now.toISOString(),
+      })
+      .eq('id', userId)
+      .select()
+      .single()
+
+    if (error) throw error
+    if (!data) throw new Error('Profile not found')
+    return data as ProfileRow
+  }
+}
