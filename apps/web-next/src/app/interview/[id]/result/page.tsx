@@ -1,38 +1,84 @@
 'use client'
 
 import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import { useResult, useInterview } from '@/hooks/use-api'
 import styles from './result.module.css'
 
-// Mock data — will be replaced with API calls
-const result = {
-  overallScore: 76,
-  star: [
-    { letter: 'S', label: 'Situation', score: 82, bg: 'var(--color-primary-container)' },
-    { letter: 'T', label: 'Task', score: 70, bg: 'var(--color-secondary-container)' },
-    { letter: 'A', label: 'Action', score: 78, bg: 'var(--color-tertiary-container)' },
-    { letter: 'R', label: 'Result', score: 74, bg: 'var(--color-green)' },
-  ],
-  skills: [
-    { name: 'Komunikasi', score: 81, color: 'var(--color-primary-container)' },
-    { name: 'Problem Solving', score: 73, color: 'var(--color-secondary-container)' },
-    { name: 'Leadership', score: 69, color: 'var(--color-tertiary-container)' },
-    { name: 'Adaptasi', score: 78, color: 'var(--color-green)' },
-  ],
-  speech: {
-    fillerWords: { level: 'Medium', color: 'var(--color-secondary-container)' },
-    pacing: { level: 'Optimal', color: 'var(--color-green)' },
-  },
-  summary: 'Kandidat menunjukkan performa cukup baik dalam sesi wawancara ini. Struktur jawaban menggunakan metode STAR perlu diperkuat, terutama pada bagian Task dan Result.',
-  feedback: [
-    { priority: 1, title: 'Perkuat Struktur STAR', desc: 'Pastikan setiap jawaban memiliki Situation, Task, Action, dan Result yang jelas dan terukur.', category: 'structure' },
-    { priority: 2, title: 'Kurangi Kata Pengisi', desc: 'Latihan jeda 2 detik daripada menggunakan kata "um" atau "eh" saat berpikir.', category: 'communication' },
-    { priority: 3, title: 'Jelaskan Dampak Konkret', desc: 'Sertakan angka atau metrik konkret untuk menunjukkan dampak dari tindakan yang kamu ambil.', category: 'content' },
+// Fallback for when Supabase is not connected
+const FALLBACK_RESULT = {
+  overall_score: 76,
+  situation_score: 82,
+  task_score: 70,
+  action_score: 78,
+  result_score: 74,
+  communication_score: 81,
+  problem_solving_score: 73,
+  leadership_score: 69,
+  adaptability_score: 78,
+  filler_words_level: 'medium',
+  pacing_level: 'optimal',
+  ai_summary: 'Kandidat menunjukkan performa cukup baik dalam sesi wawancara ini. Struktur jawaban menggunakan metode STAR perlu diperkuat, terutama pada bagian Task dan Result.',
+  feedback_items: [
+    { id: '1', priority: 1, title: 'Perkuat Struktur STAR', description: 'Pastikan setiap jawaban memiliki Situation, Task, Action, dan Result yang jelas dan terukur.', category: 'structure' },
+    { id: '2', priority: 2, title: 'Kurangi Kata Pengisi', description: 'Latihan jeda 2 detik daripada menggunakan kata "um" atau "eh" saat berpikir.', category: 'communication' },
+    { id: '3', priority: 3, title: 'Jelaskan Dampak Konkret', description: 'Sertakan angka atau metrik konkret untuk menunjukkan dampak dari tindakan yang kamu ambil.', category: 'content' },
   ],
 }
 
-const priorityColors = ['var(--color-error-container)', 'var(--color-secondary-container)', 'var(--color-tertiary-container)']
+const priorityColors = ['var(--color-error-container)', 'var(--color-secondary-container)', 'var(--color-tertiary-container)', 'var(--color-green)']
+
+function getLevelLabel(level: string) {
+  switch (level) {
+    case 'low': return 'Rendah'
+    case 'medium': return 'Sedang'
+    case 'high': return 'Tinggi'
+    case 'slow': return 'Lambat'
+    case 'optimal': return 'Optimal'
+    case 'fast': return 'Cepat'
+    default: return level
+  }
+}
+
+function getLevelColor(level: string) {
+  switch (level) {
+    case 'low': return 'var(--color-green)'
+    case 'medium': return 'var(--color-secondary-container)'
+    case 'high': return 'var(--color-error-container)'
+    case 'slow': return 'var(--color-tertiary-container)'
+    case 'optimal': return 'var(--color-green)'
+    case 'fast': return 'var(--color-secondary-container)'
+    default: return 'var(--surface-container)'
+  }
+}
 
 export default function InterviewResultPage() {
+  const params = useParams()
+  const id = params.id as string
+
+  const { data: apiResult } = useResult(id)
+  const { data: interview } = useInterview(id)
+
+  const result = apiResult || FALLBACK_RESULT
+
+  const star = [
+    { letter: 'S', label: 'Situation', score: result.situation_score, bg: 'var(--color-primary-container)' },
+    { letter: 'T', label: 'Task', score: result.task_score, bg: 'var(--color-secondary-container)' },
+    { letter: 'A', label: 'Action', score: result.action_score, bg: 'var(--color-tertiary-container)' },
+    { letter: 'R', label: 'Result', score: result.result_score, bg: 'var(--color-green)' },
+  ]
+
+  const skills = [
+    { name: 'Komunikasi', score: result.communication_score, color: 'var(--color-primary-container)' },
+    { name: 'Problem Solving', score: result.problem_solving_score, color: 'var(--color-secondary-container)' },
+    { name: 'Leadership', score: result.leadership_score, color: 'var(--color-tertiary-container)' },
+    { name: 'Adaptasi', score: result.adaptability_score, color: 'var(--color-green)' },
+  ]
+
+  const subtitle = interview
+    ? `${interview.job_title}${interview.company_name ? ' • ' + interview.company_name : ''}`
+    : 'Software Engineer • Tokopedia'
+
   return (
     <div className={styles.page}>
       {/* ─── Top Bar ─── */}
@@ -48,13 +94,13 @@ export default function InterviewResultPage() {
         {/* ─── Score Hero ─── */}
         <div className={styles.scoreHero}>
           <div className={styles.scoreCircle}>
-            <span className={styles.scoreNumber}>{result.overallScore}</span>
+            <span className={styles.scoreNumber}>{result.overall_score}</span>
             <span className={styles.scoreMax}>/100</span>
           </div>
           <div className={styles.heroContent}>
             <h1 className={styles.heroTitle}>Hasil Wawancara</h1>
-            <p className={styles.heroSub}>Software Engineer • Tokopedia • 10 Apr 2024</p>
-            <p className={styles.summaryText}>{result.summary}</p>
+            <p className={styles.heroSub}>{subtitle}</p>
+            <p className={styles.summaryText}>{result.ai_summary || 'Analisis akan tersedia setelah AI memproses jawaban Anda.'}</p>
           </div>
         </div>
 
@@ -64,7 +110,7 @@ export default function InterviewResultPage() {
           Analisis STAR
         </h2>
         <div className={styles.starGrid}>
-          {result.star.map((s) => (
+          {star.map((s) => (
             <div key={s.letter} className={styles.starCard} style={{ background: s.bg }}>
               <p className={styles.starLetter}>{s.letter}</p>
               <p className={styles.starLabel}>{s.label}</p>
@@ -79,7 +125,7 @@ export default function InterviewResultPage() {
           Skill Radar
         </h2>
         <div className={styles.skillsPanel}>
-          {result.skills.map((skill) => (
+          {skills.map((skill) => (
             <div key={skill.name} className={styles.skillRow}>
               <span className={styles.skillName}>{skill.name}</span>
               <div className={styles.skillBarTrack}>
@@ -96,22 +142,22 @@ export default function InterviewResultPage() {
           Analisis Bicara
         </h2>
         <div className={styles.speechGrid}>
-          <div className={styles.speechCard} style={{ background: result.speech.fillerWords.color }}>
+          <div className={styles.speechCard} style={{ background: getLevelColor(result.filler_words_level) }}>
             <div className={styles.speechIcon} style={{ background: '#fff' }}>
               <span className="material-symbols-outlined">hearing</span>
             </div>
             <div>
               <p className={styles.speechLabel}>Kata Pengisi</p>
-              <p className={styles.speechValue}>{result.speech.fillerWords.level}</p>
+              <p className={styles.speechValue}>{getLevelLabel(result.filler_words_level)}</p>
             </div>
           </div>
-          <div className={styles.speechCard} style={{ background: result.speech.pacing.color }}>
+          <div className={styles.speechCard} style={{ background: getLevelColor(result.pacing_level) }}>
             <div className={styles.speechIcon} style={{ background: '#fff' }}>
               <span className="material-symbols-outlined">speed</span>
             </div>
             <div>
               <p className={styles.speechLabel}>Kecepatan Bicara</p>
-              <p className={styles.speechValue}>{result.speech.pacing.level}</p>
+              <p className={styles.speechValue}>{getLevelLabel(result.pacing_level)}</p>
             </div>
           </div>
         </div>
@@ -122,14 +168,14 @@ export default function InterviewResultPage() {
           Saran Peningkatan
         </h2>
         <div className={styles.feedbackList}>
-          {result.feedback.map((fb, i) => (
-            <div key={fb.priority} className={styles.feedbackCard}>
-              <div className={styles.feedbackPriority} style={{ background: priorityColors[i] }}>
+          {result.feedback_items.map((fb, i) => (
+            <div key={fb.id} className={styles.feedbackCard}>
+              <div className={styles.feedbackPriority} style={{ background: priorityColors[i % priorityColors.length] }}>
                 {fb.priority}
               </div>
               <div className={styles.feedbackContent}>
                 <h4 className={styles.feedbackTitle}>{fb.title}</h4>
-                <p className={styles.feedbackDesc}>{fb.desc}</p>
+                <p className={styles.feedbackDesc}>{fb.description}</p>
                 <span className={styles.feedbackCategory}>{fb.category}</span>
               </div>
             </div>

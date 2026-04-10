@@ -1,0 +1,183 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import type { UserStats } from '@/types'
+
+/**
+ * Generic fetch hook with loading/error states
+ */
+function useApi<T>(url: string | null, deps: unknown[] = []) {
+  const [data, setData] = useState<T | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchData = useCallback(async () => {
+    if (!url) { setLoading(false); return }
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(url)
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Request failed')
+      setData(json.data)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unknown error')
+    } finally {
+      setLoading(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, ...deps])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  return { data, loading, error, refetch: fetchData }
+}
+
+/**
+ * Fetch dashboard stats
+ */
+export function useDashboardStats() {
+  return useApi<UserStats>('/api/analytics?type=stats')
+}
+
+/**
+ * Fetch score history for charts
+ */
+export function useScoreHistory(limit = 20) {
+  return useApi<Array<{ overall_score: number; created_at: string }>>(
+    `/api/analytics?type=history&limit=${limit}`
+  )
+}
+
+/**
+ * Fetch recent interview sessions
+ */
+export function useRecentSessions(limit = 10) {
+  return useApi<Array<{
+    id: string
+    job_title: string
+    company_name: string | null
+    industry: string
+    status: string
+    created_at: string
+  }>>(`/api/analytics?type=recent&limit=${limit}`)
+}
+
+/**
+ * Fetch all interviews
+ */
+export function useInterviews() {
+  return useApi<Array<{
+    id: string
+    job_title: string
+    company_name: string | null
+    industry: string
+    status: string
+    created_at: string
+    question_count: number
+  }>>('/api/interviews')
+}
+
+/**
+ * Fetch single interview details
+ */
+export function useInterview(id: string | null) {
+  return useApi<{
+    id: string
+    job_title: string
+    company_name: string | null
+    industry: string
+    interview_type: string
+    status: string
+    question_count: number
+    current_question: number
+  }>(id ? `/api/interviews/${id}` : null)
+}
+
+/**
+ * Fetch questions for an interview
+ */
+export function useQuestions(interviewId: string | null) {
+  return useApi<Array<{
+    id: string
+    question_order: number
+    question_text: string
+    question_type: string
+  }>>(interviewId ? `/api/interviews/${interviewId}/questions` : null)
+}
+
+/**
+ * Fetch result for an interview
+ */
+export function useResult(interviewId: string | null) {
+  return useApi<{
+    id: string
+    overall_score: number
+    situation_score: number
+    task_score: number
+    action_score: number
+    result_score: number
+    communication_score: number
+    problem_solving_score: number
+    leadership_score: number
+    adaptability_score: number
+    filler_words_level: string
+    pacing_level: string
+    skill_radar: Record<string, number> | null
+    ai_summary: string | null
+    feedback_items: Array<{
+      id: string
+      priority: number
+      title: string
+      description: string
+      category: string
+    }>
+  }>(interviewId ? `/api/interviews/${interviewId}/result` : null)
+}
+
+/**
+ * Submit an answer (imperative, not a hook)
+ */
+export async function submitAnswer(
+  interviewId: string,
+  questionId: string,
+  transcript: string,
+  durationSeconds?: number
+) {
+  const res = await fetch(`/api/interviews/${interviewId}/answers`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ questionId, transcript, durationSeconds }),
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to submit answer')
+  return json.data
+}
+
+/**
+ * Generate result for a completed interview (imperative)
+ */
+export async function generateResult(interviewId: string) {
+  const res = await fetch(`/api/interviews/${interviewId}/result`, {
+    method: 'POST',
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to generate result')
+  return json.data
+}
+
+/**
+ * Start an interview (imperative)
+ */
+export async function startInterview(interviewId: string) {
+  const res = await fetch(`/api/interviews/${interviewId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'in_progress', startedAt: new Date().toISOString() }),
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to start interview')
+  return json.data
+}

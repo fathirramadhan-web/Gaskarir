@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
+import { generateInterviewQuestions } from './ai.service'
 import type { GenerateQuestionsDTO, Database } from '@/types'
 
 type QuestionRow = Database['public']['Tables']['questions']['Row']
@@ -23,13 +24,12 @@ export class QuestionService {
   }
 
   /**
-   * Generate interview questions using AI.
+   * Generate interview questions using Gemini AI.
    *
    * Uses the admin client because questions are written by the system,
    * not the user — RLS blocks regular user inserts on questions.
    *
-   * TODO: Replace placeholder questions with actual AI-generated content
-   * when an AI provider is integrated.
+   * Falls back to placeholder questions if AI fails or GEMINI_API_KEY is missing.
    */
   static async generateQuestions(
     interviewId: string,
@@ -37,7 +37,29 @@ export class QuestionService {
   ): Promise<QuestionRow[]> {
     const supabase = createAdminClient()
 
-    const questions = this.getPlaceholderQuestions(dto)
+    let questions: { text: string; type: string }[]
+
+    // Try AI-generated questions first
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        questions = await generateInterviewQuestions({
+          jobTitle: dto.jobTitle,
+          industry: dto.industry,
+          seniorityLevel: dto.interviewType === 'technical' ? 'mid' : 'junior',
+          jobDescription: dto.jobDescription,
+          resumeText: dto.resumeText,
+          questionCount: dto.questionCount,
+          interviewType: dto.interviewType,
+        })
+        console.log(`[AI] Generated ${questions.length} questions for ${dto.jobTitle}`)
+      } catch (err) {
+        console.warn('[AI] Failed to generate questions, using fallback:', err)
+        questions = this.getPlaceholderQuestions(dto)
+      }
+    } else {
+      console.log('[AI] GEMINI_API_KEY not set, using placeholder questions')
+      questions = this.getPlaceholderQuestions(dto)
+    }
 
     const insertData = questions.map((q, index) => ({
       interview_id: interviewId,
@@ -57,7 +79,7 @@ export class QuestionService {
   }
 
   /**
-   * Placeholder questions until AI integration is complete
+   * Placeholder questions — fallback when AI is not available
    */
   private static getPlaceholderQuestions(
     dto: GenerateQuestionsDTO

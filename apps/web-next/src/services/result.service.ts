@@ -1,11 +1,15 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { AnswerService } from './answer.service'
+import { InterviewService } from './interview.service'
+import { QuestionService } from './question.service'
+import { analyzeInterviewAnswers } from './ai.service'
 import type { Database } from '@/types'
 
 type ResultRow = Database['public']['Tables']['results']['Row']
 type FeedbackItemRow = Database['public']['Tables']['feedback_items']['Row']
 type AnswerRow = Database['public']['Tables']['answers']['Row']
+type QuestionRow = Database['public']['Tables']['questions']['Row']
 
 interface ResultWithFeedback extends ResultRow {
   feedback_items: FeedbackItemRow[]
@@ -31,21 +35,53 @@ export class ResultService {
   }
 
   /**
-   * Generate scoring and feedback for a completed interview.
+   * Generate scoring and feedback for a completed interview using AI.
    *
    * Uses the admin client because results are written by the system,
    * not the user — RLS blocks regular user inserts on results.
-   *
-   * TODO: Replace scoring logic with actual AI-based analysis
    */
   static async generateResult(interviewId: string, userId: string): Promise<ResultWithFeedback> {
     const adminSupabase = createAdminClient()
 
-    // Get all answers for this interview
+    // Get necessary data
+    const interview = await InterviewService.getInterview(interviewId)
+    const questions = await QuestionService.getQuestions(interviewId)
     const answers = await AnswerService.getAnswers(interviewId)
 
-    // TODO: Send answers to AI for scoring — for now, use heuristic scoring
-    const scores = this.calculatePlaceholderScores(answers)
+    let scores: any
+
+    // Try AI analysis first
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        console.log(`[AI] Analyzing answers for interview ${interviewId}`)
+        scores = await analyzeInterviewAnswers({
+          jobTitle: interview.job_title,
+          industry: interview.industry,
+          seniorityLevel: interview.seniority_level,
+          questions: questions.map(q => ({ text: q.question_text, type: q.question_type })),
+          answers: answers.map(a => ({
+            transcript: a.transcript,
+            durationSeconds: a.duration_seconds ?? 0,
+            fillerWordCount: a.filler_word_count,
+            wordsPerMinute: a.words_per_minute,
+          }))
+        })
+      } catch (err) {
+        console.warn('[AI] Failed to analyze answers, using fallback scoring:', err)
+        scores = this.calculatePlaceholderScores(answers)
+      }
+    } else {
+      console.log('[AI] GEMINI_API_KEY not set, using fallback scoring')
+      scores = this.calculatePlaceholderScores(answers)
+    }
+
+    // Determine heuristic levels based on answer metrics (even for AI)
+    const totalAnswers = answers.length || 1
+    const totalFillers = answers.reduce((sum, a) => sum + a.filler_word_count, 0)
+    const avgWPM = answers.reduce((sum, a) => sum + (a.words_per_minute || 130), 0) / totalAnswers
+
+    const fillerWordsLevel = totalFillers > totalAnswers * 3 ? 'high' : totalFillers > totalAnswers ? 'medium' : 'low'
+    const pacingLevel = avgWPM > 160 ? 'fast' : avgWPM < 100 ? 'slow' : 'optimal'
 
     // Insert the result
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,18 +90,23 @@ export class ResultService {
       .insert({
         interview_id: interviewId,
         user_id: userId,
-        overall_score: scores.overall,
-        situation_score: scores.situation,
-        task_score: scores.task,
-        action_score: scores.action,
-        result_score: scores.result,
-        communication_score: scores.communication,
-        problem_solving_score: scores.problemSolving,
-        leadership_score: scores.leadership,
-        adaptability_score: scores.adaptability,
-        filler_words_level: scores.fillerWordsLevel,
-        pacing_level: scores.pacingLevel,
-        skill_radar: scores.skillRadar,
+        overall_score: scores.overallScore ?? scores.overall,
+        situation_score: scores.situationScore ?? scores.situation,
+        task_score: scores.taskScore ?? scores.task,
+        action_score: scores.actionScore ?? scores.action,
+        result_score: scores.resultScore ?? scores.result,
+        communication_score: scores.communicationScore ?? scores.communication,
+        problem_solving_score: scores.problemSolvingScore ?? scores.problemSolving,
+        leadership_score: scores.leadershipScore ?? scores.leadership,
+        adaptability_score: scores.adaptabilityScore ?? scores.adaptability,
+        filler_words_level: fillerWordsLevel,
+        pacing_level: pacingLevel,
+        skill_radar: scores.skillRadar || {
+          komunikasi: scores.communicationScore ?? scores.communication,
+          'problem-solving': scores.problemSolvingScore ?? scores.problemSolving,
+          leadership: scores.leadershipScore ?? scores.leadership,
+          adaptasi: scores.adaptabilityScore ?? scores.adaptability,
+        },
         ai_summary: scores.summary,
       })
       .select()
@@ -75,19 +116,19 @@ export class ResultService {
     if (!result) throw new Error('Failed to create result')
     const typedResult = result as ResultRow
 
-    // Generate feedback items
-    const feedbackItems = this.generatePlaceholderFeedback(scores)
+    // Insert feedback items
+    const feedbackItems = scores.feedback || this.generatePlaceholderFeedback(scores)
 
-    if (feedbackItems.length > 0) {
+    if (feedbackItems && feedbackItems.length > 0) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error: feedbackError } = await (adminSupabase as any)
         .from('feedback_items')
         .insert(
-          feedbackItems.map((item, index) => ({
+          feedbackItems.map((item: any, index: number) => ({
             result_id: typedResult.id,
             priority: index + 1,
             title: item.title,
-            description: item.description,
+            description: item.description || item.desc,
             category: item.category,
           }))
         )
@@ -108,108 +149,55 @@ export class ResultService {
       return this.getDefaultScores()
     }
 
-    const totalFillers = answers.reduce(
-      (sum, a) => sum + a.filler_word_count,
-      0
-    )
-    const avgWPM =
-      answers.reduce((sum, a) => sum + (a.words_per_minute || 130), 0) /
-      totalAnswers
-    const avgLength =
-      answers.reduce(
-        (sum, a) => sum + a.transcript.split(/\s+/).length,
-        0
-      ) / totalAnswers
+    const totalFillers = answers.reduce((sum, a) => sum + a.filler_word_count, 0)
+    const avgLength = answers.reduce((sum, a) => sum + a.transcript.split(/\s+/).length, 0) / totalAnswers
 
     const fillerPenalty = Math.min(totalFillers * 2, 30)
     const lengthBonus = Math.min(avgLength / 5, 20)
     const baseScore = 60
 
-    const overall = Math.min(
-      100,
-      Math.max(0, Math.round(baseScore + lengthBonus - fillerPenalty))
-    )
-
-    const fillerWordsLevel =
-      totalFillers > totalAnswers * 3
-        ? 'high'
-        : totalFillers > totalAnswers
-          ? 'medium'
-          : 'low'
-
-    const pacingLevel =
-      avgWPM > 180 ? 'fast' : avgWPM < 100 ? 'slow' : 'optimal'
+    const overall = Math.min(100, Math.max(0, Math.round(baseScore + lengthBonus - fillerPenalty)))
 
     return {
-      overall,
-      situation: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
-      task: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
-      action: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
-      result: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
-      communication: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
-      problemSolving: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
-      leadership: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
-      adaptability: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
-      fillerWordsLevel,
-      pacingLevel,
-      skillRadar: {
-        komunikasi: overall + 5,
-        'problem-solving': overall - 3,
-        leadership: overall - 7,
-        adaptasi: overall + 2,
-      },
-      summary: `Kandidat menunjukkan performa ${overall >= 75 ? 'baik' : overall >= 50 ? 'cukup' : 'perlu peningkatan'} dalam sesi wawancara ini dengan skor keseluruhan ${overall}/100.`,
+      overallScore: overall,
+      situationScore: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
+      taskScore: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
+      actionScore: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
+      resultScore: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
+      communicationScore: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
+      problemSolvingScore: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
+      leadershipScore: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
+      adaptabilityScore: Math.min(100, overall + Math.floor(Math.random() * 10) - 5),
+      summary: `Ini adalah hasil analisis otomatis (fallback). Kandidat menunjukkan performa rata-rata dengan skor ${overall}/100. Koneksikan Gemini AI untuk analisis yang lebih akurat.`,
     }
   }
 
   private static getDefaultScores() {
     return {
-      overall: 0,
-      situation: 0,
-      task: 0,
-      action: 0,
-      result: 0,
-      communication: 0,
-      problemSolving: 0,
-      leadership: 0,
-      adaptability: 0,
-      fillerWordsLevel: 'medium' as const,
-      pacingLevel: 'optimal' as const,
-      skillRadar: {},
+      overallScore: 0,
+      situationScore: 0,
+      taskScore: 0,
+      actionScore: 0,
+      resultScore: 0,
+      communicationScore: 0,
+      problemSolvingScore: 0,
+      leadershipScore: 0,
+      adaptabilityScore: 0,
       summary: 'Tidak ada jawaban yang ditemukan untuk dinilai.',
     }
   }
 
-  private static generatePlaceholderFeedback(
-    scores: ReturnType<typeof this.calculatePlaceholderScores>
-  ) {
-    const feedback: { title: string; description: string; category: string }[] = []
-
-    if (scores.fillerWordsLevel === 'high') {
-      feedback.push({
-        title: 'Kurangi Kata Pengisi',
-        description: 'Latihan jeda 2 detik daripada menggunakan kata "um" atau "eh" saat berpikir.',
-        category: 'communication',
-      })
-    }
-
-    if (scores.overall < 75) {
+  private static generatePlaceholderFeedback(scores: any) {
+    const feedback = []
+    
+    // We infer fillerWordsLevel/pacingLevel from metrics later, but we can do some basic mock feedback
+    if (scores.overallScore < 75) {
       feedback.push({
         title: 'Perkuat Struktur STAR',
         description: 'Pastikan setiap jawaban memiliki Situation, Task, Action, dan Result yang jelas.',
         category: 'structure',
       })
-    }
-
-    if (scores.pacingLevel === 'fast') {
-      feedback.push({
-        title: 'Perlambat Kecepatan Bicara',
-        description: 'Cobalah bicara lebih pelan agar interviewer dapat menangkap poin-poin penting.',
-        category: 'delivery',
-      })
-    }
-
-    if (feedback.length === 0) {
+    } else {
       feedback.push({
         title: 'Pertahankan Kualitas',
         description: 'Performa Anda sudah baik. Terus praktik untuk menjaga konsistensi.',

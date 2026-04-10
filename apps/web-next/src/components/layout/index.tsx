@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useAuth } from '@/context/auth-context'
 import styles from './layout.module.css'
 
 interface NavItem {
@@ -51,6 +52,8 @@ export function Sidebar() {
 }
 
 export function TopBar() {
+  const { profile, signOut } = useAuth()
+
   return (
     <header className={styles.topBar}>
       <div className={styles.topBarLeft}>
@@ -64,9 +67,15 @@ export function TopBar() {
       <div className={styles.topBarRight}>
         <span className={`material-symbols-outlined ${styles.topBarIcon}`}>notifications</span>
         <span className={`material-symbols-outlined ${styles.topBarIcon}`}>help</span>
-        <div className={styles.userChip}>
-          <div className={styles.avatar} style={{ background: 'var(--color-tertiary-container)' }} />
-          <span className={styles.userName}>User</span>
+        <div className={styles.userChip} onClick={signOut} style={{ cursor: 'pointer' }} title="Klik untuk logout">
+          {profile?.avatar_url ? (
+            <img className={styles.avatar} src={profile.avatar_url} alt={profile.full_name || 'User'} />
+          ) : (
+            <div className={styles.avatar} style={{ background: 'var(--color-tertiary-container)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>person</span>
+            </div>
+          )}
+          <span className={styles.userName}>{profile?.full_name || profile?.email || 'User'}</span>
         </div>
       </div>
     </header>
