@@ -34,7 +34,7 @@ export default function LandingPage() {
         {/* Hero Section */}
         <section className="relative z-10 px-6 pt-20 pb-32 max-w-7xl mx-auto flex flex-col items-start md:items-center text-left md:text-center">
           <div className="inline-block bg-secondary-container border-[3px] border-black px-4 py-1 font-headline font-black uppercase text-xs mb-6 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-            AI Career Co-Pilot — Semua Bidang
+            AI Career Co-Pilot
           </div>
           <h1 className="font-headline font-[900] text-5xl md:text-[5rem] leading-[0.9] text-on-background mb-8 max-w-4xl tracking-tighter">
             LATIHAN WAWANCARA DENGAN AI YANG <span className="text-primary italic">NGERTI</span> KAMU. 🎯
@@ -150,7 +150,7 @@ export default function LandingPage() {
               </div>
               <h3 className="font-headline font-[900] text-5xl uppercase leading-none mb-4">AI Insight Engine</h3>
               <p className="text-xl font-body font-bold mb-6">AI kami menganalisa nada bicara, kecepatan, dan substansi jawaban kamu untuk memberikan skor akurasi yang objektif.</p>
-              <img className="w-full h-48 object-cover border-[4px] border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]" alt="AI Engine" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAyHJmfBsq1Y77GL-cNdEU12AWdM7OoMpxzj7YiYVCkck8fM9zr4Zh41DAB_Zdb8F4hgfLsGYvJP2qyCHxWsRcM00Op6PA4a6UvQHNNb6jLrbz2cMN6G1nH4std3JFPBi5wF_YSf44YRMNEw5nh2Haut7BE6Wxi9bYoaZ6Rd9MAnnCGRz8hYVi2AnGdxlCSWsyBYYKRGWXBw8A5zvS2YqZhl1DaTA4-_U_S4VijVElVr1M7LZuVbb15LQfZ2DOttIuljb-C4jTkSxot"/>
+              <img className="w-full h-48 object-cover border-[4px] border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]" alt="AI Engine" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAyHJmfBsq1Y77GL-cNdEU12AWdM7OoMpxzj7YiYVCkck8fM9zr4Zh41DAB_Zdb8F4hgfLsGYvJP2qyCHxWsRcM00Op6PA4a6UvQHNNb6jLrbz2cMN6G1nH4std3JFPBi5wF_YSf44YRMNEw5nh2Haut7BE6Wxi9bYoaZ6Rd9MAnnCGRz8hYVi2AnGdxlCSWsyBYYKRGWXBw8A5zvS2YqZhl1DaTA4-_U_S4VijVElVr1M7LZuVbb15LQfZ2DOttIuljb-C4jTkSxot" />
             </div>
             <div className="md:col-span-2 bg-secondary-container border-[6px] border-black p-8 flex items-center gap-6">
               <div className="flex-1">

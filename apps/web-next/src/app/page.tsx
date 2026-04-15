@@ -27,7 +27,7 @@ export default function LandingPage() {
 
         {/* Hero Section */}
         <section className={styles.hero}>
-          <div className={styles.heroBadge}>AI Career Co-Pilot — Semua Bidang</div>
+          <div className={styles.heroBadge}>AI Career Co-Pilot</div>
           <h1 className={styles.heroTitle}>
             LATIHAN WAWANCARA DENGAN AI YANG{' '}
             <span className={styles.heroTitleAccent}>NGERTI</span> KAMU. 🎯

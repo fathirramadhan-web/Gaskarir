@@ -49,8 +49,8 @@ export async function POST(
     await ProfileService.recordSession(user.id)
 
     return NextResponse.json({ data: result }, { status: 201 })
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to generate result'
-    return NextResponse.json({ error: message }, { status: 500 })
+  } catch (error: any) {
+    console.error('generateResult error:', error)
+    return NextResponse.json({ error: error.message || 'Failed to generate result', detail: error }, { status: 500 })
   }
 }

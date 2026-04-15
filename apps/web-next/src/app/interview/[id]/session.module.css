@@ -1,90 +1,263 @@
-.page { min-height: 100vh; background: var(--bg-dark); color: #fff; display: flex; flex-direction: column; }
+.page { 
+  height: 100vh;
+  width: 100vw;
+  background: radial-gradient(circle at 50% 50%, #2a2a35 0%, #111116 100%);
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-headline);
+}
 
-/* ─── Header ─── */
-.header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 4px solid rgba(255,255,255,0.1); }
-.brand { font-family: var(--font-headline); font-weight: 900; font-size: 1.25rem; color: var(--color-primary-container); }
+/* ─── Top Overlay (Header) ─── */
+.topBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 40px 24px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  z-index: 10;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, transparent 100%);
+}
+
+.brandInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.brand { 
+  font-weight: 900; 
+  font-size: 1.125rem; 
+  letter-spacing: 0.05em;
+  color: #fff; 
+}
+
 .timer {
-  display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.05);
-  border: 3px solid rgba(255,255,255,0.15); padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  backdrop-filter: blur(8px);
 }
-.timerValue { font-family: var(--font-mono); font-weight: 700; font-size: 1.25rem; }
-.liveBadge { background: #DC2626; color: #fff; padding: 4px 12px; font-family: var(--font-headline); font-weight: 900; font-size: 0.75rem; text-transform: uppercase; border: 2px solid #fff; }
-.endBtn {
-  padding: 8px 20px; background: transparent; color: #fff;
-  border: 3px solid rgba(255,255,255,0.2); font-family: var(--font-headline);
-  font-weight: 700; font-size: 0.875rem; text-transform: uppercase; cursor: pointer;
-  transition: all 0.15s; text-decoration: none;
+
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #DC2626;
+  animation: blink 1.5s infinite;
 }
-.endBtn:hover { border-color: #DC2626; color: #DC2626; }
 
-/* ─── Main Content ─── */
-.main { flex: 1; display: flex; flex-direction: column; padding: 24px; }
-@media (min-width: 1024px) { .main { flex-direction: row; gap: 32px; padding: 32px; } }
-
-/* ─── Left: AI Panel ─── */
-.aiPanel { flex: 1; display: flex; flex-direction: column; gap: 24px; margin-bottom: 24px; }
-@media (min-width: 1024px) { .aiPanel { margin-bottom: 0; } }
-
-.questionCard {
-  background: rgba(255,255,255,0.05); border: 4px solid rgba(255,255,255,0.1);
-  padding: 32px; position: relative;
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
-.questionLabel { font-family: var(--font-headline); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; color: var(--color-tertiary-container); letter-spacing: 0.1em; margin-bottom: 12px; }
-.questionText { font-size: 1.5rem; font-weight: 700; line-height: 1.4; font-family: var(--font-headline); }
-@media (min-width: 768px) { .questionText { font-size: 1.875rem; } }
-.questionCount { position: absolute; top: 16px; right: 16px; background: rgba(255,255,255,0.1); padding: 4px 12px; font-family: var(--font-mono); font-size: 0.75rem; border: 2px solid rgba(255,255,255,0.1); }
 
-/* AI Visualizer */
-.visualizer {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 24px; background: rgba(255,255,255,0.02); border: 4px solid rgba(255,255,255,0.06);
+/* ─── User Avatar (Top Right) ─── */
+.userVideo {
+  width: 100px;
+  height: 140px;
+  background: #2a2a35;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255,255,255,0.1);
+}
+
+.userVideo span {
+  font-size: 3rem;
+  color: rgba(255,255,255,0.5);
+}
+
+/* ─── Center AI Avatar ─── */
+.centerStage {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  width: 100%;
+  padding: 0 24px;
+}
+
+.aiAvatar {
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-container));
+  box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.aiAvatarSpeaking {
+  animation: aiPulse 1.5s infinite alternate ease-in-out;
+}
+
+.aiAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.9;
+}
+
+.aiFaceIcon {
+  font-size: 6rem;
+  color: #fff;
+  z-index: 2;
+}
+
+@keyframes aiPulse {
+  0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.2); transform: scale(1); }
+  50% { box-shadow: 0 0 0 20px rgba(79, 70, 229, 0.4), 0 0 0 40px rgba(79, 70, 229, 0.1); transform: scale(1.05); }
+  100% { box-shadow: 0 0 0 40px rgba(79, 70, 229, 0.1), 0 0 0 80px rgba(79, 70, 229, 0); transform: scale(1); }
+}
+
+/* ─── Transcript / Question Area ─── */
+.textOverlay {
+  text-align: center;
+  max-width: 600px;
   min-height: 120px;
-}
-.vizBar {
-  width: 6px; border-radius: 2px; background: var(--color-primary-container);
-  animation: vizPulse 1.2s ease-in-out infinite alternate;
-}
-@keyframes vizPulse { 0% { height: 16px; opacity: 0.3; } 100% { height: 48px; opacity: 1; } }
-
-.transcript {
-  flex: 1; background: rgba(255,255,255,0.03); border: 4px solid rgba(255,255,255,0.06);
-  padding: 24px; overflow-y: auto; max-height: 200px;
-}
-.transcriptLabel { font-family: var(--font-headline); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; color: var(--color-secondary-container); letter-spacing: 0.1em; margin-bottom: 12px; }
-.transcriptText { line-height: 1.7; color: rgba(255,255,255,0.7); }
-.cursor { display: inline-block; width: 2px; height: 1.2em; background: var(--color-primary-container); margin-left: 4px; animation: blink 1s infinite; vertical-align: text-bottom; }
-
-/* ─── Right: Controls ─── */
-.controls { display: flex; flex-direction: column; gap: 16px; }
-@media (min-width: 1024px) { .controls { width: 320px; } }
-
-.micButton {
-  width: 100%; aspect-ratio: 1; max-width: 200px; margin: 0 auto;
-  border-radius: 50%; background: var(--color-primary);
-  border: 6px solid #fff; display: flex; align-items: center;
-  justify-content: center; cursor: pointer; position: relative;
-  transition: all 0.2s;
-}
-.micButton:hover { transform: scale(1.05); }
-.micButtonActive { composes: micButton; background: #DC2626; }
-.micRing {
-  position: absolute; inset: -8px;
-  border-radius: 50%; border: 3px solid var(--color-primary-container);
-  animation: pulse-ring 1.5s ease-out infinite;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
-.controlGroup { display: flex; flex-direction: column; gap: 12px; }
-.controlCard {
-  display: flex; align-items: center; gap: 12px; padding: 16px;
-  background: rgba(255,255,255,0.05); border: 3px solid rgba(255,255,255,0.1);
+.questionBadge {
+  background: rgba(255,255,255,0.1);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  backdrop-filter: blur(4px);
 }
-.controlDetail { flex: 1; }
-.controlLabel { font-family: var(--font-headline); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; color: rgba(255,255,255,0.5); }
-.controlValue { font-family: var(--font-headline); font-weight: 900; font-size: 1.125rem; }
 
-.skipBtn {
-  width: 100%; padding: 14px; background: transparent; color: #fff;
-  border: 3px solid rgba(255,255,255,0.2); font-family: var(--font-headline);
-  font-weight: 700; text-transform: uppercase; cursor: pointer; transition: all 0.15s;
+.mainText {
+  font-size: 1.5rem;
+  line-height: 1.5;
+  font-weight: 500;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  color: #fff;
 }
-.skipBtn:hover { border-color: var(--color-secondary-container); color: var(--color-secondary-container); }
+
+.subText {
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 8px;
+  font-family: var(--font-body);
+  font-weight: 400;
+  max-height: 80px;
+  overflow-y: auto;
+}
+
+/* ─── Bottom Controls ─── */
+.bottomControls {
+  position: absolute;
+  bottom: 40px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  z-index: 10;
+}
+
+.controlBtn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.1);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.controlBtn:hover {
+  background: rgba(255,255,255,0.25);
+  transform: translateY(-4px);
+}
+
+.controlBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.controlBtn span {
+  font-size: 1.5rem;
+}
+
+.micBtn {
+  width: 76px;
+  height: 76px;
+  background: var(--color-primary);
+  border: 4px solid rgba(255,255,255,0.2);
+  margin-top: -8px;
+}
+
+.micBtn:hover {
+  background: var(--color-secondary);
+  border-color: rgba(255,255,255,0.4);
+}
+
+.micBtnActive {
+  composes: micBtn;
+  background: #f43f5e;
+  animation: pulseMic 1.5s infinite;
+}
+
+@keyframes pulseMic {
+  0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.4); }
+  70% { box-shadow: 0 0 0 15px rgba(244, 63, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+}
+
+.endBtn {
+  background: rgba(220, 38, 38, 0.8);
+  border-color: #ef4444;
+}
+
+.endBtn:hover {
+  background: #b91c1c;
+}
+
+.endBtn span {
+  transform: rotate(135deg); /* looks like an end call icon if using phone icon, or maybe keep it straight if stop */
+}
+
+.nextBtn {
+  background: rgba(16, 185, 129, 0.8);
+  border-color: #34d399;
+}
+
+.nextBtn:hover {
+  background: #059669;
+}

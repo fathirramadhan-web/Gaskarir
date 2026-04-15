@@ -1,0 +1,406 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Image from 'next/image'
+import styles from './onboarding.module.css'
+
+const WORK_EXPERIENCES = [
+  { id: 'fresh', title: 'Fresh Graduate', desc: 'Baru lulus kuliah' },
+  { id: 'junior', title: 'Junior', desc: '1-3 tahun pengalaman' },
+  { id: 'senior', title: 'Senior', desc: '3-7 tahun pengalaman' },
+  { id: 'manager', title: 'Manager', desc: '5+ tahun pengalaman' },
+  { id: 'director', title: 'Director', desc: '10+ tahun pengalaman' },
+]
+
+const STUDY_FIELDS = [
+  { id: 'ti', label: 'Teknik Informatika' },
+  { id: 'bisnis', label: 'Bisnis/Manajemen' },
+  { id: 'teknik', label: 'Teknik' },
+  { id: 'desain', label: 'Desain' },
+  { id: 'ekonomi', label: 'Ekonomi' },
+  { id: 'psikologi', label: 'Psikologi' },
+  { id: 'komunikasi', label: 'Komunikasi' },
+  { id: 'lainnya', label: 'Lainnya' },
+]
+
+const TARGET_POSITIONS = [
+  { id: 'se', label: 'Software Engineer' },
+  { id: 'da', label: 'Data Analyst' },
+  { id: 'pm', label: 'Product Manager' },
+  { id: 'ms', label: 'Marketing Specialist' },
+  { id: 'sales', label: 'Sales Executive' },
+  { id: 'hr', label: 'HR Specialist' },
+  { id: 'ba', label: 'Business Analyst' },
+  { id: 'ui', label: 'UI/UX Designer' },
+  { id: 'projm', label: 'Project Manager' },
+  { id: 'lainnya', label: 'Lainnya' },
+]
+
+const TARGET_INDUSTRIES = [
+  { id: 'technology', label: 'Technology' },
+  { id: 'finance', label: 'Finance' },
+  { id: 'healthcare', label: 'Healthcare' },
+  { id: 'education', label: 'Education' },
+  { id: 'retail', label: 'Retail' },
+  { id: 'manufacturing', label: 'Manufacturing' },
+  { id: 'consulting', label: 'Consulting' },
+  { id: 'government', label: 'Government' },
+]
+
+const COMPANIES = [
+  { id: 'google', label: 'Google' },
+  { id: 'microsoft', label: 'Microsoft' },
+  { id: 'amazon', label: 'Amazon' },
+  { id: 'tokopedia', label: 'Tokopedia' },
+  { id: 'gojek', label: 'Gojek' },
+  { id: 'shopee', label: 'Shopee' },
+  { id: 'traveloka', label: 'Traveloka' },
+  { id: 'bukalapak', label: 'Bukalapak' },
+]
+
+const SKILLS = [
+  { id: 'komunikasi', label: 'Komunikasi' },
+  { id: 'leadership', label: 'Leadership' },
+  { id: 'problem_solving', label: 'Problem Solving' },
+  { id: 'teamwork', label: 'Teamwork' },
+  { id: 'pm', label: 'Project Management' },
+  { id: 'da', label: 'Data Analysis' },
+  { id: 'prog', label: 'Programming' },
+  { id: 'design', label: 'Design' },
+  { id: 'sales', label: 'Sales' },
+  { id: 'marketing', label: 'Marketing' },
+]
+
+const INTERVIEW_PREFERENCES = [
+  { id: 'behavioral', title: 'Behavioral', desc: 'Pertanyaan situasional' },
+  { id: 'technical', title: 'Technical', desc: 'Keahlian teknis' },
+  { id: 'case_study', title: 'Case Study', desc: 'Analisis kasus' },
+  { id: 'presentation', title: 'Presentation', desc: 'Presentasi ide' },
+]
+
+export default function OnboardingPage() {
+  const router = useRouter()
+  // Steps 1 to 6
+  // 1: Pengalaman Kerja, 2: Latar Belakang, 3: Target Posisi, 4: Target Industri, 5: Kemampuan, 6: Preferensi Latihan
+  const [step, setStep] = useState(1)
+  const totalSteps = 6
+
+  // Form State
+  const [workExperience, setWorkExperience] = useState('')
+  const [studyField, setStudyField] = useState<string[]>([])
+  const [internship, setInternship] = useState('')
+  const [targetPositions, setTargetPositions] = useState<string[]>([])
+  const [dreamCompanySelection, setDreamCompanySelection] = useState<string>('')
+  const [targetIndustries, setTargetIndustries] = useState<string[]>([])
+  const [masteredSkills, setMasteredSkills] = useState<string[]>([])
+  const [developSkills, setDevelopSkills] = useState<string[]>([])
+  const [interviewPref, setInterviewPref] = useState('')
+
+  const handleNext = () => {
+    if (step < totalSteps) { 
+      setStep(step + 1)
+    } else {
+      router.push('/dashboard')
+    }
+  }
+
+  const handleBack = () => {
+    if (step > 1) {
+      setStep(step - 1)
+    }
+  }
+
+  const toggleArrayItem = (setter: React.Dispatch<React.SetStateAction<string[]>>, array: string[], item: string) => {
+    if (array.includes(item)) {
+      setter(array.filter(i => i !== item))
+    } else {
+      setter([...array, item])
+    }
+  }
+
+  return (
+    <div className={styles.page}>
+      {/* ─── Top Navigation & Progress ─── */}
+      <div className={styles.topBar}>
+        <div className={styles.progressContainer}>
+          <span>Langkah {step} dari {totalSteps}</span>
+          <button className={styles.skipBtn} onClick={() => router.push('/dashboard')}>
+            Lewati
+          </button>
+        </div>
+        <div className={styles.progressBar}>
+          <div 
+            className={styles.progressFill} 
+            style={{ width: `${(step / totalSteps) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      <div className={styles.contentWrapper}>
+        {/* ─── Shared Header ─── */}
+        <div className={styles.header}>
+          {step === 1 && (
+            <>
+              <h1 className={styles.title}>Pengalaman Kerja</h1>
+              <p className={styles.subtitle}>Berapa lama pengalaman kerja kamu?</p>
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <h1 className={styles.title}>Latar Belakang</h1>
+              <p className={styles.subtitle}>Ceritakan tentang pendidikan dan pengalaman kamu</p>
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <h1 className={styles.title}>Target Posisi</h1>
+              <p className={styles.subtitle}>Posisi apa yang kamu inginkan?</p>
+            </>
+          )}
+          {step === 4 && (
+            <>
+              <h1 className={styles.title}>Target Industri</h1>
+              <p className={styles.subtitle}>Industri mana yang kamu tuju?</p>
+            </>
+          )}
+          {step === 5 && (
+            <>
+              <h1 className={styles.title}>Kemampuan</h1>
+              <p className={styles.subtitle}>Kemampuan apa yang kamu kuasai?</p>
+            </>
+          )}
+          {step === 6 && (
+            <>
+              <h1 className={styles.title}>Preferensi Latihan</h1>
+              <p className={styles.subtitle}>Jenis latihan wawancara yang kamu inginkan</p>
+            </>
+          )}
+        </div>
+
+        {/* ─── Form Content ─── */}
+        <div className={styles.formBox}>
+          
+          {/* STEP 1: Pengalaman Kerja */}
+          {step === 1 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {WORK_EXPERIENCES.map((exp) => {
+                const isSelected = workExperience === exp.id
+                return (
+                  <div 
+                    key={exp.id} 
+                    className={`${styles.neoCard} ${isSelected ? styles.neoCardSelected : ''}`}
+                    onClick={() => setWorkExperience(exp.id)}
+                  >
+                    <div>
+                      <div className={styles.optionTitle}>{exp.title}</div>
+                      <div className={styles.optionDesc}>{exp.desc}</div>
+                    </div>
+                    <div className={`${styles.radioCircle} ${isSelected ? styles.radioCircleSelected : ''}`}>
+                      {isSelected && <div className={styles.radioInner} />}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* STEP 2: Latar Belakang */}
+          {step === 2 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+              <div>
+                <h3 className={styles.sectionTitle}>Bidang studi kamu</h3>
+                <div className={styles.neoPillGrid}>
+                  {STUDY_FIELDS.map((field) => {
+                    const isSelected = studyField.includes(field.id)
+                    return (
+                      <div
+                        key={field.id}
+                        onClick={() => toggleArrayItem(setStudyField, studyField, field.id)}
+                        className={`${styles.neoPill} ${isSelected ? styles.neoPillSelected : ''}`}
+                      >
+                        {field.label}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h3 className={styles.sectionTitle}>Pengalaman magang/internship</h3>
+                <div className={styles.neoSplitGrid}>
+                  <div 
+                    className={`${styles.neoSplitCard} ${internship === 'ada' ? styles.neoSplitCardSelected : ''}`}
+                    onClick={() => setInternship('ada')}
+                  >
+                    <div className={styles.splitTitle}>Ada</div>
+                    <div className={styles.splitDesc}>Pernah magang</div>
+                  </div>
+                  <div 
+                    className={`${styles.neoSplitCard} ${internship === 'belum' ? styles.neoSplitCardSelected : ''}`}
+                    onClick={() => setInternship('belum')}
+                  >
+                    <div className={styles.splitTitle}>Belum</div>
+                    <div className={styles.splitDesc}>Belum pernah</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Target Posisi */}
+          {step === 3 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+              <div>
+                <h3 className={styles.sectionTitle}>Posisi yang diinginkan</h3>
+                <div className={styles.neoPillGrid}>
+                  {TARGET_POSITIONS.map((pos) => {
+                    const isSelected = targetPositions.includes(pos.id)
+                    return (
+                      <div
+                        key={pos.id}
+                        onClick={() => toggleArrayItem(setTargetPositions, targetPositions, pos.id)}
+                        className={`${styles.neoPill} ${isSelected ? styles.neoPillSelected : ''}`}
+                      >
+                        {pos.label}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h3 className={styles.sectionTitle}>Perusahaan impian (opsional)</h3>
+                <div className={styles.neoPillGrid}>
+                  {COMPANIES.map((company) => {
+                    const isSelected = dreamCompanySelection === company.label
+                    return (
+                      <div
+                        key={company.id}
+                        onClick={() => setDreamCompanySelection(company.label)}
+                        className={`${styles.neoPill} ${isSelected ? styles.neoPillSelected : ''}`}
+                      >
+                        {company.label}
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className={styles.customInputContainer}>
+                  <input 
+                    type="text" 
+                    className={styles.neoInput} 
+                    placeholder="Ketik nama perusahaan..."
+                    value={dreamCompanySelection}
+                    onChange={(e) => setDreamCompanySelection(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Target Industri */}
+          {step === 4 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+              <div>
+                <h3 className={styles.sectionTitle}>Pilih industri yang kamu tuju</h3>
+                <div className={styles.neoPillGrid}>
+                  {TARGET_INDUSTRIES.map((ind) => {
+                    const isSelected = targetIndustries.includes(ind.id)
+                    return (
+                      <div
+                        key={ind.id}
+                        onClick={() => toggleArrayItem(setTargetIndustries, targetIndustries, ind.id)}
+                        className={`${styles.neoPill} ${isSelected ? styles.neoPillSelected : ''}`}
+                      >
+                        {ind.label}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 5: Kemampuan */}
+          {step === 5 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+              <div>
+                <h3 className={styles.sectionTitle}>Kemampuan yang sudah dikuasai</h3>
+                <div className={styles.neoPillGrid}>
+                  {SKILLS.map((skill) => {
+                    const isSelected = masteredSkills.includes(skill.id)
+                    return (
+                      <div
+                        key={`master-${skill.id}`}
+                        onClick={() => toggleArrayItem(setMasteredSkills, masteredSkills, skill.id)}
+                        className={`${styles.neoPill} ${isSelected ? styles.neoPillSelected : ''}`}
+                      >
+                        {skill.label}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h3 className={styles.sectionTitle}>Kemampuan yang ingin dikembangkan</h3>
+                <div className={styles.neoPillGrid}>
+                  {SKILLS.map((skill) => {
+                    const isSelected = developSkills.includes(skill.id)
+                    return (
+                      <div
+                        key={`dev-${skill.id}`}
+                        onClick={() => toggleArrayItem(setDevelopSkills, developSkills, skill.id)}
+                        className={`${styles.neoPill} ${isSelected ? styles.neoPillSelected : ''}`}
+                      >
+                        {skill.label}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 6: Preferensi Latihan */}
+          {step === 6 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {INTERVIEW_PREFERENCES.map((pref) => {
+                const isSelected = interviewPref === pref.id
+                return (
+                  <div 
+                    key={pref.id} 
+                    className={`${styles.neoCard} ${isSelected ? styles.neoCardSelected : ''}`}
+                    onClick={() => setInterviewPref(pref.id)}
+                  >
+                    <div>
+                      <div className={styles.optionTitle}>{pref.title}</div>
+                      <div className={styles.optionDesc}>{pref.desc}</div>
+                    </div>
+                    <div className={`${styles.radioCircle} ${isSelected ? styles.radioCircleSelected : ''}`}>
+                      {isSelected && <div className={styles.radioInner} />}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+        </div>
+
+        {/* ─── Bottom Navigation ─── */}
+        <div className={styles.bottomNav}>
+          {step > 1 ? (
+            <button className={styles.btnBack} onClick={handleBack}>
+              Kembali
+            </button>
+          ) : <div />}
+          <button className={styles.btnNext} onClick={handleNext}>
+            {step === totalSteps ? 'Selesai' : 'Lanjutkan'}
+          </button>
+        </div>
+
+      </div>
+    </div>
+  )
+}

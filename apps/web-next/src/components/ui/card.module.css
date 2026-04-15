@@ -1,0 +1,53 @@
+.card {
+  border: 3px solid #000;
+  border-radius: 8px; /* Slightly more rounded than buttons, per typical neo-brutalism */
+  box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+  padding: 1.5rem;
+  background-color: var(--bg-surface);
+  color: var(--color-on-surface);
+}
+
+.interactive {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+  cursor: pointer;
+}
+
+.interactive:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 4px 4px 0px 0px rgba(0, 0, 0, 1);
+}
+
+.interactive:active {
+  transform: translate(6px, 6px);
+  box-shadow: none;
+}
+
+/* Colors */
+.white {
+  background-color: var(--bg-surface);
+}
+
+.pink {
+  background-color: var(--color-pink);
+  color: #000;
+}
+
+.yellow {
+  background-color: var(--color-yellow-300);
+  color: #000;
+}
+
+.blue {
+  background-color: var(--color-blue-300);
+  color: #000;
+}
+
+.green {
+  background-color: var(--color-green-300);
+  color: #000;
+}
+
+.orange {
+  background-color: var(--color-orange-300);
+  color: #000;
+}

@@ -33,7 +33,11 @@ export default function LoginPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Authentication failed')
 
-      router.push('/dashboard')
+      if (isLogin) {
+        router.push('/dashboard')
+      } else {
+        router.push('/onboarding')
+      }
       router.refresh()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Something went wrong')

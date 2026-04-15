@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuestions } from '@/hooks/use-api'
@@ -21,13 +21,15 @@ export default function InterviewSessionPage() {
   const router = useRouter()
   const id = params.id as string
 
-  const { data: apiQuestions } = useQuestions(id)
-  const questions = apiQuestions && apiQuestions.length > 0 ? apiQuestions : FALLBACK_QUESTIONS
+  const { data: apiQuestions, loading: questionsLoading } = useQuestions(id !== 'demo' ? id : null)
+  
+  const questions = id === 'demo' ? FALLBACK_QUESTIONS : (apiQuestions || [])
 
   const [currentQ, setCurrentQ] = useState(0)
   const [seconds, setSeconds] = useState(0)
   const [answerStartTime, setAnswerStartTime] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [isAiSpeaking, setIsAiSpeaking] = useState(false)
   
   // Real-time speech recognition
   const { transcript, isRecording, startRecording, stopRecording, resetTranscript, hasSupport } = useSpeechRecognition()
@@ -51,6 +53,32 @@ export default function InterviewSessionPage() {
     return () => clearInterval(interval)
   }, [])
 
+  // Text-To-Speech Logic
+  useEffect(() => {
+    if (questions.length > 0 && currentQ < questions.length) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel() // Stop any previous speech
+        const text = questions[currentQ].question_text
+        const utterance = new SpeechSynthesisUtterance(text)
+        utterance.lang = 'id-ID' // Indonesian voice
+        utterance.onstart = () => setIsAiSpeaking(true)
+        utterance.onend = () => setIsAiSpeaking(false)
+        utterance.onerror = () => setIsAiSpeaking(false)
+        
+        // Small delay so UI can render first before speaking
+        setTimeout(() => {
+            window.speechSynthesis.speak(utterance)
+        }, 500)
+      }
+    }
+    
+    return () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
+    }
+  }, [currentQ, questions])
+
   const mins = Math.floor(seconds / 60).toString().padStart(2, '0')
   const secs = (seconds % 60).toString().padStart(2, '0')
 
@@ -73,20 +101,23 @@ export default function InterviewSessionPage() {
     }
 
     if (!isRecording) {
-      // Start recording
       startRecording()
       setAnswerStartTime(Date.now())
       resetTranscript()
       setFillerCount(0)
       setWpm(0)
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel() // stop AI speech when user starts talking
+        setIsAiSpeaking(false)
+      }
     } else {
-      // Stop recording
       stopRecording()
     }
   }
 
   const handleNext = async () => {
-    // Submit current answer if we have transcript
+    if (questions.length === 0) return
+    
     if (transcript && id !== 'demo') {
       setSubmitting(true)
       try {
@@ -100,7 +131,6 @@ export default function InterviewSessionPage() {
       setSubmitting(false)
     }
 
-    // Move to next question or finish
     if (currentQ < questions.length - 1) {
       setCurrentQ(currentQ + 1)
       resetTranscript()
@@ -111,16 +141,16 @@ export default function InterviewSessionPage() {
 
   const handleEnd = async () => {
     setSubmitting(true)
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+    }
     try {
-      // Submit last answer if needed
-      if (transcript && id !== 'demo') {
+      if (transcript && id !== 'demo' && questions.length > 0) {
         const duration = answerStartTime
           ? Math.round((Date.now() - answerStartTime) / 1000)
           : 0
         await submitAnswer(id, questions[currentQ].id, transcript, duration)
       }
-
-      // Generate result
       if (id !== 'demo') {
         await generateResult(id)
       }
@@ -131,91 +161,83 @@ export default function InterviewSessionPage() {
     router.push(`/interview/${id}/result`)
   }
 
+  const currentQuestionText = questions[currentQ]?.question_text || 'Memuat pertanyaan...'
+
   return (
     <div className={styles.page}>
-      {/* ─── Header ─── */}
-      <header className={styles.header}>
-        <span className={styles.brand}>LATVIEW</span>
-        <div className={styles.timer}>
-          <span className="material-symbols-outlined" style={{ fontSize: '1rem', color: '#DC2626' }}>radio_button_checked</span>
-          <span className={styles.timerValue}>{mins}:{secs}</span>
-          <span className={styles.liveBadge}>Live</span>
-        </div>
-        <button className={styles.endBtn} onClick={handleEnd} disabled={submitting}>
-          <span className="material-symbols-outlined" style={{ fontSize: '1rem', marginRight: 4 }}>stop_circle</span>
-          {submitting ? 'Memproses...' : 'Akhiri'}
-        </button>
-      </header>
-
-      {/* ─── Main ─── */}
-      <div className={styles.main}>
-        {/* Left: AI Panel */}
-        <div className={styles.aiPanel}>
-          <div className={styles.questionCard}>
-            <span className={styles.questionCount}>{currentQ + 1}/{questions.length}</span>
-            <p className={styles.questionLabel}>Pertanyaan {currentQ + 1}</p>
-            <p className={styles.questionText}>{questions[currentQ].question_text}</p>
-          </div>
-
-          {/* Visualizer */}
-          <div className={styles.visualizer}>
-            {Array.from({ length: 20 }).map((_, i) => (
-              <div
-                key={i}
-                className={styles.vizBar}
-                style={{ animationDelay: `${i * 0.06}s`, height: isRecording ? undefined : 8, opacity: isRecording ? undefined : 0.15 }}
-              />
-            ))}
-          </div>
-
-          {/* Transcript */}
-          <div className={styles.transcript}>
-            <p className={styles.transcriptLabel}>Transkrip Live</p>
-            <p className={styles.transcriptText}>
-              {transcript || 'Tekan tombol mikrofon untuk mulai menjawab...'}
-              {isRecording && <span className={styles.cursor} />}
-            </p>
+      
+      {/* ─── Top Overlay ─── */}
+      <div className={styles.topBar}>
+        <div className={styles.brandInfo}>
+          <span className={styles.brand}>LATVIEW</span>
+          <div className={styles.timer}>
+            <div className={styles.liveDot} />
+            {mins}:{secs}
           </div>
         </div>
-
-        {/* Right: Controls */}
-        <div className={styles.controls}>
-          <div
-            className={isRecording ? styles.micButtonActive : styles.micButton}
-            onClick={toggleRecording}
-          >
-            {isRecording && <div className={styles.micRing} />}
-            <span className="material-symbols-outlined" style={{ fontSize: '3rem', color: '#fff' }}>
-              {isRecording ? 'stop' : 'mic'}
-            </span>
-          </div>
-
-          <div className={styles.controlGroup}>
-            <div className={styles.controlCard}>
-              <span className="material-symbols-outlined" style={{ color: 'var(--color-tertiary-container)' }}>speed</span>
-              <div className={styles.controlDetail}>
-                <p className={styles.controlLabel}>Kecepatan Bicara</p>
-                <p className={styles.controlValue}>{wpm || '—'} WPM</p>
-              </div>
-            </div>
-            <div className={styles.controlCard}>
-              <span className="material-symbols-outlined" style={{ color: 'var(--color-secondary-container)' }}>record_voice_over</span>
-              <div className={styles.controlDetail}>
-                <p className={styles.controlLabel}>Kata Pengisi</p>
-                <p className={styles.controlValue}>{fillerCount}</p>
-              </div>
-            </div>
-          </div>
-
-          <button
-            className={styles.skipBtn}
-            onClick={handleNext}
-            disabled={submitting || currentQ >= questions.length - 1}
-          >
-            {submitting ? 'Menyimpan...' : 'Pertanyaan Selanjutnya →'}
-          </button>
+        <div className={styles.userVideo}>
+          <span className="material-symbols-outlined">person</span>
         </div>
       </div>
+
+      {/* ─── Center AI Stage ─── */}
+      <div className={styles.centerStage}>
+        <div className={`${styles.aiAvatar} ${isAiSpeaking ? styles.aiAvatarSpeaking : ''}`}>
+          {/* Avatar graphic (could be an image, here using an icon/gradient) */}
+          <span className={`material-symbols-outlined ${styles.aiFaceIcon}`}>smart_toy</span>
+        </div>
+
+        <div className={styles.textOverlay}>
+          <span className={styles.questionBadge}>
+            Pertanyaan {questions.length > 0 ? `${currentQ + 1} dari ${questions.length}` : '...'}
+          </span>
+          <p className={styles.mainText}>
+            {questionsLoading ? 'Memuat pertanyaan...' : currentQuestionText}
+          </p>
+          <p className={styles.subText}>
+            {transcript || (isRecording ? 'Mendengarkan...' : 'Tekan tombol mikrofon untuk berbicara')}
+          </p>
+        </div>
+      </div>
+
+      {/* ─── Bottom Controls ─── */}
+      <div className={styles.bottomControls}>
+        <button className={styles.controlBtn} title="Info">
+          <span className="material-symbols-outlined">info</span>
+        </button>
+        <button className={styles.controlBtn} title="Chat">
+          <span className="material-symbols-outlined">chat</span>
+        </button>
+        
+        <button 
+          className={isRecording ? styles.micBtnActive : styles.micBtn} 
+          onClick={toggleRecording}
+          title={isRecording ? 'Stop Recording' : 'Start Recording'}
+        >
+          <span className="material-symbols-outlined">
+            {isRecording ? 'stop' : 'mic'}
+          </span>
+        </button>
+
+        <button 
+          className={`${styles.controlBtn} ${styles.nextBtn}`} 
+          onClick={handleNext}
+          disabled={submitting || currentQ >= questions.length - 1 || questions.length === 0}
+          title="Pertanyaan Selanjutnya"
+        >
+          <span className="material-symbols-outlined">arrow_forward</span>
+        </button>
+
+        <button 
+          className={`${styles.controlBtn} ${styles.endBtn}`} 
+          onClick={handleEnd}
+          disabled={submitting}
+          title="Akhiri Wawancara"
+        >
+          <span className="material-symbols-outlined">call_end</span>
+        </button>
+      </div>
+
     </div>
   )
 }

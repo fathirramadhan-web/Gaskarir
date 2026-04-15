@@ -108,13 +108,21 @@ export class AnalyticsService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase as any)
       .from('interviews')
-      .select('id, job_title, company_name, industry, status, created_at')
+      .select('id, job_title, company_name, industry, status, created_at, results(overall_score)')
       .eq('user_id', userId)
       .in('status', ['completed', 'in_progress'])
       .order('created_at', { ascending: false })
       .limit(limit)
 
     if (error) throw error
-    return (data || []) as Pick<InterviewRow, 'id' | 'job_title' | 'company_name' | 'industry' | 'status' | 'created_at'>[]
+    return (data || []).map((row: any) => ({
+      id: row.id,
+      job_title: row.job_title,
+      company_name: row.company_name,
+      industry: row.industry,
+      status: row.status,
+      created_at: row.created_at,
+      score: row.results?.[0]?.overall_score || 0
+    }))
   }
 }

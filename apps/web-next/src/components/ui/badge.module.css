@@ -1,0 +1,46 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid #000;
+  border-radius: 999px; /* Pill shape */
+  font-family: var(--font-label);
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  box-shadow: 2px 2px 0px 0px rgba(0, 0, 0, 1);
+  white-space: nowrap;
+}
+
+/* Variants */
+.neutral {
+  background-color: var(--surface-container-high);
+  color: #000;
+}
+
+.success {
+  background-color: var(--color-green-400);
+  color: #000;
+}
+
+.warning {
+  background-color: var(--color-yellow-300);
+  color: #000;
+}
+
+.error {
+  background-color: var(--color-error);
+  color: #fff;
+}
+
+.primary {
+  background-color: var(--color-pink);
+  color: #000;
+}
+
+.info {
+  background-color: var(--color-blue-300);
+  color: #000;
+}

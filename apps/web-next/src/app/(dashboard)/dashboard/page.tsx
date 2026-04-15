@@ -11,23 +11,6 @@ function getScoreColor(score: number) {
   return 'var(--color-error-container)'
 }
 
-// Fallback data when Supabase is not connected
-const FALLBACK_STATS = {
-  totalSessions: 24,
-  averageScore: 76,
-  currentStreak: 5,
-  progressPercentage: 18,
-  recentScores: [65, 72, 68, 75, 70, 82, 78, 85, 80, 88, 76, 90],
-}
-
-const FALLBACK_SESSIONS = [
-  { id: '1', job_title: 'Software Engineer', company_name: 'Tokopedia', industry: 'technology', status: 'completed', created_at: '2024-04-10', score: 85 },
-  { id: '2', job_title: 'Data Analyst', company_name: 'Bank Mandiri', industry: 'finance', status: 'completed', created_at: '2024-04-09', score: 72 },
-  { id: '3', job_title: 'UX Designer', company_name: 'Gojek', industry: 'creative', status: 'completed', created_at: '2024-04-08', score: 78 },
-  { id: '4', job_title: 'Product Manager', company_name: 'Shopee', industry: 'technology', status: 'in_progress', created_at: '2024-04-07', score: 0 },
-  { id: '5', job_title: 'Perawat ICU', company_name: 'RS Siloam', industry: 'healthcare', status: 'completed', created_at: '2024-04-06', score: 68 },
-]
-
 const dotColors = ['var(--color-primary-container)', 'var(--color-secondary-container)', 'var(--color-tertiary-container)', 'var(--color-green)', 'var(--color-error-container)']
 
 const industryLabels: Record<string, string> = {
@@ -38,20 +21,26 @@ const industryLabels: Record<string, string> = {
 
 export default function DashboardPage() {
   const { profile } = useAuth()
-  const { data: apiStats } = useDashboardStats()
+  const { data: apiStats, loading: statsLoading } = useDashboardStats()
   const { data: apiHistory } = useScoreHistory(12)
-  const { data: apiSessions } = useRecentSessions(5)
+  const { data: apiSessions, loading: sessionsLoading } = useRecentSessions(10)
 
-  // Use API data if available, otherwise use fallback
-  const stats = apiStats || FALLBACK_STATS
+  // Use API data if available, otherwise use initial zeroed state
+  const stats = apiStats || {
+    totalSessions: 0,
+    averageScore: 0,
+    currentStreak: 0,
+    progressPercentage: 0,
+    recentScores: [],
+  }
+  
   const chartScores = apiHistory
     ? apiHistory.map((r) => r.overall_score)
-    : FALLBACK_STATS.recentScores
-  const sessions = apiSessions
-    ? apiSessions.map((s) => ({ ...s, score: 0 })) // scores come from separate query
-    : FALLBACK_SESSIONS
+    : stats.recentScores
 
-  const maxScore = Math.max(...chartScores, 1)
+  const sessions = apiSessions || []
+
+  const maxScore = Math.max(...chartScores, 100)
   const userName = profile?.full_name || profile?.email?.split('@')[0] || 'User'
 
   const statCards = [
@@ -189,25 +178,6 @@ export default function DashboardPage() {
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-      {/* ─── Bento style extra section ─── */}
-      <div className={styles.bentoGrid}>
-        <div className={styles.bentoCardDark}>
-          <h4>Mastering<br />Soft Skills</h4>
-          <p>Pelajari cara menjawab pertanyaan sulit tentang kepemimpinan, teamwork, dan manajemen konflik — berlaku untuk semua bidang.</p>
-          <button className={styles.bentoBtn}>Buka Kursus</button>
-        </div>
-        <div className={styles.bentoCardLight}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="Mock Interview" className={styles.bentoImage} src="https://lh3.googleusercontent.com/aida-public/AB6AXuBtENWJZZTjhyUASH-cLonjM2NOZGvNRGEqXUMSvQFKka067bz9SX0bn3tZqVpBu_Vtb8DYaaFdaUUa3jFLLUGXtTgn8IsMZTHR1kaEmE7sQqB2lZD12wWPbehTV1yhiBoCjozuRfVlXrGb7sfuYC3gxBUS8DUjSlQ9lzGrx18zZArsxDKdvZyUJxqu-ju2RTdXfo07vX7mOramItY4BFWA89IjRN2tiWJUM-nsdN1R555Y85aZ1-ckECwB4ceGzJ2YFFXiVOj49qOg" />
-          <div className={styles.bentoCardContent}>
-            <span className={styles.liveBadge}>LIVE NOW</span>
-            <div>
-              <h4>Sesi Komunitas</h4>
-              <p>Bergabunglah dengan 42 orang lainnya dalam sesi latihan bareng sore ini.</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>

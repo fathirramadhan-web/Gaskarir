@@ -43,6 +43,17 @@ export class ResultService {
   static async generateResult(interviewId: string, userId: string): Promise<ResultWithFeedback> {
     const adminSupabase = createAdminClient()
 
+    // Check if result already exists
+    try {
+      const existing = await this.getResult(interviewId)
+      if (existing) {
+        console.log(`[ResultService] Result already exists for ${interviewId}, returning existing.`)
+        return existing
+      }
+    } catch (e) {
+      // Ignored: expected to throw if not found
+    }
+
     // Get necessary data
     const interview = await InterviewService.getInterview(interviewId)
     const questions = await QuestionService.getQuestions(interviewId)
@@ -90,22 +101,22 @@ export class ResultService {
       .insert({
         interview_id: interviewId,
         user_id: userId,
-        overall_score: scores.overallScore ?? scores.overall,
-        situation_score: scores.situationScore ?? scores.situation,
-        task_score: scores.taskScore ?? scores.task,
-        action_score: scores.actionScore ?? scores.action,
-        result_score: scores.resultScore ?? scores.result,
-        communication_score: scores.communicationScore ?? scores.communication,
-        problem_solving_score: scores.problemSolvingScore ?? scores.problemSolving,
-        leadership_score: scores.leadershipScore ?? scores.leadership,
-        adaptability_score: scores.adaptabilityScore ?? scores.adaptability,
+        overall_score: scores.overallScore ?? scores.overall ?? 0,
+        situation_score: scores.situationScore ?? scores.situation ?? 0,
+        task_score: scores.taskScore ?? scores.task ?? 0,
+        action_score: scores.actionScore ?? scores.action ?? 0,
+        result_score: scores.resultScore ?? scores.result ?? 0,
+        communication_score: scores.communicationScore ?? scores.communication ?? 0,
+        problem_solving_score: scores.problemSolvingScore ?? scores.problemSolving ?? 0,
+        leadership_score: scores.leadershipScore ?? scores.leadership ?? 0,
+        adaptability_score: scores.adaptabilityScore ?? scores.adaptability ?? 0,
         filler_words_level: fillerWordsLevel,
         pacing_level: pacingLevel,
         skill_radar: scores.skillRadar || {
-          komunikasi: scores.communicationScore ?? scores.communication,
-          'problem-solving': scores.problemSolvingScore ?? scores.problemSolving,
-          leadership: scores.leadershipScore ?? scores.leadership,
-          adaptasi: scores.adaptabilityScore ?? scores.adaptability,
+          komunikasi: scores.communicationScore ?? scores.communication ?? 0,
+          'problem-solving': scores.problemSolvingScore ?? scores.problemSolving ?? 0,
+          leadership: scores.leadershipScore ?? scores.leadership ?? 0,
+          adaptasi: scores.adaptabilityScore ?? scores.adaptability ?? 0,
         },
         ai_summary: scores.summary,
       })
@@ -149,14 +160,14 @@ export class ResultService {
       return this.getDefaultScores()
     }
 
-    const totalFillers = answers.reduce((sum, a) => sum + a.filler_word_count, 0)
-    const avgLength = answers.reduce((sum, a) => sum + a.transcript.split(/\s+/).length, 0) / totalAnswers
+    const totalFillers = answers.reduce((sum, a) => sum + (a.filler_word_count || 0), 0)
+    const avgLength = answers.reduce((sum, a) => sum + (a.transcript ? a.transcript.split(/\s+/).length : 0), 0) / totalAnswers
 
     const fillerPenalty = Math.min(totalFillers * 2, 30)
     const lengthBonus = Math.min(avgLength / 5, 20)
     const baseScore = 60
 
-    const overall = Math.min(100, Math.max(0, Math.round(baseScore + lengthBonus - fillerPenalty)))
+    const overall = Math.min(100, Math.max(0, Math.round(baseScore + lengthBonus - fillerPenalty))) || 0
 
     return {
       overallScore: overall,

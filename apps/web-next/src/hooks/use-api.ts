@@ -62,6 +62,7 @@ export function useRecentSessions(limit = 10) {
     industry: string
     status: string
     created_at: string
+    score: number
   }>>(`/api/analytics?type=recent&limit=${limit}`)
 }
 

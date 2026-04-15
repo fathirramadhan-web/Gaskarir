@@ -14,9 +14,6 @@ interface NavItem {
 const navItems: NavItem[] = [
   { href: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
   { href: '/interview', icon: 'video_chat', label: 'Interviews' },
-  { href: '#', icon: 'groups', label: 'Candidates' },
-  { href: '#', icon: 'leaderboard', label: 'Analytics' },
-  { href: '#', icon: 'settings', label: 'Settings' },
 ]
 
 export function Sidebar() {
@@ -87,8 +84,6 @@ export function BottomNav() {
   const items = [
     { href: '/dashboard', icon: 'home', label: 'Home' },
     { href: '/interview', icon: 'chat_bubble', label: 'Interviews' },
-    { href: '#', icon: 'bar_chart', label: 'Stats' },
-    { href: '#', icon: 'account_circle', label: 'Profile' },
   ]
 
   return (
