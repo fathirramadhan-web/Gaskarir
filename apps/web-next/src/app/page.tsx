@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import styles from './landing.module.css'
+import { AnalyticsService } from '@/services/analytics.service'
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const stats = await AnalyticsService.getGlobalStats()
   return (
     <div className={styles.page}>
       {/* Top Navigation */}
@@ -45,15 +47,15 @@ export default function LandingPage() {
         <section className={styles.stats}>
           <div className={styles.statsInner}>
             <div className={styles.statItem}>
-              <span className={styles.statNumber} style={{ color: 'var(--color-secondary-container)' }}>500+</span>
+              <span className={styles.statNumber} style={{ color: 'var(--color-secondary-container)' }}>{stats.activeUsers}+</span>
               <span className={styles.statLabel}>Active Users</span>
             </div>
             <div className={styles.statItem}>
-              <span className={styles.statNumber} style={{ color: 'var(--color-tertiary-container)' }}>4.8</span>
+              <span className={styles.statNumber} style={{ color: 'var(--color-tertiary-container)' }}>{stats.averageScore}</span>
               <span className={styles.statLabel}>Rating Kepuasan</span>
             </div>
             <div className={styles.statItem}>
-              <span className={styles.statNumber} style={{ color: 'var(--color-primary-container)' }}>92%</span>
+              <span className={styles.statNumber} style={{ color: 'var(--color-primary-container)' }}>{stats.successRate}%</span>
               <span className={styles.statLabel}>Puas &amp; Diterima</span>
             </div>
           </div>

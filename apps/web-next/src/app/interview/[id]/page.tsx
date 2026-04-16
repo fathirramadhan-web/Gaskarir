@@ -30,6 +30,9 @@ export default function InterviewSessionPage() {
   const [answerStartTime, setAnswerStartTime] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [isAiSpeaking, setIsAiSpeaking] = useState(false)
+  const [showExitModal, setShowExitModal] = useState(false)
+  const [processingProgress, setProcessingProgress] = useState(0)
+  const [showMicModal, setShowMicModal] = useState(true)
   
   // Real-time speech recognition
   const { transcript, isRecording, startRecording, stopRecording, resetTranscript, hasSupport } = useSpeechRecognition()
@@ -52,6 +55,20 @@ export default function InterviewSessionPage() {
     const interval = setInterval(() => setSeconds((s) => s + 1), 1000)
     return () => clearInterval(interval)
   }, [])
+
+  // Fake Progress for Processing Modal
+  useEffect(() => {
+    if (submitting) {
+      setProcessingProgress(10)
+      const interval = setInterval(() => {
+        setProcessingProgress(p => {
+          const next = p + Math.floor(Math.random() * 15)
+          return next > 95 ? 95 : next
+        })
+      }, 800)
+      return () => clearInterval(interval)
+    }
+  }, [submitting])
 
   // Text-To-Speech Logic
   useEffect(() => {
@@ -139,7 +156,12 @@ export default function InterviewSessionPage() {
     }
   }
 
-  const handleEnd = async () => {
+  const handleEnd = () => {
+    setShowExitModal(true)
+  }
+
+  const confirmEnd = async () => {
+    setShowExitModal(false)
     setSubmitting(true)
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel()
@@ -153,6 +175,9 @@ export default function InterviewSessionPage() {
       }
       if (id !== 'demo') {
         await generateResult(id)
+      } else {
+        // give it artificial delay in demo mode so the processing modal is visible
+        await new Promise(resolve => setTimeout(resolve, 3500))
       }
     } catch (err) {
       console.error('Failed to complete interview:', err)
@@ -167,76 +192,125 @@ export default function InterviewSessionPage() {
     <div className={styles.page}>
       
       {/* ─── Top Overlay ─── */}
-      <div className={styles.topBar}>
-        <div className={styles.brandInfo}>
-          <span className={styles.brand}>LATVIEW</span>
-          <div className={styles.timer}>
-            <div className={styles.liveDot} />
-            {mins}:{secs}
-          </div>
-        </div>
-        <div className={styles.userVideo}>
-          <span className="material-symbols-outlined">person</span>
-        </div>
+      <div className={styles.topBarUrl}>
+        <span className="material-symbols-outlined" style={{ fontSize: '1rem', marginRight: '0.5rem' }}>lock</span>
+        autoditerima.ai/interview/session?sessionId={id}
+      </div>
+
+      <div className={styles.userVideoTopRight}>
+        <span className="material-symbols-outlined">person</span>
       </div>
 
       {/* ─── Center AI Stage ─── */}
       <div className={styles.centerStage}>
-        <div className={`${styles.aiAvatar} ${isAiSpeaking ? styles.aiAvatarSpeaking : ''}`}>
-          {/* Avatar graphic (could be an image, here using an icon/gradient) */}
-          <span className={`material-symbols-outlined ${styles.aiFaceIcon}`}>smart_toy</span>
+        <div className={`${styles.aiAvatarCircle} ${isAiSpeaking ? styles.aiAvatarSpeaking : ''}`}>
+          <div className={styles.catAvatarDummy}>😺</div>
         </div>
 
-        <div className={styles.textOverlay}>
-          <span className={styles.questionBadge}>
-            Pertanyaan {questions.length > 0 ? `${currentQ + 1} dari ${questions.length}` : '...'}
-          </span>
-          <p className={styles.mainText}>
-            {questionsLoading ? 'Memuat pertanyaan...' : currentQuestionText}
-          </p>
-          <p className={styles.subText}>
-            {transcript || (isRecording ? 'Mendengarkan...' : 'Tekan tombol mikrofon untuk berbicara')}
-          </p>
+        <div className={styles.chatBubble}>
+          {questionsLoading ? 'Memuat pertanyaan...' : currentQuestionText}
+        </div>
+
+        <div className={styles.listeningIndicator}>
+          <div className={`${styles.liveDotSmall} ${isRecording ? styles.recordingDot : ''}`} />
+          {transcript || (isRecording ? 'Mendengarkan...' : 'Tekan tombol mikrofon di bawah')}
         </div>
       </div>
 
       {/* ─── Bottom Controls ─── */}
-      <div className={styles.bottomControls}>
-        <button className={styles.controlBtn} title="Info">
+      <div className={styles.bottomControlPill}>
+        <button className={styles.controlPillBtn} title="Info">
           <span className="material-symbols-outlined">info</span>
         </button>
-        <button className={styles.controlBtn} title="Chat">
+        <button className={`${styles.controlPillBtn} ${styles.btnBlue}`} title="Chat">
           <span className="material-symbols-outlined">chat</span>
         </button>
         
         <button 
-          className={isRecording ? styles.micBtnActive : styles.micBtn} 
+          className={`${styles.controlPillBtn} ${isRecording ? styles.btnRed : ''}`} 
           onClick={toggleRecording}
           title={isRecording ? 'Stop Recording' : 'Start Recording'}
         >
           <span className="material-symbols-outlined">
-            {isRecording ? 'stop' : 'mic'}
+            {isRecording ? 'mic_off' : 'mic'}
           </span>
         </button>
 
         <button 
-          className={`${styles.controlBtn} ${styles.nextBtn}`} 
+          className={styles.controlPillBtn} 
           onClick={handleNext}
           disabled={submitting || currentQ >= questions.length - 1 || questions.length === 0}
           title="Pertanyaan Selanjutnya"
         >
-          <span className="material-symbols-outlined">arrow_forward</span>
+          <span className="material-symbols-outlined">videocam_off</span>
         </button>
 
         <button 
-          className={`${styles.controlBtn} ${styles.endBtn}`} 
+          className={`${styles.controlPillBtn} ${styles.btnRed}`} 
           onClick={handleEnd}
           disabled={submitting}
           title="Akhiri Wawancara"
         >
-          <span className="material-symbols-outlined">call_end</span>
+          <span className="material-symbols-outlined">close</span>
         </button>
       </div>
+
+      {/* ─── Modals ─── */}
+      {showMicModal && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalCardCenter}>
+            <h3 className={styles.modalTitleCenter}>Info penting nih!</h3>
+            <p className={styles.modalDescCenter}>Pastikan kamu udah beri izin akses mikrofon untuk browsermu, ya!</p>
+            
+            <p className={styles.micTestSubtitle}>Tes mic</p>
+            <button className={styles.btnBlack} onClick={startRecording}>Izinkan Akses Mikrofon</button>
+            
+            <div className={styles.grayWarningBox}>
+               <p className={styles.warningBoxTitle}>Pastiin!!!</p>
+               <div className={styles.warningRow}>
+                  <div className={styles.warningIconApple}></div>
+                  <span>Jika kamu pengguna iOS pastiin tidak menggunakan silent mode</span>
+               </div>
+               <div className={styles.warningRow}>
+                  <div className={styles.warningIconAndroid}>🤖</div>
+                  <span>Jika kamu pengguna Android pastiin tidak ada tab lain yang terbuka</span>
+               </div>
+            </div>
+            
+            <div className={styles.modalActionsFlex}>
+               <button className={styles.btnGrayDisabled} onClick={() => {setShowMicModal(false)}}>Ok, Mulai</button>
+               <button className={styles.btnOutlineThin} onClick={() => setShowMicModal(false)}>Lewati</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showExitModal && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalCard}>
+            <h3 className={styles.modalTitle}>Kamu yakin mau nutup wawancara ini?</h3>
+            <p className={styles.modalDesc}>Mengakhiri percakapan akan memutuskan sesi dan menutup interaksi saat ini.</p>
+            <div className={styles.modalActions}>
+              <button className={styles.btnDanger} onClick={confirmEnd}>Akhiri</button>
+              <button className={styles.btnOutline} onClick={() => setShowExitModal(false)}>Lanjutkan</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {submitting && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalCardCenter}>
+            <h3 className={styles.modalTitleCenter}>Sedang memproses skor kamu...</h3>
+            <p className={styles.modalDescCenter}>Proses ini bakal makan waktu sekitar 30 sampai 60 detik, jadi sabar ya!</p>
+            <div className={styles.progressBarWrapper}>
+              <div className={styles.progressBarFill} style={{ width: `${processingProgress}%` }}></div>
+            </div>
+            <p className={styles.progressTextSmall}>{processingProgress}%</p>
+            <div className={styles.processingPill}>Memproses...</div>
+          </div>
+        </div>
+      )}
 
     </div>
   )

@@ -23,6 +23,7 @@
 @media (min-width: 768px) { .hero { align-items: center; text-align: center; } }
 .heroBadge { display: inline-block; background: var(--color-secondary-container); border: 3px solid #000; padding: 4px 16px; font-family: var(--font-headline); font-weight: 900; text-transform: uppercase; font-size: 0.75rem; margin-bottom: 24px; box-shadow: var(--neo-shadow-sm); }
 .heroTitle { font-family: var(--font-headline); font-weight: 900; font-size: 3rem; line-height: 0.9; color: var(--color-on-background); margin-bottom: 32px; max-width: 56rem; letter-spacing: -0.05em; }
+@media (max-width: 480px) { .heroTitle { font-size: 2.25rem; } }
 @media (min-width: 768px) { .heroTitle { font-size: 5rem; } }
 .heroTitleAccent { color: var(--color-primary); font-style: italic; }
 .heroDesc { font-size: 1.25rem; font-weight: 500; color: var(--color-on-surface-variant); max-width: 42rem; margin-bottom: 48px; }
@@ -47,6 +48,7 @@
 /* ─── Stats ─── */
 .stats { padding: 24px 64px; background: #000; color: #fff; border-top: 6px solid #000; border-bottom: 6px solid #000; overflow: hidden; }
 .statsInner { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 48px; }
+@media (max-width: 480px) { .statsInner { gap: 24px; flex-direction: column; } }
 @media (min-width: 768px) { .statsInner { gap: 96px; } }
 .statItem { display: flex; flex-direction: column; align-items: center; }
 .statNumber { font-size: 3rem; font-family: var(--font-headline); font-weight: 900; }
@@ -106,6 +108,7 @@
 .bentoMain { background: var(--color-green); border: 6px solid #000; padding: 40px; display: flex; flex-direction: column; justify-content: flex-end; position: relative; overflow: hidden; }
 @media (min-width: 768px) { .bentoMain { grid-column: span 2; grid-row: span 2; } }
 .bentoMainTitle { font-family: var(--font-headline); font-weight: 900; font-size: 3rem; text-transform: uppercase; line-height: 1; margin-bottom: 16px; }
+@media (max-width: 480px) { .bentoMainTitle { font-size: 2rem; } }
 .bentoMainDesc { font-size: 1.25rem; font-weight: 700; margin-bottom: 24px; }
 
 .bentoWide { background: var(--color-secondary-container); border: 6px solid #000; padding: 32px; display: flex; align-items: center; gap: 24px; }
@@ -115,7 +118,11 @@
 .bentoSmallWhite { composes: bentoSmall; background: #fff; }
 .bentoSmallBlack { composes: bentoSmall; background: #000; color: #fff; }
 
-/* ─── Footer CTA ─── */
+@media (max-width: 640px) {
+  .howTitle { font-size: 2.5rem; }
+  .footerCtaTitle { font-size: 2.5rem; }
+  .footerCtaBtn { font-size: 1.5rem; padding: 16px 32px; }
+}/* ─── Footer CTA ─── */
 .footerCta { padding: 80px 24px; background: var(--bg-primary); }
 .footerCtaInner {
   max-width: 1280px; margin: 0 auto; background: var(--color-primary);

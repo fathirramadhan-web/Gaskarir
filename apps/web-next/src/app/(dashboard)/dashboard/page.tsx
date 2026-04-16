@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useAuth } from '@/context/auth-context'
-import { useDashboardStats, useScoreHistory, useRecentSessions } from '@/hooks/use-api'
+import { useDashboardStats, useScoreHistory } from '@/hooks/use-api'
 import styles from './dashboard.module.css'
 
 function getScoreColor(score: number) {
@@ -11,19 +11,12 @@ function getScoreColor(score: number) {
   return 'var(--color-error-container)'
 }
 
-const dotColors = ['var(--color-primary-container)', 'var(--color-secondary-container)', 'var(--color-tertiary-container)', 'var(--color-green)', 'var(--color-error-container)']
 
-const industryLabels: Record<string, string> = {
-  technology: 'Teknologi', finance: 'Keuangan', healthcare: 'Kesehatan',
-  education: 'Pendidikan', creative: 'Kreatif', legal: 'Hukum',
-  engineering: 'Teknik', marketing: 'Pemasaran', hospitality: 'Perhotelan',
-}
 
 export default function DashboardPage() {
   const { profile } = useAuth()
   const { data: apiStats, loading: statsLoading } = useDashboardStats()
   const { data: apiHistory } = useScoreHistory(12)
-  const { data: apiSessions, loading: sessionsLoading } = useRecentSessions(10)
 
   // Use API data if available, otherwise use initial zeroed state
   const stats = apiStats || {
@@ -37,8 +30,6 @@ export default function DashboardPage() {
   const chartScores = apiHistory
     ? apiHistory.map((r) => r.overall_score)
     : stats.recentScores
-
-  const sessions = apiSessions || []
 
   const maxScore = Math.max(...chartScores, 100)
   const userName = profile?.full_name || profile?.email?.split('@')[0] || 'User'
@@ -119,67 +110,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ─── Session Table ─── */}
-      <div className={styles.tablePanel}>
-        <div className={styles.tableHeader}>
-          <h3 className={styles.chartTitle}>Riwayat Interview</h3>
-          <div className={styles.tableTabs}>
-            <button className={styles.tableTabActive}>Semua</button>
-            <button className={styles.tableTabInactive}>Selesai</button>
-            <button className={styles.tableTabInactive}>Proses</button>
-          </div>
-        </div>
 
-        <div className={styles.tableScrollWrapper}>
-          <table className={styles.table}>
-            <thead>
-              <tr className={styles.thRow}>
-                <th className={styles.th}>Posisi</th>
-                <th className={styles.th}>Perusahaan</th>
-                <th className={styles.th}>Industri</th>
-                <th className={styles.th}>Tanggal</th>
-                <th className={styles.th}>Status</th>
-                <th className={styles.th}>Skor</th>
-                <th className={styles.th}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((s, i) => (
-                <tr key={s.id}>
-                  <td className={styles.td}>
-                    <div className={styles.titleCell}>
-                      <div className={styles.roleDot} style={{ background: dotColors[i % dotColors.length] }} />
-                      <span className={styles.tdBold}>{s.job_title}</span>
-                    </div>
-                  </td>
-                  <td className={styles.td}>{s.company_name || '—'}</td>
-                  <td className={styles.td}>{industryLabels[s.industry] || s.industry}</td>
-                  <td className={styles.td}>{new Date(s.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-                  <td className={styles.td}>
-                    <span className={s.status === 'completed' ? styles.badgeCompleted : styles.badgeInProgress}>
-                      {s.status === 'completed' ? 'Selesai' : 'Progress'}
-                    </span>
-                  </td>
-                  <td className={styles.td}>
-                    {s.score > 0 ? (
-                      <span className={styles.scorePill} style={{ background: getScoreColor(s.score) }}>
-                        {s.score}
-                      </span>
-                    ) : '—'}
-                  </td>
-                  <td className={styles.td}>
-                    {s.status === 'completed' ? (
-                      <Link href={`/interview/${s.id}/result`} className={styles.detailBtn}>Detail</Link>
-                    ) : (
-                      <Link href={`/interview/${s.id}`} className={styles.detailBtn}>Lanjut</Link>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   )
 }

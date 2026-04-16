@@ -14,6 +14,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { href: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
   { href: '/interview', icon: 'video_chat', label: 'Interviews' },
+  { href: '/profile', icon: 'person', label: 'Profil' },
 ]
 
 export function Sidebar() {
@@ -53,10 +54,7 @@ export function TopBar() {
 
   return (
     <header className={styles.topBar}>
-      <div className={styles.topBarLeft}>
-        <span className={`material-symbols-outlined ${styles.menuIcon}`}>menu</span>
-        <span className={styles.topBarBrand}>LATVIEW</span>
-      </div>
+      <span className={styles.topBarBrandMobile}>LATVIEW</span>
       <div className={styles.searchBox}>
         <span className="material-symbols-outlined" style={{ marginRight: 8 }}>search</span>
         <input className={styles.searchInput} placeholder="Search sessions..." type="text" />
@@ -64,7 +62,7 @@ export function TopBar() {
       <div className={styles.topBarRight}>
         <span className={`material-symbols-outlined ${styles.topBarIcon}`}>notifications</span>
         <span className={`material-symbols-outlined ${styles.topBarIcon}`}>help</span>
-        <div className={styles.userChip} onClick={signOut} style={{ cursor: 'pointer' }} title="Klik untuk logout">
+        <Link href="/profile" className={styles.userChip} title="Lihat Profil">
           {profile?.avatar_url ? (
             <img className={styles.avatar} src={profile.avatar_url} alt={profile.full_name || 'User'} />
           ) : (
@@ -73,7 +71,7 @@ export function TopBar() {
             </div>
           )}
           <span className={styles.userName}>{profile?.full_name || profile?.email || 'User'}</span>
-        </div>
+        </Link>
       </div>
     </header>
   )
@@ -84,6 +82,7 @@ export function BottomNav() {
   const items = [
     { href: '/dashboard', icon: 'home', label: 'Home' },
     { href: '/interview', icon: 'chat_bubble', label: 'Interviews' },
+    { href: '/profile', icon: 'person', label: 'Profil' },
   ]
 
   return (

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useInterviews } from '@/hooks/use-api'
 import styles from './setup.module.css'
 
 const STEPS = [
@@ -23,7 +24,9 @@ export default function SetupWizardPage() {
   const [jobTab, setJobTab] = useState<'baru' | 'tersimpan'>('baru')
   const [jobInputType, setJobInputType] = useState<'photo' | 'manual'>('manual')
   const [jobManualText, setJobManualText] = useState('')
-  const [selectedSavedJob, setSelectedSavedJob] = useState<number | null>(null)
+  const [jobTitle, setJobTitle] = useState('')
+  const [industry, setIndustry] = useState('technology')
+  const [selectedSavedJob, setSelectedSavedJob] = useState<string | null>(null)
   
   // Step 3 State
   const [tahapWawancara, setTahapWawancara] = useState<'hr' | 'user'>('hr')
@@ -31,19 +34,11 @@ export default function SetupWizardPage() {
   const [bahasaWawancara, setBahasaWawancara] = useState<'id' | 'en'>('id')
   const [personaGenerated, setPersonaGenerated] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
+  const [createdInterviewId, setCreatedInterviewId] = useState<string | null>(null)
   
-  // Mock Data
-  const SAVED_JOBS = [
-    {
-      id: 1,
-      title: 'Backend Developer (Insurance)',
-      company: 'SpeedHunt',
-      location: 'Jakarta',
-      type: 'full_time',
-      time: 'Hari ini',
-      skills: '2 skill teknis'
-    }
-  ]
+  // Data
+  const { data: apiInterviews } = useInterviews()
+  const savedJobs = apiInterviews || []
 
   const handleNextStep = () => {
     if (step < 4) setStep(step + 1)
@@ -61,77 +56,116 @@ export default function SetupWizardPage() {
     setStep(2)
   }
 
-  const handleGenerateAI = () => {
+  const handleGenerateAI = async () => {
     setIsGenerating(true)
-    setTimeout(() => {
+    try {
+      const selectedJob = savedJobs.find(j => j.id === selectedSavedJob)
+      const payload = {
+        jobTitle: jobTab === 'baru' ? jobTitle : (selectedJob?.job_title || 'Unknown Role'),
+        industry: jobTab === 'baru' ? industry : (selectedJob?.industry || 'technology'),
+        companyName: jobTab === 'baru' ? '' : (selectedJob?.company_name || ''),
+        interviewType: tahapWawancara === 'user' ? 'technical' : 'behavioral',
+        questionCount: gayaWawancara === 'santai' ? 3 : gayaWawancara === 'profesional' ? 5 : 7,
+      }
+
+      const res = await fetch('/api/interviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      const js = await res.json()
+      
+      if (js.data) {
+        setCreatedInterviewId(js.data.id)
+        // Generate questions
+        await fetch(`/api/interviews/${js.data.id}/questions`, { method: 'POST' })
+        setPersonaGenerated(true)
+      }
+    } catch (err) {
+      console.error(err)
+    } finally {
       setIsGenerating(false)
-      setPersonaGenerated(true)
-    }, 1500)
+    }
   }
 
   const handleStartInterview = () => {
-    router.push('/interview/demo') // Route to the demo/interview room
+    if (createdInterviewId) {
+      router.push(`/interview/${createdInterviewId}`)
+    } else {
+      router.push('/dashboard')
+    }
   }
 
   // Active validation logic
-  const canNextStep2 = jobTab === 'baru' ? (jobInputType === 'manual' ? jobManualText.length > 5 : false) : selectedSavedJob !== null;
+  const canNextStep2 = jobTab === 'baru' ? (jobTitle.length > 2) : selectedSavedJob !== null;
   const canNextStep3 = personaGenerated;
 
   return (
     <div className={styles.page}>
-      <nav className={styles.topBar}>
-        <span className={styles.brand}>LATVIEW</span>
-        <div className={styles.title}>Persiapan Wawancara</div>
-        <Link href="/dashboard" className={styles.closeBtn}>
-          <span className="material-symbols-outlined" style={{ fontSize: '1.5rem' }}>close</span>
-        </Link>
-      </nav>
+      {step < 4 && (
+        <nav className={styles.topBar}>
+          <div className={styles.title}>Persiapan Wawancara</div>
+          <Link href="/dashboard" className={styles.closeBtn}>
+            <span className="material-symbols-outlined" style={{ fontSize: '1.5rem' }}>close</span>
+          </Link>
+        </nav>
+      )}
+      {step === 4 && (
+        <nav className={styles.topBarReview}>
+          <button className={styles.backHoverBtn} onClick={handlePrevStep}>
+            <span className="material-symbols-outlined">arrow_back</span>
+          </button>
+          <div className={styles.title}>Sesi Wawancara</div>
+        </nav>
+      )}
 
       <div className={styles.container}>
         {/* Timeline Header */}
-        <div className={styles.timeline}>
-          <div className={styles.timelineLine} />
-          <div 
-            className={styles.timelineActiveLine} 
-            style={{ width: `${(step - 1) * 33.33}%` }}
-          />
-          {STEPS.map((s, i) => {
-            const isPast = step > s.id;
-            const isCurrent = step === s.id;
-            let circleClass = styles.stepCircle;
-            let subLabel = s.status;
-            let iconOrNum: React.ReactNode = <span className="material-symbols-outlined">{s.icon}</span>;
-            
-            if (isCurrent) {
-              circleClass = `${styles.stepCircle} ${styles.stepCircleActive}`;
-            } else if (isPast) {
-              if (s.id === 1 && cvSkipped) {
-                circleClass = `${styles.stepCircle} ${styles.stepCircleSkipped}`;
-                iconOrNum = <span className="material-symbols-outlined" style={{ color: 'var(--color-error)'}}>close</span>;
-                subLabel = 'Dilewati';
-               } else {
-                circleClass = `${styles.stepCircle} ${styles.stepCircleDone}`;
-                iconOrNum = <span className="material-symbols-outlined" style={{ color: '#000'}}>check</span>;
+        {step < 4 && (
+          <div className={styles.timeline}>
+            <div className={styles.timelineLine} />
+            <div 
+              className={styles.timelineActiveLine} 
+              style={{ width: `${(step - 1) * 33.33}%` }}
+            />
+            {STEPS.map((s, i) => {
+              const isPast = step > s.id;
+              const isCurrent = step === s.id;
+              let circleClass = styles.stepCircle;
+              let subLabel = s.status;
+              let iconOrNum: React.ReactNode = <span className="material-symbols-outlined">{s.icon}</span>;
+              
+              if (isCurrent) {
+                circleClass = `${styles.stepCircle} ${styles.stepCircleActive}`;
+              } else if (isPast) {
+                if (s.id === 1 && cvSkipped) {
+                  circleClass = `${styles.stepCircle} ${styles.stepCircleSkipped}`;
+                  iconOrNum = <span className="material-symbols-outlined" style={{ color: 'var(--color-error)'}}>close</span>;
+                  subLabel = 'Dilewati';
+                 } else {
+                  circleClass = `${styles.stepCircle} ${styles.stepCircleDone}`;
+                  iconOrNum = <span className="material-symbols-outlined" style={{ color: '#000'}}>check</span>;
+                }
               }
-            }
 
-            return (
-              <div key={s.id} className={styles.stepItem}>
-                <div className={circleClass} style={isCurrent ? { boxShadow: '0 0 0 4px #fef08a' } : {}}>
-                  {iconOrNum}
+              return (
+                <div key={s.id} className={styles.stepItem}>
+                  <div className={circleClass} style={isCurrent ? { boxShadow: '0 0 0 4px #fef08a' } : {}}>
+                    {iconOrNum}
+                  </div>
+                  <div className={`${styles.stepLabel} ${isCurrent ? styles.stepLabelActive : ''}`}>
+                    <div>{s.title}</div>
+                    {subLabel === 'Dilewati' ? (
+                      <div className={styles.stepSublabelSkipped}>{subLabel}</div>
+                    ) : (
+                      <div>{subLabel}</div>
+                    )}
+                  </div>
                 </div>
-                <div className={`${styles.stepLabel} ${isCurrent ? styles.stepLabelActive : ''}`}>
-                  <div>{s.title}</div>
-                  {subLabel === 'Dilewati' ? (
-                    <div className={styles.stepSublabelSkipped}>{subLabel}</div>
-                  ) : (
-                    <div>{subLabel}</div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+        )}
 
         {/* Step 1: Upload CV */}
         {step === 1 && (
@@ -180,6 +214,28 @@ export default function SetupWizardPage() {
 
             {jobTab === 'baru' && (
               <div>
+                <div style={{ marginBottom: '1.5rem' }}>
+                  <label style={{ display: 'block', fontWeight: 700, marginBottom: '0.5rem' }}>Posisi Job</label>
+                  <input 
+                    type="text" 
+                    value={jobTitle} 
+                    onChange={e => setJobTitle(e.target.value)}
+                    placeholder="e.g. Backend Developer"
+                    style={{ width: '100%', padding: '0.75rem', border: '2px solid #000', borderRadius: '4px', fontFamily: 'inherit' }}
+                  />
+                </div>
+                <div style={{ marginBottom: '1.5rem' }}>
+                  <label style={{ display: 'block', fontWeight: 700, marginBottom: '0.5rem' }}>Industri</label>
+                  <select 
+                    value={industry} 
+                    onChange={e => setIndustry(e.target.value)}
+                    style={{ width: '100%', padding: '0.75rem', border: '2px solid #000', borderRadius: '4px', fontFamily: 'inherit' }}
+                  >
+                    {['technology', 'finance', 'healthcare', 'education', 'creative', 'legal', 'engineering', 'marketing', 'hospitality', 'other'].map(ind => (
+                      <option key={ind} value={ind}>{ind}</option>
+                    ))}
+                  </select>
+                </div>
                 <div 
                   className={`${styles.neoCardOutline} ${jobInputType === 'photo' ? styles.neoCardOutlineActive : ''}`}
                 >
@@ -239,20 +295,20 @@ export default function SetupWizardPage() {
 
             {jobTab === 'tersimpan' && (
               <div>
-                {SAVED_JOBS.length === 0 ? (
+                {savedJobs.length === 0 ? (
                   <div style={{ textAlign: 'center', padding: '4rem 1rem', color: '#6b7280' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '3rem', opacity: 0.5, marginBottom: '1rem' }}>work</span>
-                    <div>Belum ada lowongan tersimpan</div>
-                    <div style={{ fontSize: '0.875rem' }}>Upload lowongan baru untuk memulai</div>
+                    <div>Belum ada riwayat wawancara</div>
+                    <div style={{ fontSize: '0.875rem' }}>Buat wawancara baru untuk menyimpannya</div>
                   </div>
                 ) : (
-                  SAVED_JOBS.map(job => (
+                  savedJobs.map(job => (
                     <div 
                       key={job.id} 
                       className={`${styles.jobSavedCard} ${selectedSavedJob === job.id ? styles.jobSavedCardActive : ''}`}
                     >
                       <div className={styles.jobTitleRow}>
-                        <div className={styles.jobTitle}>{job.title}</div>
+                        <div className={styles.jobTitle}>{job.job_title}</div>
                         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                           <span className="material-symbols-outlined" style={{ color: 'var(--color-error)' }}>delete</span>
                           <div className={`${styles.radioCircle} ${selectedSavedJob === job.id ? styles.radioCircleActive : ''}`} onClick={() => setSelectedSavedJob(job.id)}>
@@ -260,22 +316,22 @@ export default function SetupWizardPage() {
                           </div>
                         </div>
                       </div>
-                      <div className={styles.jobCompany}>{job.company}</div>
+                      <div className={styles.jobCompany}>{job.company_name || 'Tidak ada perusahaan'}</div>
                       
                       <div className={styles.jobMetaGrid}>
                         <div>
-                          <div className={styles.jobMetaLabel}>Lokasi:</div>
-                          <div style={{ fontWeight: 700, color: '#000'}}>{job.location}</div>
+                          <div className={styles.jobMetaLabel}>Industri:</div>
+                          <div style={{ fontWeight: 700, color: '#000'}}>{job.industry}</div>
                         </div>
                         <div>
-                          <div className={styles.jobMetaLabel}>Tipe:</div>
-                          <div style={{ fontWeight: 700, color: '#000'}}>{job.type}</div>
+                          <div className={styles.jobMetaLabel}>Status:</div>
+                          <div style={{ fontWeight: 700, color: '#000'}}>{job.status}</div>
                         </div>
                       </div>
                       
                       <div style={{ display: 'flex', gap: '1rem', fontSize: '0.75rem', color: '#6b7280', marginBottom: '1rem' }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>schedule</span> {job.time}</span>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>target</span> {job.skills}</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>schedule</span> {new Date(job.created_at).toLocaleDateString()}</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>help</span> {job.question_count} Pertanyaan</span>
                       </div>
                       
                       {selectedSavedJob === job.id ? (
@@ -315,10 +371,14 @@ export default function SetupWizardPage() {
             <div className={styles.grid2} style={{ marginBottom: '2rem' }}>
               <div className={styles.jobSavedCard} style={{ margin: 0, padding: '1rem' }}>
                 <div style={{ color: 'var(--color-blue-400)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', fontWeight: 700, fontSize: '0.875rem' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>work</span> Lowongan
+                  <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>work</span> Lowongan Terpilih
                 </div>
-                <div style={{ fontWeight: 700, fontSize: '1rem', color: '#000' }}>Backend Developer (Insurance)</div>
-                <div style={{ fontSize: '0.875rem', color: '#6b7280' }}>SpeedHunt</div>
+                <div style={{ fontWeight: 700, fontSize: '1rem', color: '#000' }}>
+                  {jobTab === 'baru' ? (jobTitle || 'Belum Diisi') : savedJobs.find(j => j.id === selectedSavedJob)?.job_title}
+                </div>
+                <div style={{ fontSize: '0.875rem', color: '#6b7280' }}>
+                  {jobTab === 'baru' ? industry : savedJobs.find(j => j.id === selectedSavedJob)?.industry}
+                </div>
               </div>
               <div className={styles.warningBox}>
                  <span className="material-symbols-outlined" style={{ color: '#d97706'}}>warning</span>
@@ -447,79 +507,67 @@ export default function SetupWizardPage() {
         )}
 
         {/* Step 4: Tahapan Wawancara (Review) */}
+        {/* Step 4: Tahapan Wawancara (Review) */}
         {step === 4 && (
-          <div>
+          <div className={styles.finalReviewContainer}>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Review Persiapan</h2>
-              <div className={styles.stepHeaderDesc}>Pastikan semua informasi sudah benar sebelum memulai</div>
+              <h2 className={styles.stepHeaderTitle}>Siap Memulai Wawancara?</h2>
+              <div className={styles.stepHeaderDesc}>Pastikan Anda berada di lingkungan yang tenang dan siap untuk berinteraksi dengan AI interviewer</div>
             </div>
 
-            <div className={styles.topSummaryGrid}>
-               <div className={styles.summaryItem}>
-                 <div className={styles.summaryLabel}><span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>description</span> CV</div>
-                 <div className={styles.summaryValue}>Tidak tersedia</div>
-                 <div className={styles.summarySub}>Pertanyaan umum</div>
+            <div className={styles.detailCard}>
+               <h3 className={styles.detailCardTitle}>Detail Sesi Wawancara</h3>
+               
+               <div className={styles.detailSection}>
+                 <div className={styles.detailLabel}>Pewawancara</div>
+                 <div className={styles.detailRow}>
+                   <div className={styles.avatarBlue}>
+                     <span className="material-symbols-outlined">person</span>
+                   </div>
+                   <div>
+                     <div className={styles.detailName}>Ibu Ratna Sari</div>
+                     <div className={styles.detailSub}>Manajer HRD di SpeedHunt</div>
+                   </div>
+                 </div>
                </div>
-               <div className={styles.summaryItem}>
-                 <div className={styles.summaryLabel} style={{ color: 'var(--color-primary)' }}><span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>work</span> Lowongan</div>
-                 <div className={styles.summaryValue}>Dianalisis</div>
-                 <div className={styles.summarySub}>Backend Developer (Insurance)</div>
+
+               <div className={styles.detailSection}>
+                 <div className={styles.detailLabel}>Posisi</div>
+                 <div className={styles.detailRow}>
+                   <div className={styles.avatarGreen}>
+                     <span className="material-symbols-outlined">business_center</span>
+                   </div>
+                   <div>
+                     <div className={styles.detailName}>{jobTab === 'baru' ? (jobTitle || 'Belum Diisi') : savedJobs.find(j => j.id === selectedSavedJob)?.job_title}</div>
+                     <div className={styles.detailSub}>Industri: {jobTab === 'baru' ? industry : savedJobs.find(j => j.id === selectedSavedJob)?.industry}</div>
+                   </div>
+                 </div>
                </div>
-               <div className={styles.summaryItem}>
-                 <div className={styles.summaryLabel} style={{ color: 'var(--color-primary)' }}><span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>person</span> Pewawancara</div>
-                 <div className={styles.summaryValue}>Ibu Ratna Sari</div>
-                 <div className={styles.summarySub}>Manajer HRD di SpeedHunt</div>
+
+               <div className={styles.detailSection} style={{ borderBottom: 'none', paddingBottom: 0 }}>
+                 <div className={styles.detailLabel}>Tipe Wawancara</div>
+                 <div className={styles.badgeJobSpecific}>{tahapWawancara === 'user' ? 'technical' : 'behavioral'}</div>
                </div>
             </div>
 
-            <div className={styles.interviewReviewBox}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
-                    <div style={{ width: '48px', height: '48px', borderRadius: '8px', background: '#e0e7ff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                       <span className="material-symbols-outlined" style={{ color: '#4f46e5' }}>person</span>
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '1rem', color: '#000' }}>Ibu Ratna Sari</div>
-                      <div style={{ fontSize: '0.875rem', color: '#374151' }}>Manajer HRD di SpeedHunt</div>
-                      <div style={{ fontSize: '0.875rem', color: '#6b7280', marginTop: '0.25rem' }}>ramah</div>
-                    </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#4f46e5', fontWeight: 700, fontSize: '0.875rem' }}>
-                   <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>schedule</span>
-                   Estimasi durasi: 30 menit
-                </div>
+            <div className={styles.tipsCard}>
+              <h3 className={styles.tipsCardTitle}>
+                <span className="material-symbols-outlined">lightbulb</span> Tips Wawancara
+              </h3>
+              <ul className={styles.tipsListFinal}>
+                <li>Tetap tenang dan bicara dengan jelas</li>
+                <li>Berikan contoh konkret dari pengalaman Anda</li>
+                <li>Jangan ragu untuk bertanya jika ada yang kurang jelas</li>
+                <li>Tunjukkan antusiasme terhadap posisi yang dilamar</li>
+              </ul>
             </div>
 
-            <div className={styles.successBox}>
-              <span className="material-symbols-outlined" style={{ color: '#10b981', fontSize: '1.25rem' }}>check_circle</span>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                 <span style={{ color: '#000'}}>Setup Lengkap</span>
-                 <span style={{ fontSize: '0.75rem', color: '#6b7280', fontWeight: 'normal'}}>Wawancara dipersonalisasi sesuai profile Anda</span>
-              </div>
-            </div>
-
-            <div style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '0.5rem' }}>Tips Singkat:</div>
-            <ul className={styles.tipsList}>
-              <li>Siapkan lingkungan yang tenang</li>
-              <li>Jawab dengan contoh spesifik</li>
-              <li>Gunakan metode STAR untuk pertanyaan behavioral</li>
-            </ul>
-
-            <div className={styles.successBox} style={{ background: '#f0fdf4'}}>
-              <span className="material-symbols-outlined" style={{ color: '#10b981', fontSize: '1.25rem' }}>task_alt</span>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                 <span style={{ color: '#000'}}>Siap Memulai!</span>
-                 <span style={{ fontSize: '0.75rem', color: '#6b7280', fontWeight: 'normal'}}>Semua persiapan selesai. Klik tombol navigasi di bawah untuk melanjutkan.</span>
-              </div>
-            </div>
-
-            <div className={styles.bottomNav}>
-              <button className={styles.btnBack} onClick={handlePrevStep}>Kembali</button>
-              <button 
-                className={`${styles.btnNext} ${styles.btnNextActive}`} 
-                onClick={handleStartInterview}
-              >
+            <div className={styles.bottomActionFinal}>
+              <button className={styles.btnStartInterview} onClick={handleStartInterview}>
+                <span className="material-symbols-outlined" style={{ fontSize: '1.5rem', marginRight: '0.5rem' }}>play_arrow</span>
                 Mulai Wawancara
               </button>
+              <div className={styles.infoTextFinal}>1 sesi tersisa dari 1</div>
             </div>
           </div>
         )}
