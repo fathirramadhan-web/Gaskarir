@@ -15,7 +15,7 @@ function getScoreColor(score: number) {
 
 export default function DashboardPage() {
   const { profile } = useAuth()
-  const { data: apiStats, loading: statsLoading } = useDashboardStats()
+  const { data: apiStats } = useDashboardStats()
   const { data: apiHistory } = useScoreHistory(12)
 
   // Use API data if available, otherwise use initial zeroed state
@@ -45,7 +45,7 @@ export default function DashboardPage() {
     <div className={styles.container}>
       {/* ─── Header ─── */}
       <div className={styles.header}>
-        <div>
+        <div className={styles.headerIntro}>
           <h2 className={styles.greeting}>Halo, {userName} 👋</h2>
           <p className={styles.greetingSub}>Yuk, latihan wawancara hari ini!</p>
         </div>
@@ -103,7 +103,7 @@ export default function DashboardPage() {
           <div className={styles.scoreRing}>
             <span className={styles.scoreValue}>{stats.averageScore}</span>
           </div>
-          <div>
+          <div className={styles.scoreCopy}>
             <p className={styles.scoreTitle}>Skor Rata-Rata</p>
             <p className={styles.scoreSub}>Berdasarkan {stats.totalSessions} sesi interview</p>
           </div>

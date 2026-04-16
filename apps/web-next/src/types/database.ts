@@ -16,6 +16,10 @@ export interface Database {
           avatar_url: string | null
           email: string | null
           preferred_language: string
+          experience_level: string
+          education: string | null
+          career_targets: string | null
+          skills: string[] | null
           total_sessions: number
           current_streak: number
           last_session_at: string | null
@@ -28,6 +32,10 @@ export interface Database {
           avatar_url?: string | null
           email?: string | null
           preferred_language?: string
+          experience_level?: string
+          education?: string | null
+          career_targets?: string | null
+          skills?: string[] | null
           total_sessions?: number
           current_streak?: number
           last_session_at?: string | null
@@ -40,6 +48,10 @@ export interface Database {
           avatar_url?: string | null
           email?: string | null
           preferred_language?: string
+          experience_level?: string
+          education?: string | null
+          career_targets?: string | null
+          skills?: string[] | null
           total_sessions?: number
           current_streak?: number
           last_session_at?: string | null

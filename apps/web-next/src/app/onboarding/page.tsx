@@ -97,10 +97,63 @@ export default function OnboardingPage() {
   const [developSkills, setDevelopSkills] = useState<string[]>([])
   const [interviewPref, setInterviewPref] = useState('')
 
-  const handleNext = () => {
+  const [saving, setSaving] = useState(false)
+
+  const handleNext = async () => {
     if (step < totalSteps) { 
       setStep(step + 1)
     } else {
+      // Final step: save onboarding data to database
+      setSaving(true)
+      try {
+        // Map SKILLS IDs to labels for readability in the database
+        const skillLabels = [...masteredSkills, ...developSkills]
+          .map(id => SKILLS.find(s => s.id === id)?.label)
+          .filter(Boolean) as string[]
+
+        // Map study field IDs to labels
+        const educationLabels = studyField
+          .map(id => STUDY_FIELDS.find(f => f.id === id)?.label)
+          .filter(Boolean)
+          .join(', ')
+
+        // Map target positions to labels
+        const targetLabels = targetPositions
+          .map(id => TARGET_POSITIONS.find(p => p.id === id)?.label)
+          .filter(Boolean)
+          .join(', ')
+
+        // Map target industries to labels
+        const industryLabels = targetIndustries
+          .map(id => TARGET_INDUSTRIES.find(i => i.id === id)?.label)
+          .filter(Boolean)
+          .join(', ')
+
+        // Build career targets string
+        const careerTargetsStr = [
+          targetLabels && `Posisi: ${targetLabels}`,
+          industryLabels && `Industri: ${industryLabels}`,
+          dreamCompanySelection && `Perusahaan impian: ${dreamCompanySelection}`,
+          interviewPref && `Preferensi latihan: ${interviewPref}`,
+        ].filter(Boolean).join(' | ')
+
+        await fetch('/api/onboarding', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            experienceLevel: workExperience || 'junior',
+            education: [
+              educationLabels,
+              internship === 'ada' ? 'Pernah magang' : internship === 'belum' ? 'Belum pernah magang' : '',
+            ].filter(Boolean).join(' — '),
+            careerTargets: careerTargetsStr,
+            skills: skillLabels,
+          }),
+        })
+      } catch (err) {
+        console.error('Failed to save onboarding data:', err)
+      }
+      setSaving(false)
       router.push('/dashboard')
     }
   }
@@ -395,8 +448,8 @@ export default function OnboardingPage() {
               Kembali
             </button>
           ) : <div />}
-          <button className={styles.btnNext} onClick={handleNext}>
-            {step === totalSteps ? 'Selesai' : 'Lanjutkan'}
+          <button className={styles.btnNext} onClick={handleNext} disabled={saving}>
+            {saving ? 'Menyimpan...' : step === totalSteps ? 'Selesai' : 'Lanjutkan'}
           </button>
         </div>
 

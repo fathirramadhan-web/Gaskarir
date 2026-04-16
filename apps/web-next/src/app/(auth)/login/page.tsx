@@ -153,13 +153,16 @@ export default function LoginPage() {
             </div>
 
             <div className={styles.socialBtns}>
-              <button type="button" className={styles.socialBtn}>
+              <button type="button" className={styles.socialBtn} onClick={async () => {
+                const { createClient } = await import('@/lib/supabase/client')
+                const supabase = createClient()
+                await supabase.auth.signInWithOAuth({
+                  provider: 'google',
+                  options: { redirectTo: `${window.location.origin}/api/auth/callback` },
+                })
+              }}>
                 <span className="material-symbols-outlined">public</span>
                 Google
-              </button>
-              <button type="button" className={styles.socialBtn}>
-                <span className="material-symbols-outlined">code</span>
-                GitHub
               </button>
             </div>
 

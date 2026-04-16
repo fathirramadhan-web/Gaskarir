@@ -28,15 +28,22 @@ export class ProfileService {
   static async updateProfile(userId: string, updates: UpdateProfileDTO): Promise<ProfileRow> {
     const supabase = await createClient()
 
+    // Build update payload — only include fields that are explicitly provided
+    const updateData: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    }
+    if (updates.fullName !== undefined) updateData.full_name = updates.fullName
+    if (updates.avatarUrl !== undefined) updateData.avatar_url = updates.avatarUrl
+    if (updates.preferredLanguage !== undefined) updateData.preferred_language = updates.preferredLanguage
+    if (updates.experienceLevel !== undefined) updateData.experience_level = updates.experienceLevel
+    if (updates.education !== undefined) updateData.education = updates.education
+    if (updates.careerTargets !== undefined) updateData.career_targets = updates.careerTargets
+    if (updates.skills !== undefined) updateData.skills = updates.skills
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase as any)
       .from('profiles')
-      .update({
-        full_name: updates.fullName,
-        avatar_url: updates.avatarUrl,
-        preferred_language: updates.preferredLanguage,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updateData)
       .eq('id', userId)
       .select()
       .single()

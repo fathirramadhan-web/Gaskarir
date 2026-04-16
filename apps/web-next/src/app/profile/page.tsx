@@ -1,12 +1,12 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/context/auth-context'
 import styles from './profile.module.css'
 
 export default function ProfilePage() {
-  const { profile, signOut } = useAuth()
+  const { profile, signOut, refreshProfile } = useAuth()
   const [activeTab, setActiveTab] = useState('profil')
   const [internshipExperience, setInternshipExperience] = useState('no')
   
@@ -14,10 +14,10 @@ export default function ProfilePage() {
   const [level, setLevel] = useState('Fresh Graduate')
   const [education, setEducation] = useState('')
   const [position, setPosition] = useState('Software Engineer')
-  const [company, setCompany] = useState('Shopee')
+  const [company, setCompany] = useState('')
   const [industry, setIndustry] = useState('Teknologi & Software')
-  const [currentSkills, setCurrentSkills] = useState('programming')
-  const [desiredSkills, setDesiredSkills] = useState('communication')
+  const [currentSkills, setCurrentSkills] = useState('')
+  const [desiredSkills, setDesiredSkills] = useState('')
   
   const [isSaving, setIsSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
@@ -25,14 +25,75 @@ export default function ProfilePage() {
   const userName = profile?.full_name || 'User'
   const userEmail = profile?.email || 'user@example.com'
 
-  const handleSave = () => {
+  // Initialize form fields from profile data
+  useEffect(() => {
+    if (profile) {
+      setLevel(profile.experience_level || 'Fresh Graduate')
+      setEducation(profile.education || '')
+      
+      // Parse career_targets string into structured fields
+      const targets = profile.career_targets || ''
+      const posMatch = targets.match(/Posisi:\s*([^|]+)/)
+      const indMatch = targets.match(/Industri:\s*([^|]+)/)
+      const compMatch = targets.match(/Perusahaan impian:\s*([^|]+)/)
+      if (posMatch) setPosition(posMatch[1].trim())
+      if (indMatch) setIndustry(indMatch[1].trim())
+      if (compMatch) setCompany(compMatch[1].trim())
+      
+      // Parse skills array into comma-separated text
+      const skills = profile.skills || []
+      setCurrentSkills(skills.join(', '))
+      
+      // Check education for internship info
+      if (profile.education?.includes('Pernah magang')) {
+        setInternshipExperience('yes')
+      }
+    }
+  }, [profile])
+
+  const handleSave = async () => {
     setIsSaving(true)
     setSaveSuccess(false)
-    setTimeout(() => {
-      setIsSaving(false)
+    try {
+      // Build career targets string
+      const careerTargets = [
+        position && `Posisi: ${position}`,
+        industry && `Industri: ${industry}`,
+        company && `Perusahaan impian: ${company}`,
+      ].filter(Boolean).join(' | ')
+
+      // Parse skills from comma-separated text
+      const skillsArray = currentSkills
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          experienceLevel: level,
+          education: [
+            education,
+            internshipExperience === 'yes' ? 'Pernah magang' : '',
+          ].filter(Boolean).join(' — '),
+          careerTargets,
+          skills: skillsArray,
+        }),
+      })
+
+      if (!res.ok) throw new Error('Failed to save')
+      
+      // Refresh profile in context so other pages see updated data
+      await refreshProfile()
+      
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 3000)
-    }, 800)
+    } catch (err) {
+      console.error('Failed to save profile:', err)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (

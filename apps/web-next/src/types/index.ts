@@ -26,6 +26,10 @@ export interface UpdateProfileDTO {
   fullName?: string
   avatarUrl?: string
   preferredLanguage?: string
+  experienceLevel?: string
+  education?: string
+  careerTargets?: string
+  skills?: string[]
 }
 
 export interface SubmitAnswerDTO {
