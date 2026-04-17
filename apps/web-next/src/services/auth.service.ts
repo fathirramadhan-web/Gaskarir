@@ -95,4 +95,30 @@ export class AuthService {
     if (error) throw error
     return data
   }
+
+  /**
+   * Send password reset email
+   */
+  static async forgotPassword(email: string, redirectTo: string) {
+    const supabase = await createClient()
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo,
+    })
+
+    if (error) throw error
+  }
+
+  /**
+   * Update password for currently authenticated user
+   */
+  static async resetPassword(newPassword: string) {
+    const supabase = await createClient()
+
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+    })
+
+    if (error) throw error
+  }
 }

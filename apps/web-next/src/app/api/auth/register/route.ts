@@ -1,16 +1,19 @@
 import { NextResponse } from 'next/server'
 import { AuthService } from '@/services/auth.service'
+import { validateEmail, validatePassword, validateString, ValidationError } from '@/lib/utils/validation'
 
 export async function POST(request: Request) {
   try {
-    const { email, password, fullName } = await request.json()
+    const body = await request.json()
 
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: 'Email and password are required' },
-        { status: 400 }
-      )
-    }
+    const email = validateEmail(body.email)
+    const password = validatePassword(body.password)
+    const fullName = validateString(body.fullName, {
+      label: 'Nama lengkap',
+      min: 2,
+      max: 100,
+      optional: true,
+    })
 
     const data = await AuthService.registerWithEmail(email, password, fullName)
     return NextResponse.json(
@@ -18,6 +21,9 @@ export async function POST(request: Request) {
       { status: 201 }
     )
   } catch (error: unknown) {
+    if (error instanceof ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
     const message = error instanceof Error ? error.message : 'Registration failed'
     return NextResponse.json({ error: message }, { status: 400 })
   }

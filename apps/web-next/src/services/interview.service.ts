@@ -45,25 +45,49 @@ export class InterviewService {
   static async createInterview(userId: string, dto: CreateInterviewDTO): Promise<InterviewRow> {
     const supabase = await createClient()
 
+    // Build insert object
+    const insertData: any = {
+      user_id: userId,
+      job_title: dto.jobTitle,
+      company_name: dto.companyName,
+      industry: dto.industry,
+      seniority_level: dto.seniorityLevel || 'junior',
+      job_description: dto.jobDescription,
+      interview_type: dto.interviewType || 'behavioral',
+      question_count: dto.questionCount || 10,
+      resume_id: dto.resumeId,
+      status: 'setup',
+    }
+
+    // Add language only if present in DTO
+    if ((dto as any).language) {
+      insertData.language = (dto as any).language
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase as any)
+    let { data, error } = await (supabase as any)
       .from('interviews')
-      .insert({
-        user_id: userId,
-        job_title: dto.jobTitle,
-        company_name: dto.companyName,
-        industry: dto.industry,
-        seniority_level: dto.seniorityLevel || 'junior',
-        job_description: dto.jobDescription,
-        interview_type: dto.interviewType || 'behavioral',
-        question_count: dto.questionCount || 10,
-        resume_id: dto.resumeId,
-        status: 'setup',
-      })
+      .insert(insertData)
       .select()
       .single()
 
-    if (error) throw error
+    // If error because of missing column, retry without it
+    if (error && ((error as any).code === '42703' || error.message?.toLowerCase().includes('column "language"'))) {
+      console.warn('[DB] "language" column missing, retrying without it...')
+      delete insertData.language
+      const retry = await (supabase as any)
+        .from('interviews')
+        .insert(insertData)
+        .select()
+        .single()
+      data = retry.data
+      error = retry.error
+    }
+
+    if (error) {
+      console.error('[DB] Create Interview Error:', error)
+      throw error
+    }
     if (!data) throw new Error('Failed to create interview')
     return data as InterviewRow
   }
@@ -79,6 +103,15 @@ export class InterviewService {
 
     const updateData: Record<string, unknown> = {}
     if (dto.status !== undefined) updateData.status = dto.status
+    if (dto.jobTitle !== undefined) updateData.job_title = dto.jobTitle
+    if (dto.companyName !== undefined) updateData.company_name = dto.companyName
+    if (dto.industry !== undefined) updateData.industry = dto.industry
+    if (dto.jobDescription !== undefined)
+      updateData.job_description = dto.jobDescription
+    if (dto.interviewType !== undefined)
+      updateData.interview_type = dto.interviewType
+    if (dto.questionCount !== undefined)
+      updateData.question_count = dto.questionCount
     if (dto.currentQuestion !== undefined)
       updateData.current_question = dto.currentQuestion
     if (dto.durationSeconds !== undefined)

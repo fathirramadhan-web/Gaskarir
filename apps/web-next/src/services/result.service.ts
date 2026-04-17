@@ -62,7 +62,7 @@ export class ResultService {
     let scores: any
 
     // Try AI analysis first
-    if (process.env.GEMINI_API_KEY) {
+    if (process.env.GEMINI_API_KEY || process.env.OPENROUTER_API_KEY) {
       try {
         console.log(`[AI] Analyzing answers for interview ${interviewId}`)
         scores = await analyzeInterviewAnswers({

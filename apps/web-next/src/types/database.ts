@@ -105,6 +105,7 @@ export interface Database {
           duration_seconds: number | null
           started_at: string | null
           completed_at: string | null
+          language: string | null
           created_at: string
         }
         Insert: {
@@ -123,6 +124,7 @@ export interface Database {
           duration_seconds?: number | null
           started_at?: string | null
           completed_at?: string | null
+          language?: string | null
           created_at?: string
         }
         Update: {
@@ -141,6 +143,7 @@ export interface Database {
           duration_seconds?: number | null
           started_at?: string | null
           completed_at?: string | null
+          language?: string | null
           created_at?: string
         }
       }

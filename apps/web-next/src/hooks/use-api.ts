@@ -75,6 +75,7 @@ export function useInterviews() {
     job_title: string
     company_name: string | null
     industry: string
+    job_description: string | null
     status: string
     created_at: string
     question_count: number
@@ -94,6 +95,7 @@ export function useInterview(id: string | null) {
     status: string
     question_count: number
     current_question: number
+    resume_id: string | null
   }>(id ? `/api/interviews/${id}` : null)
 }
 
@@ -139,6 +141,20 @@ export function useResult(interviewId: string | null) {
 }
 
 /**
+ * Fetch user's resumes
+ */
+export function useResumes() {
+  return useApi<Array<{
+    id: string
+    file_name: string
+    file_url: string
+    extracted_text: string | null
+    extracted_skills: unknown
+    created_at: string
+  }>>('/api/resumes')
+}
+
+/**
  * Submit an answer (imperative, not a hook)
  */
 export async function submitAnswer(
@@ -160,9 +176,11 @@ export async function submitAnswer(
 /**
  * Generate result for a completed interview (imperative)
  */
-export async function generateResult(interviewId: string) {
+export async function generateResult(interviewId: string, durationSeconds?: number) {
   const res = await fetch(`/api/interviews/${interviewId}/result`, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ durationSeconds }),
   })
   const json = await res.json()
   if (!res.ok) throw new Error(json.error || 'Failed to generate result')
@@ -181,4 +199,113 @@ export async function startInterview(interviewId: string) {
   const json = await res.json()
   if (!res.ok) throw new Error(json.error || 'Failed to start interview')
   return json.data
+}
+
+/**
+ * Upload a resume file (imperative)
+ */
+export async function uploadResume(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const res = await fetch('/api/resumes', {
+    method: 'POST',
+    body: formData,
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to upload resume')
+  return json.data
+}
+
+/**
+ * Trigger AI text extraction on an uploaded resume (imperative)
+ */
+export async function extractResumeText(resumeId: string) {
+  const res = await fetch(`/api/resumes/${resumeId}/extract`, {
+    method: 'POST',
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to extract resume text')
+  return json.data
+}
+/**
+ * Trigger AI analysis on a job description or photo (imperative)
+ */
+export async function analyzeJob(interviewId: string, payload: { jobDescription: string; jobInputType: string; filePath?: string }) {
+  const res = await fetch(`/api/interviews/${interviewId}/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to analyze job')
+  return json.data
+}
+
+/**
+ * Delete a resume (imperative)
+ */
+export async function deleteResume(resumeId: string) {
+  const res = await fetch(`/api/resumes/${resumeId}`, {
+    method: 'DELETE',
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to delete resume')
+  return json
+}
+
+/**
+ * Delete an interview (imperative)
+ */
+export async function deleteInterview(interviewId: string) {
+  const res = await fetch(`/api/interviews/${interviewId}`, {
+    method: 'DELETE',
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to delete interview')
+  return json
+}
+
+/**
+ * Upload a profile avatar (imperative)
+ */
+export async function uploadAvatar(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const res = await fetch('/api/profile/avatar', {
+    method: 'POST',
+    body: formData,
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to upload avatar')
+  return json.data
+}
+
+/**
+ * Request password reset email (imperative)
+ */
+export async function forgotPassword(email: string) {
+  const res = await fetch('/api/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to send reset email')
+  return json
+}
+
+/**
+ * Reset password with new value (imperative)
+ */
+export async function resetPassword(password: string) {
+  const res = await fetch('/api/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to reset password')
+  return json
 }

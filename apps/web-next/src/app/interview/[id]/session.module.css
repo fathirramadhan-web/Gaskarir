@@ -10,23 +10,7 @@
   font-family: var(--font-headline);
 }
 
-/* ─── Top Overlay ─── */
-.topBarUrl {
-  position: absolute;
-  top: 1rem;
-  left: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-family: monospace;
-  font-size: 0.875rem;
-  color: rgba(255, 255, 255, 0.7);
-  background: rgba(0, 0, 0, 0.3);
-  padding: 0.5rem 1rem;
-  border-radius: 999px;
-  z-index: 10;
-  backdrop-filter: blur(8px);
-}
+
 
 .userVideoTopRight {
   position: absolute;
@@ -69,12 +53,14 @@
   width: 120px;
   height: 120px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border: 4px solid #000;
+  background: white;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+  box-shadow: 4px 4px 0 0 #000;
   position: relative;
+  z-index: 5;
 }
 
 .aiAvatarSpeaking {
@@ -88,6 +74,34 @@
 
 .catAvatarDummy {
   font-size: 4rem;
+}
+
+.aiPersonaLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: -0.5rem;
+  background: #000;
+  padding: 0.5rem 1.5rem;
+  border-radius: 12px;
+  border: 2px solid #fff;
+  z-index: 6;
+  box-shadow: 4px 4px 0 0 rgba(255, 255, 255, 0.2);
+}
+
+.aiPersonaName {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.aiPersonaRole {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.7);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .chatBubble {
@@ -447,6 +461,85 @@
   gap: 1rem;
   width: 100%;
 }
+
+.micTestSection {
+  width: 100%;
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  background: #f9fafb;
+  border: 4px solid #000;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 0 #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.micTestSubtitle {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #000;
+  margin-bottom: 1.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.visualizerContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 60px;
+  width: 100%;
+  margin-bottom: 1.5rem;
+  background: #fff;
+  border: 3px solid #000;
+  border-radius: 8px;
+  padding: 0 1rem;
+}
+
+.visualizerBar {
+  width: 8px;
+  border-radius: 4px;
+  border: 1px solid #000;
+  transition: height 0.1s ease, background-color 0.2s ease;
+}
+
+.micStatusTag {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 800;
+  font-size: 0.875rem;
+  color: #000;
+  background: #fff;
+  border: 2px solid #000;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 0 #000;
+}
+
+.micErrorBox {
+  width: 100%;
+  padding: 1rem;
+  background: #fee2e2;
+  border: 2px solid #ef4444;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #b91c1c;
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.micErrorBox span {
+  color: #ef4444;
+  font-size: 1.25rem;
+}
+
+
 @media (max-width: 480px) {
   .modalActionsFlex {
     flex-direction: column;
@@ -491,4 +584,604 @@
   transform: translate(2px, 2px);
   box-shadow: 2px 2px 0 0 #000;
   background: #fca5a5;
+}
+
+/* ─── Intro View (Image 2 style) ─── */
+.introContainer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 600px;
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+  z-index: 5;
+}
+
+.introHeader {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.introTitle {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 0.5rem;
+}
+
+.introDesc {
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 500;
+}
+
+.detailCard {
+  background: #fff;
+  border: 4px solid #000;
+  border-radius: 16px;
+  padding: 2rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 8px 8px 0 0 #000;
+  color: #000;
+}
+
+.detailCardTitle {
+  font-size: 1.125rem;
+  font-weight: 800;
+  margin-bottom: 1.5rem;
+}
+
+.detailSection {
+  margin-bottom: 1.5rem;
+  border-bottom: 2px solid #f3f4f6;
+  padding-bottom: 1rem;
+}
+
+.detailSection:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.detailLabel {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #6b7280;
+  margin-bottom: 0.75rem;
+}
+
+.detailRow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.avatarBox {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #000;
+}
+
+.avatarBlue {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.avatarGreen {
+  background: #f0fdf4;
+  color: #16a34a;
+}
+
+.detailName {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.detailSub {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.badgeType {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #475569;
+}
+
+.tipsCard {
+  background: #fefce8;
+  border: 4px solid #facc15;
+  border-radius: 16px;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+  box-shadow: 6px 6px 0 0 #facc15;
+  color: #000;
+}
+
+.tipsHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 800;
+  font-size: 1.125rem;
+  color: #a16207;
+  margin-bottom: 1rem;
+}
+
+.tipsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tipItem {
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: #854d0e;
+  padding-left: 1.25rem;
+  position: relative;
+}
+
+.tipItem::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  color: #ca8a04;
+}
+
+.btnStartBig {
+  width: 100%;
+  background: #2563eb;
+  color: #fff;
+  border: 4px solid #000;
+  border-radius: 16px;
+  padding: 1.25rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-shadow: 8px 8px 0 0 #000;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btnStartBig:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 6px 6px 0 0 #000;
+  background: #1d4ed8;
+}
+
+.remainingText {
+  text-align: center;
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 600;
+  margin-top: 1rem;
+}
+
+/* --- Refined Summary Styles (Matching Setup Step 4) --- */
+
+.topSummaryGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+@media (max-width: 768px) {
+  .topSummaryGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .topSummaryGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.summaryItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 3px solid #000;
+  background: #fff;
+  padding: 1.25rem;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 0 #000;
+}
+
+.summaryLabel {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: #000;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.summaryValue {
+  font-weight: 800;
+  font-size: 1.125rem;
+  color: #000;
+}
+
+.summarySub {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #6b7280;
+}
+
+.personaReviewCard {
+  border: 4px solid #000;
+  border-radius: 16px;
+  padding: 2rem;
+  background: #eff6ff;
+  box-shadow: 8px 8px 0 0 #000;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  color: #000;
+  text-align: left;
+}
+
+.personaHeader {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.personaAvatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 4px solid #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  box-shadow: 2px 2px 0 0 #000;
+}
+
+.personaInfo {
+  flex: 1;
+}
+
+.personaName {
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: #000;
+}
+
+.personaRole {
+  font-weight: 700;
+  font-size: 1rem;
+  color: #2563eb;
+}
+
+.personaCompany {
+  font-size: 0.875rem;
+  color: #4b5563;
+  margin-top: 0.25rem;
+}
+
+.personaBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #fff;
+  border: 2px solid #000;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 0.875rem;
+  width: fit-content;
+}
+
+.statusInfoBox {
+  border: 4px solid #000;
+  border-radius: 12px;
+  padding: 1.25rem;
+  background: #f0fdf4;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-weight: 700;
+  font-size: 1rem;
+  color: #000;
+  box-shadow: 4px 4px 0 0 #000;
+  margin-bottom: 2rem;
+  text-align: left;
+}
+
+.statusIcon {
+  font-size: 1.5rem;
+  color: #16a34a;
+}
+
+.tipsSectionTitle {
+  font-weight: 800;
+  font-size: 1.125rem;
+  color: #000;
+  margin-bottom: 1rem;
+  text-align: left;
+}
+
+.tipsListRefined {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #000;
+  padding-left: 1.5rem;
+  margin-bottom: 2rem;
+  text-align: left;
+}
+
+.tipsListRefined li {
+  margin-bottom: 0.5rem;
+}
+
+/* --- Unique Neo Brutalist Mod --- */
+.introOverlayUnique {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: #fff;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  color: #000;
+}
+
+.introNavBarUnique {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  background: #fff;
+  border-bottom: 4px solid #000;
+  box-shadow: 0 4px 0 0 #000;
+  z-index: 10;
+}
+
+.navBackButtonUnique {
+  background: #fff;
+  border: 3px solid #000;
+  color: #000;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-weight: 900;
+  box-shadow: 4px 4px 0 0 #000;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+
+.navBackButtonUnique:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 0 #000;
+  background: #f1f5f9;
+}
+
+.navTitleUnique {
+  font-weight: 900;
+  font-size: 1.25rem;
+  color: #000;
+  text-transform: uppercase;
+  background: #fef08a;
+  padding: 0.25rem 1rem;
+  border: 3px solid #000;
+  box-shadow: 3px 3px 0 0 #000;
+}
+
+.introContainerUnique {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 650px;
+  margin: 3rem auto;
+  padding: 0 1.5rem 3rem 1.5rem;
+}
+
+.neoTitleUnique {
+  font-size: 3.5rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #000;
+  text-shadow: 4px 4px 0 #3b82f6;
+  margin-bottom: 0.5rem;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.neoDescUnique {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 2.5rem;
+  text-align: left;
+  background: #fff;
+  padding: 1rem;
+  border: 3px solid #000;
+  box-shadow: 4px 4px 0 0 #000;
+}
+
+.neoGridUnique {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 3rem;
+}
+@media (max-width: 640px) {
+  .neoGridUnique { grid-template-columns: 1fr; gap: 1.5rem; }
+}
+
+.neoCardBlue {
+  background: #bfdbfe;
+  border: 4px solid #000;
+  padding: 1.5rem;
+  box-shadow: 6px 6px 0 0 #000;
+  transform: rotate(-2deg);
+  transition: transform 0.2s;
+}
+
+.neoCardPink {
+  background: #fbcfe8;
+  border: 4px solid #000;
+  padding: 1.5rem;
+  box-shadow: 6px 6px 0 0 #000;
+  transform: rotate(2deg);
+  transition: transform 0.2s;
+}
+
+.neoCardBlue:hover, .neoCardPink:hover {
+  transform: rotate(0deg);
+}
+
+.neoCardLabel {
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  background: #000;
+  color: #fff;
+  padding: 0.25rem 0.5rem;
+  display: inline-block;
+  margin-bottom: 1rem;
+  letter-spacing: 1px;
+}
+
+.neoCardValue {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #000;
+  margin-bottom: 0.25rem;
+  line-height: 1.2;
+}
+
+.neoCardSub {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.neoBadgeTag {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.25rem 0.75rem;
+  border: 3px solid #000;
+  font-size: 0.875rem;
+  font-weight: 900;
+  background: #fff;
+  box-shadow: 3px 3px 0 0 #000;
+  text-transform: uppercase;
+}
+
+.neoAvatarHuge {
+  width: 50px;
+  height: 50px;
+  background: #fff;
+  border: 3px solid #000;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 3px 3px 0 0 #000;
+  flex-shrink: 0;
+}
+.neoAvatarHuge span {
+  font-size: 2rem;
+}
+
+.neoStickyNote {
+  background: #fef08a;
+  border: 4px solid #000;
+  padding: 1.5rem 1.5rem 1.5rem 3rem;
+  box-shadow: 8px 8px 0 0 #000;
+  position: relative;
+  margin-bottom: 3.5rem;
+}
+
+.neoStickyPin {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 20px;
+  height: 20px;
+  background: #ef4444;
+  border: 3px solid #000;
+  border-radius: 50%;
+  box-shadow: 2px 2px 0 0 #000;
+}
+
+.neoStickyTitle {
+  font-size: 1.25rem;
+  font-weight: 900;
+  margin-bottom: 1rem;
+  color: #000;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+.neoStickyList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.neoStickyList li {
+  font-size: 1rem;
+  font-weight: 700;
+  position: relative;
+  color: #000;
+}
+
+.neoStickyList li::before {
+  content: "->";
+  position: absolute;
+  left: -2rem;
+  font-weight: 900;
+}
+
+.neoStartBtnBig {
+  background: #22c55e;
+  color: #000;
+  border: 4px solid #000;
+  padding: 1.5rem;
+  font-size: 1.5rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 8px 8px 0 0 #000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-transform: uppercase;
+  transition: all 0.2s;
+  width: 100%;
+}
+
+.neoStartBtnBig:hover {
+  background: #16a34a;
+  transform: translate(4px, 4px);
+  box-shadow: 4px 4px 0 0 #000;
 }

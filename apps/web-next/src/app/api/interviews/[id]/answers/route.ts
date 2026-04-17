@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { AnswerService } from '@/services/answer.service'
+import {
+  validateString,
+  validateNumber,
+  ValidationError,
+} from '@/lib/utils/validation'
 
 export async function POST(
   request: Request,
@@ -17,16 +22,54 @@ export async function POST(
     const { id } = await params
     const body = await request.json()
 
-    if (!body.questionId || !body.transcript) {
-      return NextResponse.json(
-        { error: 'questionId and transcript are required' },
-        { status: 400 }
-      )
-    }
+    // Validate required fields
+    const questionId = validateString(body.questionId, {
+      label: 'Question ID',
+      min: 1,
+      max: 100,
+    })!
 
-    const answer = await AnswerService.submitAnswer(id, body)
+    const transcript = validateString(body.transcript, {
+      label: 'Transkrip jawaban',
+      min: 1,
+      max: 10000,
+    })!
+
+    // Validate optional fields
+    const durationSeconds = validateNumber(body.durationSeconds, {
+      label: 'Durasi jawaban',
+      min: 0,
+      max: 3600, // max 1 hour per answer
+      optional: true,
+    })
+
+    const fillerWordCount = validateNumber(body.fillerWordCount, {
+      label: 'Jumlah filler words',
+      min: 0,
+      max: 1000,
+      optional: true,
+    })
+
+    const wordsPerMinute = validateNumber(body.wordsPerMinute, {
+      label: 'Words per minute',
+      min: 0,
+      max: 500,
+      optional: true,
+    })
+
+    const answer = await AnswerService.submitAnswer(id, {
+      questionId,
+      transcript,
+      durationSeconds,
+      fillerWordCount,
+      wordsPerMinute,
+    })
+
     return NextResponse.json({ data: answer }, { status: 201 })
   } catch (error: unknown) {
+    if (error instanceof ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
     const message = error instanceof Error ? error.message : 'Failed to submit answer'
     return NextResponse.json({ error: message }, { status: 500 })
   }

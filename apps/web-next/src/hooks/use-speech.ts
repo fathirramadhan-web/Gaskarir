@@ -50,7 +50,9 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
     }
 
     recognition.onerror = (event: any) => {
-      console.error('Speech recognition error', event.error)
+      if (event.error !== 'not-allowed') {
+        console.error('Speech recognition error', event.error)
+      }
       if (event.error === 'not-allowed') {
         setIsRecording(false)
       }
@@ -95,8 +97,10 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
     try {
       recognitionRef.current.start()
       setIsRecording(true)
-    } catch (e) {
-      console.error("Failed to start speech recognition", e)
+    } catch (e: any) {
+      if (e.name !== 'NotAllowedError') {
+        console.error("Failed to start speech recognition", e)
+      }
     }
   }, [])
 

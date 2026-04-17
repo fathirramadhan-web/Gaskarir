@@ -14,18 +14,30 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const type = searchParams.get('type') || 'stats'
 
+    // Validate and sanitize limit parameter
+    const rawLimit = searchParams.get('limit')
+    let limit = type === 'history' ? 20 : 10 // defaults
+    if (rawLimit !== null) {
+      const parsed = parseInt(rawLimit, 10)
+      if (isNaN(parsed) || parsed < 1) {
+        limit = type === 'history' ? 20 : 10
+      } else if (parsed > 100) {
+        limit = 100
+      } else {
+        limit = parsed
+      }
+    }
+
     switch (type) {
       case 'stats': {
         const stats = await AnalyticsService.getUserStats(user.id)
         return NextResponse.json({ data: stats })
       }
       case 'history': {
-        const limit = parseInt(searchParams.get('limit') || '20')
         const history = await AnalyticsService.getScoreHistory(user.id, limit)
         return NextResponse.json({ data: history })
       }
       case 'recent': {
-        const limit = parseInt(searchParams.get('limit') || '10')
         const sessions = await AnalyticsService.getRecentSessions(user.id, limit)
         return NextResponse.json({ data: sessions })
       }

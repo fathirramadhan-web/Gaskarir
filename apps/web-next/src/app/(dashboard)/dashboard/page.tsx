@@ -54,10 +54,7 @@ export default function DashboardPage() {
             <span className="material-symbols-outlined" style={{ fontSize: '1.125rem' }}>add</span>
             Sesi Baru
           </Link>
-          <button className={styles.actionBtnSecondary}>
-            <span className="material-symbols-outlined" style={{ fontSize: '1.125rem' }}>download</span>
-            Ekspor
-          </button>
+
         </div>
       </div>
 

@@ -167,6 +167,7 @@ export default function ProfilePage() {
                 placeholder="Contoh: Teknik Informatika, Sistem Informasi" 
                 value={education}
                 onChange={(e) => setEducation(e.target.value)}
+                maxLength={500}
               />
             </div>
 
@@ -205,6 +206,7 @@ export default function ProfilePage() {
                 className={styles.input} 
                 value={position}
                 onChange={(e) => setPosition(e.target.value)}
+                maxLength={200}
               />
               <div className={styles.pillsContainer}>
                 <span className={styles.pill} onClick={() => setPosition('Software Engineer')} style={{cursor: 'pointer'}}>Software Engineer</span>
@@ -223,6 +225,7 @@ export default function ProfilePage() {
                 className={styles.input} 
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
+                maxLength={200}
               />
             </div>
 
@@ -258,6 +261,7 @@ export default function ProfilePage() {
                 className={styles.textarea} 
                 value={currentSkills}
                 onChange={(e) => setCurrentSkills(e.target.value)}
+                maxLength={1000}
               ></textarea>
               <p className={styles.hintText}>Pisahkan dengan koma</p>
             </div>
@@ -268,6 +272,7 @@ export default function ProfilePage() {
                 className={styles.textarea} 
                 value={desiredSkills}
                 onChange={(e) => setDesiredSkills(e.target.value)}
+                maxLength={1000}
               ></textarea>
               <p className={styles.hintText}>Pisahkan dengan koma</p>
             </div>

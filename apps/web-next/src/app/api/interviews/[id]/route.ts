@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { InterviewService } from '@/services/interview.service'
+import {
+  validateEnum,
+  validateNumber,
+  ValidationError,
+  INTERVIEW_STATUSES,
+  INTERVIEW_TYPES,
+} from '@/lib/utils/validation'
 
 export async function GET(
   _request: Request,
@@ -37,9 +44,64 @@ export async function PATCH(
 
     const { id } = await params
     const body = await request.json()
-    const interview = await InterviewService.updateInterview(id, body)
+
+    // Whitelist and validate only allowed update fields
+    const validatedData: Record<string, unknown> = {}
+
+    if (body.status !== undefined) {
+      validatedData.status = validateEnum(
+        body.status,
+        INTERVIEW_STATUSES,
+        'Status interview'
+      )
+    }
+
+    if (body.interviewType !== undefined) {
+      validatedData.interviewType = validateEnum(
+        body.interviewType,
+        INTERVIEW_TYPES,
+        'Tipe interview'
+      )
+    }
+
+    if (body.questionCount !== undefined) {
+      validatedData.questionCount = validateNumber(body.questionCount, {
+        label: 'Jumlah pertanyaan',
+        min: 1,
+        max: 20,
+      })
+    }
+
+    if (body.currentQuestion !== undefined) {
+      validatedData.currentQuestion = validateNumber(body.currentQuestion, {
+        label: 'Pertanyaan saat ini',
+        min: 0,
+        max: 50,
+      })
+    }
+
+    if (body.durationSeconds !== undefined) {
+      validatedData.durationSeconds = validateNumber(body.durationSeconds, {
+        label: 'Durasi',
+        min: 0,
+        max: 36000,  // max 10 hours
+      })
+    }
+
+    if (body.startedAt !== undefined) {
+      validatedData.startedAt = body.startedAt
+    }
+
+    if (body.completedAt !== undefined) {
+      validatedData.completedAt = body.completedAt
+    }
+
+    const interview = await InterviewService.updateInterview(id, validatedData)
     return NextResponse.json({ data: interview })
   } catch (error: unknown) {
+    if (error instanceof ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
     const message = error instanceof Error ? error.message : 'Failed to update interview'
     return NextResponse.json({ error: message }, { status: 500 })
   }

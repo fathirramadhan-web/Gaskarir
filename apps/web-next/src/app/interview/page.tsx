@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useInterviews } from '@/hooks/use-api'
+import { useInterviews, deleteInterview } from '@/hooks/use-api'
 import styles from './page.module.css'
 
 type Tab = 'selesai' | 'tidak-selesai' | 'setup'
@@ -16,8 +16,25 @@ export default function InterviewHistoryPage() {
     { id: 'setup', label: 'Setup' },
   ]
 
-  const { data: apiInterviews, loading } = useInterviews()
+  const { data: apiInterviews, loading, refetch } = useInterviews()
   const interviews = apiInterviews || []
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  const handleDelete = async (interviewId: string, e: React.MouseEvent) => {
+    e.preventDefault() // Prevent navigation from parent Link
+    e.stopPropagation()
+    if (!confirm('Yakin ingin menghapus wawancara ini?')) return
+    setDeletingId(interviewId)
+    try {
+      await deleteInterview(interviewId)
+      await refetch()
+    } catch (err) {
+      console.error('Failed to delete interview:', err)
+      alert('Gagal menghapus wawancara')
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   const colors = ['cardPink', 'cardBlue', 'cardYellow', 'cardGreen', 'cardOrange']
 
@@ -61,9 +78,19 @@ export default function InterviewHistoryPage() {
             <div className={styles.cardContent}>
               <div className={styles.cardHeader}>
                 <span className={styles.cardName}>{item.name}</span>
-                <span className={`${styles.cardTag} ${item.status === 'Setup' ? styles.tagWhite : styles.tagYellow}`}>
-                  {item.status}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span className={`${styles.cardTag} ${item.status === 'Setup' ? styles.tagWhite : styles.tagYellow}`}>
+                    {item.status}
+                  </span>
+                  <button
+                    onClick={(e) => handleDelete(item.id, e)}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'flex', opacity: deletingId === item.id ? 0.5 : 1 }}
+                    disabled={deletingId === item.id}
+                    title="Hapus wawancara"
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '1.25rem', color: 'var(--color-error)' }}>delete</span>
+                  </button>
+                </div>
               </div>
               <p className={styles.cardDesc}>{item.description}</p>
               <div className={styles.cardMeta}>

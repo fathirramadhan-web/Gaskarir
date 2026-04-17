@@ -12,10 +12,17 @@ export interface CreateInterviewDTO {
   interviewType?: 'behavioral' | 'technical' | 'mixed'
   questionCount?: number
   resumeId?: string
+  language?: 'id' | 'en'
 }
 
 export interface UpdateInterviewDTO {
   status?: 'setup' | 'in_progress' | 'completed' | 'cancelled'
+  jobTitle?: string
+  companyName?: string
+  industry?: string
+  jobDescription?: string
+  interviewType?: 'behavioral' | 'technical' | 'mixed'
+  questionCount?: number
   currentQuestion?: number
   durationSeconds?: number
   startedAt?: string
@@ -48,6 +55,7 @@ export interface GenerateQuestionsDTO {
   interviewType: string
   questionCount: number
   resumeText?: string
+  language?: string
 }
 
 // ─── API Response Types ──────────────────────────────────────────────────────

@@ -47,6 +47,7 @@ export async function POST(
       jobDescription: interview.job_description || undefined,
       interviewType: interview.interview_type,
       questionCount: interview.question_count,
+      language: (interview as any).language || 'id',
     })
 
     return NextResponse.json({ data: questions }, { status: 201 })

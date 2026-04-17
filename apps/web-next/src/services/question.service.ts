@@ -40,7 +40,7 @@ export class QuestionService {
     let questions: { text: string; type: string }[]
 
     // Try AI-generated questions first
-    if (process.env.GEMINI_API_KEY) {
+    if (process.env.GEMINI_API_KEY || process.env.OPENROUTER_API_KEY) {
       try {
         questions = await generateInterviewQuestions({
           jobTitle: dto.jobTitle,
@@ -50,6 +50,7 @@ export class QuestionService {
           resumeText: dto.resumeText,
           questionCount: dto.questionCount,
           interviewType: dto.interviewType,
+          language: (dto as any).language,
         })
         console.log(`[AI] Generated ${questions.length} questions for ${dto.jobTitle}`)
       } catch (err) {

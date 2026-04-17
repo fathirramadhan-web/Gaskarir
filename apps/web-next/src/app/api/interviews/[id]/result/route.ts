@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { ResultService } from '@/services/result.service'
 import { InterviewService } from '@/services/interview.service'
 import { ProfileService } from '@/services/profile.service'
+import { validateNumber, ValidationError } from '@/lib/utils/validation'
 
 export async function GET(
   _request: Request,
@@ -26,7 +27,7 @@ export async function GET(
 }
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -39,8 +40,25 @@ export async function POST(
 
     const { id } = await params
 
-    // Mark interview as completed
-    await InterviewService.completeInterview(id, 0)
+    // Read and validate duration from request body (if provided)
+    let durationSeconds = 0
+    try {
+      const body = await request.json()
+      durationSeconds = validateNumber(body.durationSeconds, {
+        label: 'Durasi',
+        min: 0,
+        max: 36000, // max 10 hours
+        optional: true,
+      }) || 0
+    } catch (e) {
+      if (e instanceof ValidationError) {
+        return NextResponse.json({ error: e.message }, { status: 400 })
+      }
+      // Body may be empty — that's fine, default to 0
+    }
+
+    // Mark interview as completed with actual duration
+    await InterviewService.completeInterview(id, durationSeconds)
 
     // Generate the AI result
     const result = await ResultService.generateResult(id, user.id)

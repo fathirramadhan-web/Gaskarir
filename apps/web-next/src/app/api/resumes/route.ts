@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { ResumeService } from '@/services/resume.service'
+import {
+  validateFileUpload,
+  ValidationError,
+  RESUME_ALLOWED_TYPES,
+  RESUME_MAX_SIZE,
+} from '@/lib/utils/validation'
 
 export async function GET() {
   try {
@@ -29,15 +35,21 @@ export async function POST(request: Request) {
     }
 
     const formData = await request.formData()
-    const file = formData.get('file') as File | null
+    const rawFile = formData.get('file') as File | null
 
-    if (!file) {
-      return NextResponse.json({ error: 'No file provided' }, { status: 400 })
-    }
+    // Validate file type and size
+    const file = validateFileUpload(rawFile, {
+      allowedTypes: RESUME_ALLOWED_TYPES,
+      maxSizeBytes: RESUME_MAX_SIZE,
+      label: 'Resume',
+    })
 
     const resume = await ResumeService.uploadResume(user.id, file)
     return NextResponse.json({ data: resume }, { status: 201 })
   } catch (error: unknown) {
+    if (error instanceof ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
     const message = error instanceof Error ? error.message : 'Failed to upload resume'
     return NextResponse.json({ error: message }, { status: 500 })
   }

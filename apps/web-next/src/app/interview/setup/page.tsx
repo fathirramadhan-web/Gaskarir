@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useInterviews } from '@/hooks/use-api'
+import { useParams, useRouter } from 'next/navigation'
+import { useInterviews, uploadResume, extractResumeText, deleteInterview, analyzeJob } from '@/hooks/use-api'
+import { generateDynamicPersona, type Persona } from '@/lib/utils/persona'
 import styles from './setup.module.css'
 
 const STEPS = [
@@ -13,12 +14,20 @@ const STEPS = [
   { id: 4, title: 'Tahapan', icon: 'explore', status: 'Wawancara' },
 ]
 
+// Persona interface is now imported from @/lib/utils/persona
+
 export default function SetupWizardPage() {
   const router = useRouter()
   const [step, setStep] = useState(1)
   
   // Step 1 State
   const [cvSkipped, setCvSkipped] = useState(false)
+  const [uploadingCV, setUploadingCV] = useState(false)
+  const [uploadedResumeId, setUploadedResumeId] = useState<string | null>(null)
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const jobFileInputRef = useRef<HTMLInputElement>(null)
   
   // Step 2 State
   const [jobTab, setJobTab] = useState<'baru' | 'tersimpan'>('baru')
@@ -27,6 +36,9 @@ export default function SetupWizardPage() {
   const [jobTitle, setJobTitle] = useState('')
   const [industry, setIndustry] = useState('technology')
   const [selectedSavedJob, setSelectedSavedJob] = useState<string | null>(null)
+  const [uploadedJobFileName, setUploadedJobFileName] = useState<string | null>(null)
+  const [uploadedJobFilePath, setUploadedJobFilePath] = useState<string | null>(null)
+  const [uploadingJob, setUploadingJob] = useState(false)
   
   // Step 3 State
   const [tahapWawancara, setTahapWawancara] = useState<'hr' | 'user'>('hr')
@@ -35,10 +47,113 @@ export default function SetupWizardPage() {
   const [personaGenerated, setPersonaGenerated] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
   const [createdInterviewId, setCreatedInterviewId] = useState<string | null>(null)
+  const [isAnalyzingJob, setIsAnalyzingJob] = useState(false)
+  const [expandedJobId, setExpandedJobId] = useState<string | null>(null)
+  const [jobIdToDelete, setJobIdToDelete] = useState<string | null>(null)
+  const [generatedPersona, setGeneratedPersona] = useState<Persona | null>(null)
   
   // Data
-  const { data: apiInterviews } = useInterviews()
+  const { data: apiInterviews, refetch: refetchInterviews } = useInterviews()
   const savedJobs = apiInterviews || []
+
+  const parseJobDescription = (desc: string) => {
+    if (!desc) return { raw: '', lokasi: 'Unknown', tipe: 'full_time', requirements: [], responsibilities: [], skills: [] };
+    
+    const sections = {
+      lokasi: 'Unknown',
+      tipe: 'full_time',
+      deskripsi: '',
+      requirements: [] as string[],
+      responsibilities: [] as string[],
+      skills: [] as string[]
+    }
+    
+    let currentSection = 'deskripsi';
+    const lines = desc.split('\n');
+    
+    lines.forEach(line => {
+      const t = line.trim();
+      if (!t) return;
+
+      if (t.toLowerCase().startsWith('lokasi:')) {
+        const val = t.substring(7).trim();
+        const parts = val.split(',');
+        if (parts.length > 1) {
+          // The last part is usually the job type (full_time, etc.)
+          sections.tipe = parts[parts.length - 1].trim();
+          // Everything before the last comma is the location
+          sections.lokasi = parts.slice(0, parts.length - 1).join(',').trim();
+        } else {
+          sections.lokasi = val;
+        }
+        return;
+      }
+
+      if (t.toLowerCase().startsWith('requirements:')) {
+        currentSection = 'requirements';
+        return;
+      }
+      if (t.toLowerCase().startsWith('responsibilities:')) {
+        currentSection = 'responsibilities';
+        return;
+      }
+      if (t.toLowerCase().startsWith('skills:')) {
+        currentSection = 'skills';
+        return;
+      }
+      if (t.toLowerCase().startsWith('deskripsi:')) {
+        currentSection = 'deskripsi';
+        return;
+      }
+      
+      if (currentSection === 'requirements' && (t.startsWith('-') || t.startsWith('•'))) {
+        const req = t.substring(1).trim();
+        sections.requirements.push(req);
+        // Keep old heuristic as backup if no Skills section found
+        if (req.toLowerCase().includes('react') || req.toLowerCase().includes('next.js')) {
+          if (!sections.skills.includes('React')) sections.skills.push('React');
+        }
+      } else if (currentSection === 'skills' && (t.startsWith('-') || t.startsWith('•'))) {
+        sections.skills.push(t.substring(1).trim());
+      } else if (currentSection === 'responsibilities' && (t.startsWith('-') || t.startsWith('•'))) {
+        sections.responsibilities.push(t.substring(1).trim());
+      } else if (currentSection === 'deskripsi') {
+        sections.deskripsi += t + ' ';
+      }
+    });
+
+    return { 
+      raw: desc, 
+      lokasi: sections.lokasi,
+      tipe: sections.tipe,
+      deskripsi: sections.deskripsi.trim(), 
+      requirements: sections.requirements, 
+      responsibilities: sections.responsibilities,
+      skills: sections.skills.length > 0 ? Array.from(new Set(sections.skills)) : ['Komunikasi', 'Teamwork']
+    };
+  }
+
+// Local generateDynamicPersona removed - using shared utility
+
+  const handleDeleteJob = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    setJobIdToDelete(id);
+  }
+
+  const confirmDeleteJob = async () => {
+    if (!jobIdToDelete) return;
+    try {
+      await deleteInterview(jobIdToDelete)
+      if (selectedSavedJob === jobIdToDelete) setSelectedSavedJob(null)
+      if (expandedJobId === jobIdToDelete) setExpandedJobId(null)
+      await refetchInterviews()
+    } catch (err) {
+      console.error(err)
+      setUploadError('Gagal menghapus lowongan')
+    } finally {
+      setJobIdToDelete(null)
+    }
+  }
 
   const handleNextStep = () => {
     if (step < 4) setStep(step + 1)
@@ -53,7 +168,63 @@ export default function SetupWizardPage() {
 
   const handleSkipCV = () => {
     setCvSkipped(true)
+    setUploadedResumeId(null)
+    setUploadedFileName(null)
     setStep(2)
+  }
+
+  const handleCvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadError(null)
+
+    // Client-side file validation
+    const allowedTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'image/png',
+      'image/jpeg',
+    ]
+    if (!allowedTypes.includes(file.type)) {
+      setUploadError('Format file tidak didukung. Gunakan PDF, DOC, DOCX, PNG, atau JPG')
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+
+    const maxSize = 5 * 1024 * 1024 // 5MB
+    if (file.size > maxSize) {
+      setUploadError('Ukuran file maksimal 5MB')
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+
+    if (file.size === 0) {
+      setUploadError('File kosong, silakan pilih file lain')
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+
+    setUploadingCV(true)
+
+    try {
+      // Upload to Supabase Storage
+      const resume = await uploadResume(file)
+      setUploadedResumeId(resume.id)
+      setUploadedFileName(file.name)
+
+      // Trigger AI extraction in background (non-blocking)
+      extractResumeText(resume.id).catch(err => {
+        console.warn('Resume extraction failed (non-critical):', err)
+      })
+    } catch (err: unknown) {
+      setUploadError(err instanceof Error ? err.message : 'Gagal upload CV')
+      setUploadedResumeId(null)
+      setUploadedFileName(null)
+    } finally {
+      setUploadingCV(false)
+    }
   }
 
   const handleGenerateAI = async () => {
@@ -64,8 +235,75 @@ export default function SetupWizardPage() {
         jobTitle: jobTab === 'baru' ? jobTitle : (selectedJob?.job_title || 'Unknown Role'),
         industry: jobTab === 'baru' ? industry : (selectedJob?.industry || 'technology'),
         companyName: jobTab === 'baru' ? '' : (selectedJob?.company_name || ''),
+        jobDescription: jobTab === 'baru' ? (jobInputType === 'manual' ? jobManualText : `File attached: ${uploadedJobFileName}`) : (selectedJob?.job_description || undefined),
         interviewType: tahapWawancara === 'user' ? 'technical' : 'behavioral',
         questionCount: gayaWawancara === 'santai' ? 3 : gayaWawancara === 'profesional' ? 5 : 7,
+        resumeId: uploadedResumeId || undefined,
+        language: bahasaWawancara,
+      }
+
+      const res = await fetch('/api/interviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error || 'Gagal menyimpan sesi interview')
+      }
+      
+      const js = await res.json()
+      
+      if (js.data) {
+        setCreatedInterviewId(js.data.id)
+        
+        // Generate dynamic persona display locally
+        const selectedJob = savedJobs.find(j => j.id === selectedSavedJob)
+        const finalTitle = jobTab === 'baru' ? jobTitle : (selectedJob?.job_title || 'Unknown Role')
+        const persona = generateDynamicPersona(finalTitle, tahapWawancara, gayaWawancara, bahasaWawancara, js.data.id)
+        setGeneratedPersona(persona)
+
+        // Generate questions
+        const qRes = await fetch(`/api/interviews/${js.data.id}/questions`, { method: 'POST' })
+        if (!qRes.ok) {
+          const qError = await qRes.json()
+          throw new Error(qError.error || 'Gagal membuat pertanyaan wawancara')
+        }
+        
+        setPersonaGenerated(true)
+      }
+    } catch (err) {
+      console.error('Setup Error:', err)
+      setUploadError(err instanceof Error ? err.message : 'Terjadi kesalahan sistem. Silakan coba lagi.')
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
+  const handleAnalisisLowongan = async () => {
+    setIsAnalyzingJob(true)
+    try {
+      let finalTitle = jobTitle;
+      const finalDescription = jobInputType === 'manual' ? jobManualText : `File attached: ${uploadedJobFileName}`;
+      
+      if (!finalTitle) {
+        // Fallback title generation if user didn't provide one
+        const firstLine = jobManualText.split('\n')[0]?.trim();
+        if (jobInputType === 'manual' && firstLine && firstLine.length > 2 && !firstLine.includes('[JUDUL POSISI]')) {
+          finalTitle = firstLine.substring(0, 100);
+        } else {
+          finalTitle = jobInputType === 'photo' ? 'Lowongan dari Foto' : 'Lowongan Baru';
+        }
+        setJobTitle(finalTitle);
+      }
+
+      const payload = {
+        jobTitle: finalTitle,
+        industry,
+        companyName: '',
+        jobDescription: finalDescription,
+        resumeId: uploadedResumeId || undefined,
       }
 
       const res = await fetch('/api/interviews', {
@@ -76,15 +314,26 @@ export default function SetupWizardPage() {
       const js = await res.json()
       
       if (js.data) {
-        setCreatedInterviewId(js.data.id)
-        // Generate questions
-        await fetch(`/api/interviews/${js.data.id}/questions`, { method: 'POST' })
-        setPersonaGenerated(true)
+        // Trigger intensive AI analysis
+        try {
+          await analyzeJob(js.data.id, {
+            jobDescription: finalDescription,
+            jobInputType: jobInputType,
+            filePath: uploadedJobFilePath || undefined
+          });
+        } catch (analyzeErr) {
+          console.error('[AI] Analysis failed, but record was created:', analyzeErr);
+        }
+
+        await refetchInterviews()
+        setJobTab('tersimpan')
+        setSelectedSavedJob(js.data.id)
       }
     } catch (err) {
       console.error(err)
+      setUploadError('Gagal menganalisis lowongan.')
     } finally {
-      setIsGenerating(false)
+      setIsAnalyzingJob(false)
     }
   }
 
@@ -97,12 +346,86 @@ export default function SetupWizardPage() {
   }
 
   // Active validation logic
-  const canNextStep2 = jobTab === 'baru' ? (jobTitle.length > 2) : selectedSavedJob !== null;
+  const canNextStep2 = jobTab === 'baru' 
+    ? (jobInputType === 'manual' ? (jobManualText.includes('[JUDUL POSISI]') || jobManualText.length > 10) : uploadedJobFileName !== null)
+    : selectedSavedJob !== null;
   const canNextStep3 = personaGenerated;
+
+  const handleJobUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    const allowedTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'image/png',
+      'image/jpeg',
+    ];
+    
+    if (!allowedTypes.includes(file.type)) {
+      setUploadError('Format file tidak didukung. Gunakan PDF, DOC, DOCX, PNG, atau JPG');
+      if (jobFileInputRef.current) jobFileInputRef.current.value = '';
+      return;
+    }
+
+    const maxSize = 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setUploadError('Ukuran file maksimal 5MB');
+      if (jobFileInputRef.current) jobFileInputRef.current.value = '';
+      return;
+    }
+
+    setUploadingJob(true);
+    try {
+      const data = await uploadResume(file); // Reusing upload logic
+      setUploadedJobFileName(file.name);
+      setUploadedJobFilePath(data.file_url);
+    } catch (err) {
+      setUploadError('Gagal mengupload file lowongan');
+    } finally {
+      setUploadingJob(false);
+    }
+  };
 
   return (
     <div className={styles.page}>
-      {step < 4 && (
+      {/* Upload Error Modal */}
+      {uploadError && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent}>
+            <span className={`material-symbols-outlined ${styles.modalIcon}`}>error</span>
+            <h2 className={styles.modalTitle}>Upload Gagal</h2>
+            <p className={styles.modalDesc}>{uploadError}</p>
+            <button className={styles.modalBtn} onClick={() => setUploadError(null)}>
+              Mengerti
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {jobIdToDelete && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent}>
+            <span className={`material-symbols-outlined ${styles.modalIcon}`} style={{ color: '#ef4444' }}>delete_forever</span>
+            <h2 className={styles.modalTitle}>Hapus Lowongan?</h2>
+            <p className={styles.modalDesc}>
+              Apakah Anda yakin ingin menghapus lowongan ini? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className={styles.modalBtnGroup}>
+              <button className={styles.modalBtnOutline} onClick={() => setJobIdToDelete(null)}>
+                Batal
+              </button>
+              <button className={styles.modalBtnDanger} onClick={confirmDeleteJob}>
+                Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step <= 4 && (
         <nav className={styles.topBar}>
           <div className={styles.title}>Persiapan Wawancara</div>
           <Link href="/dashboard" className={styles.closeBtn}>
@@ -110,24 +433,19 @@ export default function SetupWizardPage() {
           </Link>
         </nav>
       )}
-      {step === 4 && (
-        <nav className={styles.topBarReview}>
-          <button className={styles.backHoverBtn} onClick={handlePrevStep}>
-            <span className="material-symbols-outlined">arrow_back</span>
-          </button>
-          <div className={styles.title}>Sesi Wawancara</div>
-        </nav>
-      )}
+
 
       <div className={styles.container}>
         {/* Timeline Header */}
-        {step < 4 && (
+        {step <= 4 && (
+
           <div className={styles.timeline}>
             <div className={styles.timelineLine} />
             <div 
               className={styles.timelineActiveLine} 
-              style={{ width: `${(step - 1) * 33.33}%` }}
+              style={{ width: `calc((${step - 1} / 3) * (100% - 80px))` }}
             />
+
             {STEPS.map((s, i) => {
               const isPast = step > s.id;
               const isCurrent = step === s.id;
@@ -174,21 +492,61 @@ export default function SetupWizardPage() {
               <h2 className={styles.stepHeaderTitle}>Upload CV atau Foto CV</h2>
             </div>
             
-            <div className={styles.uploadBox}>
-              <span className={`material-symbols-outlined ${styles.uploadIcon}`}>upload</span>
-              <div className={styles.uploadTitle}>Upload CV</div>
-              <div className={styles.uploadDesc}>
-                PDF, DOCX, atau foto/screenshot CV (PNG, JPG) • Maksimal 5MB
-                <div className={styles.uploadLink} style={{ marginTop: '0.5rem' }}>Pilih beberapa file untuk upload batch</div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+              style={{ display: 'none' }}
+              onChange={handleCvUpload}
+            />
+
+            {uploadedFileName ? (
+              <div className={styles.uploadBox} style={{ borderColor: '#10b981', background: '#ecfdf5' }}>
+                <span className={`material-symbols-outlined ${styles.uploadIcon}`} style={{ color: '#10b981' }}>check_circle</span>
+                <div className={styles.uploadTitle} style={{ color: '#047857' }}>CV Berhasil Diupload</div>
+                <div className={styles.uploadDesc} style={{ color: '#374151' }}>
+                  {uploadedFileName}
+                </div>
+                <button
+                  className={styles.uploadBtn}
+                  onClick={() => {
+                    setUploadedResumeId(null)
+                    setUploadedFileName(null)
+                    if (fileInputRef.current) fileInputRef.current.value = ''
+                  }}
+                  style={{ background: '#fee2e2', color: '#991b1b' }}
+                >
+                  Hapus & Upload Ulang
+                </button>
               </div>
-              <button className={styles.uploadBtn}>Pilih File (atau Beberapa File)</button>
-            </div>
+            ) : (
+              <div className={styles.uploadBox}>
+                <span className={`material-symbols-outlined ${styles.uploadIcon}`}>upload</span>
+                <div className={styles.uploadTitle}>Upload CV</div>
+                <div className={styles.uploadDesc}>
+                  PDF, DOCX, atau foto/screenshot CV (PNG, JPG) • Maksimal 5MB
+                </div>
+                <button
+                  className={styles.uploadBtn}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingCV}
+                >
+                  {uploadingCV ? 'Mengupload...' : 'Pilih File'}
+                </button>
+              </div>
+            )}
 
             <div className={styles.bottomNav} style={{ flexDirection: 'column' }}>
               <button className={styles.btnSkip} onClick={handleSkipCV}>Lewati langkah ini</button>
               <div style={{ display: 'flex', width: '100%', gap: '1rem' }}>
                 <button className={styles.btnBack} onClick={() => router.push('/dashboard')}>Kembali</button>
-                <button className={styles.btnNext} disabled>Berikutnya</button>
+                <button
+                  className={`${styles.btnNext} ${uploadedResumeId ? styles.btnNextActive : ''}`}
+                  disabled={!uploadedResumeId}
+                  onClick={handleNextStep}
+                >
+                  Berikutnya
+                </button>
               </div>
             </div>
           </div>
@@ -214,28 +572,6 @@ export default function SetupWizardPage() {
 
             {jobTab === 'baru' && (
               <div>
-                <div style={{ marginBottom: '1.5rem' }}>
-                  <label style={{ display: 'block', fontWeight: 700, marginBottom: '0.5rem' }}>Posisi Job</label>
-                  <input 
-                    type="text" 
-                    value={jobTitle} 
-                    onChange={e => setJobTitle(e.target.value)}
-                    placeholder="e.g. Backend Developer"
-                    style={{ width: '100%', padding: '0.75rem', border: '2px solid #000', borderRadius: '4px', fontFamily: 'inherit' }}
-                  />
-                </div>
-                <div style={{ marginBottom: '1.5rem' }}>
-                  <label style={{ display: 'block', fontWeight: 700, marginBottom: '0.5rem' }}>Industri</label>
-                  <select 
-                    value={industry} 
-                    onChange={e => setIndustry(e.target.value)}
-                    style={{ width: '100%', padding: '0.75rem', border: '2px solid #000', borderRadius: '4px', fontFamily: 'inherit' }}
-                  >
-                    {['technology', 'finance', 'healthcare', 'education', 'creative', 'legal', 'engineering', 'marketing', 'hospitality', 'other'].map(ind => (
-                      <option key={ind} value={ind}>{ind}</option>
-                    ))}
-                  </select>
-                </div>
                 <div 
                   className={`${styles.neoCardOutline} ${jobInputType === 'photo' ? styles.neoCardOutlineActive : ''}`}
                 >
@@ -250,11 +586,47 @@ export default function SetupWizardPage() {
                   </div>
                   
                   {jobInputType === 'photo' && (
-                    <div className={styles.uploadBox} style={{ margin: 0, padding: '2rem 1rem', background: '#f9fafb' }}>
-                      <span className={`material-symbols-outlined ${styles.uploadIcon}`}>upload</span>
-                      <div className={styles.uploadTitle}>Upload Lowongan</div>
-                      <div className={styles.uploadDesc}>DOC, PDF, PNG, JPG Max 5MB</div>
-                      <button className={styles.btnSecondary}>Pilih File Disini</button>
+                    <div style={{ marginTop: '1rem' }}>
+                      <input
+                        ref={jobFileInputRef}
+                        type="file"
+                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                        style={{ display: 'none' }}
+                        onChange={handleJobUpload}
+                      />
+                      
+                      {uploadedJobFileName ? (
+                        <div className={styles.uploadBox} style={{ margin: 0, borderColor: '#10b981', background: '#ecfdf5' }}>
+                          <span className={`material-symbols-outlined ${styles.uploadIcon}`} style={{ color: '#10b981' }}>check_circle</span>
+                          <div className={styles.uploadTitle} style={{ color: '#047857' }}>File Lowongan Berhasil Dipilih</div>
+                          <div className={styles.uploadDesc} style={{ color: '#374151' }}>
+                            {uploadedJobFileName}
+                          </div>
+                          <button
+                            className={styles.uploadBtn}
+                            onClick={() => {
+                              setUploadedJobFileName(null);
+                              if (jobFileInputRef.current) jobFileInputRef.current.value = '';
+                            }}
+                            style={{ background: '#fee2e2', color: '#991b1b' }}
+                          >
+                            Hapus & Ganti File
+                          </button>
+                        </div>
+                      ) : (
+                        <div className={styles.uploadBox} style={{ margin: 0, padding: '2rem 1rem', background: '#f9fafb' }}>
+                          <span className={`material-symbols-outlined ${styles.uploadIcon}`}>upload</span>
+                          <div className={styles.uploadTitle}>Upload Lowongan</div>
+                          <div className={styles.uploadDesc}>DOC, PDF, PNG, JPG Max 5MB</div>
+                          <button 
+                            className={styles.btnSecondary} 
+                            onClick={() => jobFileInputRef.current?.click()}
+                            disabled={uploadingJob}
+                          >
+                            {uploadingJob ? 'Memproses...' : 'Pilih File Disini'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -274,7 +646,7 @@ export default function SetupWizardPage() {
 
                   {jobInputType === 'manual' && (
                     <div style={{ marginTop: '1rem' }}>
-                      <button className={styles.btnSecondary} style={{ marginBottom: '1rem' }} onClick={() => setJobManualText('[JUDUL POSISI] - [NAMA PERUSAHAAN]\nLokasi: [KOTA], [TIPE PEKERJAAN]\n\nDeskripsi:\n[DESKRIPSI SINGKAT]\n\nRequirements:\n- [REQUIREMENT 1]')}>
+                      <button className={styles.btnSecondary} style={{ marginBottom: '1rem' }} onClick={() => setJobManualText('[JUDUL POSISI] - [NAMA PERUSAHAAN]\nLokasi: [KOTA], [TIPE PEKERJAAN]\n\nDeskripsi:\n[DESKRIPSI SINGKAT PERUSAHAAN DAN POSISI]\n\nRequirements:\n- [REQUIREMENT 1]\n- [REQUIREMENT 2]\n- [REQUIREMENT 3]\n\nResponsibilities:\n- [TANGGUNG JAWAB 1]\n- [TANGGUNG JAWAB 2]')}>
                         <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>description</span>
                         Pakai Template
                       </button>
@@ -288,8 +660,14 @@ export default function SetupWizardPage() {
                   )}
                 </div>
                 
-                {/* Simulated Analisis Lowongan button (non-functional for demo layout) */}
-                <button className={`${styles.btnNext} ${styles.btnNextActive}`} style={{ width: '100%', marginBottom: '1rem' }}>Analisis Lowongan</button>
+                <button 
+                  className={`${styles.btnNext} ${((jobInputType === 'manual' && (jobManualText.includes('[JUDUL POSISI]') || jobManualText.length > 5)) || (jobInputType === 'photo' && uploadedJobFileName)) ? styles.btnNextActive : ''}`} 
+                  style={{ width: '100%', marginBottom: '1rem' }}
+                  onClick={handleAnalisisLowongan}
+                  disabled={isAnalyzingJob || !((jobInputType === 'manual' && (jobManualText.includes('[JUDUL POSISI]') || jobManualText.length > 5)) || (jobInputType === 'photo' && uploadedJobFileName))}
+                >
+                  {isAnalyzingJob ? 'Sedang Menganalisis...' : 'Analisis Lowongan'}
+                </button>
               </div>
             )}
 
@@ -302,51 +680,109 @@ export default function SetupWizardPage() {
                     <div style={{ fontSize: '0.875rem' }}>Buat wawancara baru untuk menyimpannya</div>
                   </div>
                 ) : (
-                  savedJobs.map(job => (
-                    <div 
-                      key={job.id} 
-                      className={`${styles.jobSavedCard} ${selectedSavedJob === job.id ? styles.jobSavedCardActive : ''}`}
-                    >
-                      <div className={styles.jobTitleRow}>
-                        <div className={styles.jobTitle}>{job.job_title}</div>
-                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                          <span className="material-symbols-outlined" style={{ color: 'var(--color-error)' }}>delete</span>
-                          <div className={`${styles.radioCircle} ${selectedSavedJob === job.id ? styles.radioCircleActive : ''}`} onClick={() => setSelectedSavedJob(job.id)}>
-                            {selectedSavedJob === job.id && <div className={styles.radioInner} />}
+                  savedJobs.map(job => {
+                    const isExpanded = expandedJobId === job.id;
+                    const parsed = parseJobDescription(job.job_description || '');
+                    
+                    return (
+                      <div 
+                        key={job.id} 
+                        className={`${styles.jobSavedCard} ${selectedSavedJob === job.id ? styles.jobSavedCardActive : ''}`}
+                        onClick={() => {
+                          if (selectedSavedJob !== job.id) setSelectedSavedJob(job.id);
+                        }}
+                      >
+                        <div className={styles.jobTitleRow}>
+                          <div className={styles.jobTitle}>{job.job_title}</div>
+                          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                            <button className={styles.deleteIconBtn} onClick={(e) => handleDeleteJob(e, job.id)}>
+                              <span className="material-symbols-outlined">delete</span>
+                            </button>
+                            <div className={`${styles.radioCircle} ${selectedSavedJob === job.id ? styles.radioCircleActive : ''}`}>
+                              {selectedSavedJob === job.id && <div className={styles.radioInner} />}
+                            </div>
                           </div>
                         </div>
+                        <div className={styles.jobCompany}>{job.company_name || 'Unknown'}</div>
+                        
+                        <div className={styles.jobMetaGrid}>
+                          <div>
+                            <div className={styles.jobMetaLabel} style={{ fontSize: '0.75rem', color: '#6b7280' }}>Lokasi:</div>
+                            <div style={{ fontWeight: 700, color: '#000'}}>{parsed.lokasi}</div>
+                          </div>
+                          <div>
+                            <div className={styles.jobMetaLabel} style={{ fontSize: '0.75rem', color: '#6b7280' }}>Tipe:</div>
+                            <div style={{ fontWeight: 700, color: '#000'}}>{parsed.tipe}</div>
+                          </div>
+                        </div>
+                        
+                        <div style={{ display: 'flex', gap: '1rem', fontSize: '0.75rem', color: '#6b7280', marginBottom: '1rem' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>schedule</span> Kemarin</span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>verified</span> {parsed.skills.length} skill teknis</span>
+                        </div>
+                        
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                           <button 
+                             className={selectedSavedJob === job.id ? styles.btnBlackWide : styles.btnSecondary} 
+                             onClick={(e) => { e.stopPropagation(); setSelectedSavedJob(job.id); }} 
+                             style={{ margin: 0, padding: '0.5rem 2rem', flex: 1, justifyContent: 'center' }}
+                           >
+                             {selectedSavedJob === job.id ? 'Dipilih' : 'Pilih Lowongan Ini'}
+                           </button>
+                           <span 
+                             style={{ fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
+                             onClick={(e) => { e.stopPropagation(); setExpandedJobId(isExpanded ? null : job.id); }}
+                           >
+                             {isExpanded ? 'Sembunyikan Detail ▼' : 'Lihat Detail ▶'}
+                           </span>
+                        </div>
+                
+                        {isExpanded && (
+                          <div className={styles.jobDetailsExpanded} onClick={(e) => e.stopPropagation()}>
+                            <div className={styles.jobDetailsSection}>
+                              <h4 className={styles.jobDetailsSectionTitle}>Requirements</h4>
+                              <div style={{ marginBottom: '0.75rem' }}>
+                                <div style={{ fontSize: '0.875rem', color: '#374151', marginBottom: '0.5rem' }}>Keahlian Teknis:</div>
+                                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                   {parsed.skills.map((s, idx) => <span key={idx} className={styles.skillPill}>{s}</span>)}
+                                </div>
+                              </div>
+                              <div style={{ marginBottom: '0.75rem' }}>
+                                <div style={{ fontSize: '0.875rem', color: '#374151' }}>Pengalaman:</div>
+                                <div style={{ fontSize: '0.875rem', color: '#000' }}>Minimal 2 tahun</div>
+                              </div>
+                              <div>
+                                <div style={{ fontSize: '0.875rem', color: '#374151' }}>Pendidikan:</div>
+                                <div style={{ fontSize: '0.875rem', color: '#000' }}>Senior High School - Any</div>
+                              </div>
+                            </div>
+                            
+                            <div className={styles.jobDetailsSection}>
+                              <h4 className={styles.jobDetailsSectionTitle}>Tanggung Jawab</h4>
+                              <ul style={{ paddingLeft: '1.25rem', fontSize: '0.875rem', color: '#111827', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                 {parsed.responsibilities.length > 0 
+                                   ? parsed.responsibilities.map((r, i) => <li key={i}><span style={{ color: '#2563eb', fontWeight: 'bold' }}>•</span> {r}</li>)
+                                   : <li>{parsed.deskripsi || 'Tidak ada detail spesifik'}</li>
+                                 }
+                              </ul>
+                            </div>
+                            
+                            <div className={styles.jobDetailsSection} style={{ marginBottom: 0 }}>
+                              <h4 className={styles.jobDetailsSectionTitle}>Informasi Perusahaan</h4>
+                              <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.875rem' }}>
+                                 <span style={{ color: '#6b7280' }}>Industri:</span>
+                                 <span>{job.industry}</span>
+                              </div>
+                              <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.875rem', marginTop: '0.25rem' }}>
+                                 <span style={{ color: '#6b7280' }}>Ukuran:</span>
+                                 <span>Unknown</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <div className={styles.jobCompany}>{job.company_name || 'Tidak ada perusahaan'}</div>
-                      
-                      <div className={styles.jobMetaGrid}>
-                        <div>
-                          <div className={styles.jobMetaLabel}>Industri:</div>
-                          <div style={{ fontWeight: 700, color: '#000'}}>{job.industry}</div>
-                        </div>
-                        <div>
-                          <div className={styles.jobMetaLabel}>Status:</div>
-                          <div style={{ fontWeight: 700, color: '#000'}}>{job.status}</div>
-                        </div>
-                      </div>
-                      
-                      <div style={{ display: 'flex', gap: '1rem', fontSize: '0.75rem', color: '#6b7280', marginBottom: '1rem' }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>schedule</span> {new Date(job.created_at).toLocaleDateString()}</span>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>help</span> {job.question_count} Pertanyaan</span>
-                      </div>
-                      
-                      {selectedSavedJob === job.id ? (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                           <button className={styles.btnBlackWide} style={{ margin: 0, width: 'auto', padding: '0.5rem 4rem' }}>Dipilih</button>
-                           <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>Sembunyikan Detail ▼</span>
-                        </div>
-                      ) : (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                           <button className={styles.btnSecondary} onClick={() => setSelectedSavedJob(job.id)} style={{ width: '100%', justifyContent: 'center' }}>Pilih Lowongan Ini</button>
-                           <span style={{ fontSize: '0.75rem', fontWeight: 700, marginLeft: '1rem', whiteSpace: 'nowrap' }}>Lihat Detail {'>'}</span>
-                        </div>
-                      )}
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             )}
@@ -380,10 +816,24 @@ export default function SetupWizardPage() {
                   {jobTab === 'baru' ? industry : savedJobs.find(j => j.id === selectedSavedJob)?.industry}
                 </div>
               </div>
-              <div className={styles.warningBox}>
-                 <span className="material-symbols-outlined" style={{ color: '#d97706'}}>warning</span>
-                 CV tidak tersedia
-              </div>
+              {uploadedResumeId ? (
+                <div className={styles.jobSavedCard} style={{ margin: 0, padding: '1rem', border: '3px solid #000', boxShadow: '4px 4px 0 0 #10b981', background: '#f0fdf4' }}>
+                  <div style={{ color: '#059669', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', fontWeight: 700, fontSize: '0.875rem' }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>check_circle</span> CV Terdeteksi
+                  </div>
+                  <div style={{ fontWeight: 800, fontSize: '1rem', color: '#000' }}>
+                    {uploadedFileName || 'Resume Terpilih'}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                    Persona dan pertanyaan akan disesuaikan dengan isi CV Anda.
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.warningBox}>
+                   <span className="material-symbols-outlined" style={{ color: '#d97706'}}>warning</span>
+                   CV tidak tersedia
+                </div>
+              )}
             </div>
 
             <div className={styles.sectionBlock}>
@@ -464,18 +914,20 @@ export default function SetupWizardPage() {
             {personaGenerated ? (
                <div style={{ border: '2px solid #10b981', background: '#ecfdf5', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem' }}>
                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
-                    <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#a7f3d0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                       <span className="material-symbols-outlined" style={{ color: '#047857' }}>person</span>
+                    <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: generatedPersona?.avatarColor || '#a7f3d0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                       <span className="material-symbols-outlined" style={{ color: '#fff' }}>{generatedPersona?.avatarIcon || 'person'}</span>
                     </div>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '1rem', color: '#000' }}>Ibu Ratna Sari</div>
-                      <div style={{ fontSize: '0.875rem', color: '#374151' }}>Manajer HRD di SpeedHunt</div>
-                      <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>42 tahun</div>
+                      <div style={{ fontWeight: 700, fontSize: '1rem', color: '#000' }}>{generatedPersona?.name || 'Ibu Ratna Sari'}</div>
+                      <div style={{ fontSize: '0.875rem', color: '#374151' }}>{generatedPersona?.role || 'Manajer HRD'}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>{generatedPersona?.age || 42} tahun • {generatedPersona?.bio}</div>
                     </div>
                  </div>
                  <p style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '0.5rem'}}>Contoh Pertanyaan:</p>
                  <div style={{ fontStyle: 'italic', color: '#374151', marginBottom: '1.5rem' }}>
-                   "Karena CV tidak tersedia, mari ceritakan pengalaman Anda yang paling relevan dengan posisi Backend Developer di industri asuransi."
+                   {uploadedResumeId 
+                      ? `"${generatedPersona?.exampleQuestion || 'Mari ceritakan pengalaman Anda.'}"`
+                      : `"Karena CV tidak tersedia, ${ (generatedPersona?.exampleQuestion || 'mari ceritakan pengalaman Anda').toLowerCase()}"`}
                  </div>
                  <div className={`${styles.successBox} ${styles.successBoxCol}`} style={{ margin: 0 }}>
                     <span className="material-symbols-outlined" style={{ color: '#10b981', fontSize: '2rem' }}>check_circle</span>
@@ -509,68 +961,108 @@ export default function SetupWizardPage() {
         {/* Step 4: Tahapan Wawancara (Review) */}
         {/* Step 4: Tahapan Wawancara (Review) */}
         {step === 4 && (
-          <div className={styles.finalReviewContainer}>
+          <div>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Siap Memulai Wawancara?</h2>
-              <div className={styles.stepHeaderDesc}>Pastikan Anda berada di lingkungan yang tenang dan siap untuk berinteraksi dengan AI interviewer</div>
+              <h2 className={styles.stepHeaderTitle}>Review Persiapan</h2>
+              <div className={styles.stepHeaderDesc}>Pastikan semua informasi sudah benar sebelum memulai</div>
             </div>
 
-            <div className={styles.detailCard}>
-               <h3 className={styles.detailCardTitle}>Detail Sesi Wawancara</h3>
-               
-               <div className={styles.detailSection}>
-                 <div className={styles.detailLabel}>Pewawancara</div>
-                 <div className={styles.detailRow}>
-                   <div className={styles.avatarBlue}>
-                     <span className="material-symbols-outlined">person</span>
-                   </div>
-                   <div>
-                     <div className={styles.detailName}>Ibu Ratna Sari</div>
-                     <div className={styles.detailSub}>Manajer HRD di SpeedHunt</div>
-                   </div>
-                 </div>
-               </div>
+            <div className={styles.topSummaryGrid}>
+              <div className={styles.summaryItem}>
+                <div className={styles.summaryLabel}>
+                  <span className="material-symbols-outlined">description</span> CV
+                </div>
+                <div className={styles.summaryValue} style={{ color: uploadedResumeId ? '#16a34a' : '#ef4444' }}>
+                  {uploadedResumeId ? 'Terdeteksi' : 'Tidak tersedia'}
+                </div>
+                <div className={styles.summarySub}>
+                  {uploadedResumeId ? (uploadedFileName || 'Resume.pdf') : 'Pertanyaan umum'}
+                </div>
+              </div>
 
-               <div className={styles.detailSection}>
-                 <div className={styles.detailLabel}>Posisi</div>
-                 <div className={styles.detailRow}>
-                   <div className={styles.avatarGreen}>
-                     <span className="material-symbols-outlined">business_center</span>
-                   </div>
-                   <div>
-                     <div className={styles.detailName}>{jobTab === 'baru' ? (jobTitle || 'Belum Diisi') : savedJobs.find(j => j.id === selectedSavedJob)?.job_title}</div>
-                     <div className={styles.detailSub}>Industri: {jobTab === 'baru' ? industry : savedJobs.find(j => j.id === selectedSavedJob)?.industry}</div>
-                   </div>
-                 </div>
-               </div>
+              <div className={styles.summaryItem}>
+                <div className={styles.summaryLabel}>
+                  <span className="material-symbols-outlined">domain</span> Lowongan
+                </div>
+                <div className={styles.summaryValue} style={{ color: '#2563eb' }}>Dianalisis</div>
+                <div className={styles.summarySub}>
+                  {jobTab === 'baru' ? (jobTitle || 'Lowongan Baru') : savedJobs.find(j => j.id === selectedSavedJob)?.job_title}
+                </div>
+              </div>
 
-               <div className={styles.detailSection} style={{ borderBottom: 'none', paddingBottom: 0 }}>
-                 <div className={styles.detailLabel}>Tipe Wawancara</div>
-                 <div className={styles.badgeJobSpecific}>{tahapWawancara === 'user' ? 'technical' : 'behavioral'}</div>
-               </div>
+              <div className={styles.summaryItem}>
+                <div className={styles.summaryLabel}>
+                  <span className="material-symbols-outlined">person</span> Pewawancara
+                </div>
+                <div className={styles.summaryValue} style={{ color: '#16a34a' }}>Sesuai Persona</div>
+                <div className={styles.summarySub}>
+                  {generatedPersona?.name || 'Bapak Budi Santoso'}
+                </div>
+              </div>
             </div>
 
-            <div className={styles.tipsCard}>
-              <h3 className={styles.tipsCardTitle}>
-                <span className="material-symbols-outlined">lightbulb</span> Tips Wawancara
-              </h3>
-              <ul className={styles.tipsListFinal}>
-                <li>Tetap tenang dan bicara dengan jelas</li>
-                <li>Berikan contoh konkret dari pengalaman Anda</li>
-                <li>Jangan ragu untuk bertanya jika ada yang kurang jelas</li>
-                <li>Tunjukkan antusiasme terhadap posisi yang dilamar</li>
+            <div className={styles.personaReviewCard}>
+              <div className={styles.personaHeader}>
+                <div className={styles.personaAvatar}>
+                  <span className="material-symbols-outlined" style={{ fontSize: '2.5rem', color: generatedPersona?.avatarColor || '#3b82f6' }}>
+                    {generatedPersona?.avatarIcon || 'person'}
+                  </span>
+                </div>
+                <div className={styles.personaInfo}>
+                  <div className={styles.personaName}>{generatedPersona?.name || 'Bapak Budi Santoso'}</div>
+                  <div className={styles.personaRole}>{generatedPersona?.role || 'Manajer HRD'}</div>
+                  {generatedPersona?.company && <div className={styles.personaCompany}>di {generatedPersona.company}</div>}
+                </div>
+              </div>
+              
+              <div className={styles.personaBadge}>
+                <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>coffee</span> 
+                {gayaWawancara === 'santai' ? 'Latihan Santai' : gayaWawancara === 'profesional' ? 'Simulasi Profesional' : 'Tantangan Teknis'}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: '#4b5563' }}>
+                <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>schedule</span>
+                Estimasi durasi: 30 menit
+              </div>
+            </div>
+
+            <div className={styles.statusInfoBox}>
+              <span className={`material-symbols-outlined ${styles.statusIcon}`}>check_circle</span>
+              <div>
+                <div style={{ fontWeight: 800 }}>Setup Lengkap</div>
+                <div style={{ fontWeight: 500, fontSize: '0.875rem', opacity: 0.8 }}>Wawancara dipersonalisasi sesuai profil Anda</div>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '2rem' }}>
+              <div className={styles.tipsSectionTitle}>Tips Singkat:</div>
+              <ul className={styles.tipsList}>
+                <li>Siapkan lingkungan yang tenang</li>
+                <li>Jawab dengan contoh spesifik</li>
+                <li>Gunakan metode STAR untuk pertanyaan behavioral</li>
               </ul>
             </div>
 
-            <div className={styles.bottomActionFinal}>
-              <button className={styles.btnStartInterview} onClick={handleStartInterview}>
-                <span className="material-symbols-outlined" style={{ fontSize: '1.5rem', marginRight: '0.5rem' }}>play_arrow</span>
+            <div className={styles.statusInfoBox} style={{ background: '#f0fdf4', marginBottom: '3rem' }}>
+              <span className={`material-symbols-outlined ${styles.statusIcon}`}>check_circle</span>
+              <div>
+                <div style={{ fontWeight: 800 }}>Siap Memulai</div>
+                <div style={{ fontWeight: 500, fontSize: '0.875rem', opacity: 0.8 }}>Semua persiapan selesai. Klik tombol navigasi di bawah untuk melanjutkan.</div>
+              </div>
+            </div>
+
+            <div className={styles.bottomNav}>
+              <button className={styles.btnBack} onClick={handlePrevStep}>Kembali</button>
+              <button 
+                className={`${styles.btnNext} ${styles.btnNextActive}`} 
+                onClick={handleStartInterview}
+              >
                 Mulai Wawancara
               </button>
-              <div className={styles.infoTextFinal}>1 sesi tersisa dari 1</div>
             </div>
           </div>
         )}
+
 
       </div>
     </div>

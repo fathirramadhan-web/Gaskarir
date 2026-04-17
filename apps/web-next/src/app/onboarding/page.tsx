@@ -98,8 +98,37 @@ export default function OnboardingPage() {
   const [interviewPref, setInterviewPref] = useState('')
 
   const [saving, setSaving] = useState(false)
+  const [stepError, setStepError] = useState('')
 
   const handleNext = async () => {
+    setStepError('')
+
+    // Per-step validation
+    if (step === 1 && !workExperience) {
+      setStepError('Pilih salah satu level pengalaman kerja')
+      return
+    }
+    if (step === 2 && studyField.length === 0) {
+      setStepError('Pilih minimal satu bidang studi')
+      return
+    }
+    if (step === 3 && targetPositions.length === 0) {
+      setStepError('Pilih minimal satu target posisi')
+      return
+    }
+    if (step === 4 && targetIndustries.length === 0) {
+      setStepError('Pilih minimal satu target industri')
+      return
+    }
+    if (step === 5 && masteredSkills.length === 0 && developSkills.length === 0) {
+      setStepError('Pilih minimal satu kemampuan')
+      return
+    }
+    if (step === 6 && !interviewPref) {
+      setStepError('Pilih preferensi jenis latihan')
+      return
+    }
+
     if (step < totalSteps) { 
       setStep(step + 1)
     } else {
@@ -233,6 +262,12 @@ export default function OnboardingPage() {
 
         {/* ─── Form Content ─── */}
         <div className={styles.formBox}>
+
+          {stepError && (
+            <div style={{ background: '#fef2f2', border: '2px solid #ef4444', borderRadius: '8px', padding: '0.75rem 1rem', marginBottom: '1rem', color: '#dc2626', fontSize: '0.875rem', fontWeight: 700 }}>
+              {stepError}
+            </div>
+          )}
           
           {/* STEP 1: Pengalaman Kerja */}
           {step === 1 && (
