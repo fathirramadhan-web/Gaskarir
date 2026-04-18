@@ -25,6 +25,9 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
   const [hasSupport, setHasSupport] = useState(true)
 
   const recognitionRef = useRef<any>(null)
+  // Internal ref to track the actual state of the recognition engine
+  // This helps avoid "InvalidStateError: recognition has already started"
+  const internalIsActiveRef = useRef(false)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -49,28 +52,52 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
       setTranscript(currentTranscript)
     }
 
+    recognition.onstart = () => {
+      internalIsActiveRef.current = true
+      setIsRecording(true)
+    }
+
     recognition.onerror = (event: any) => {
-      if (event.error !== 'not-allowed') {
-        console.error('Speech recognition error', event.error)
+      const isCommonError = 
+        event.error === 'not-allowed' || 
+        event.error === 'no-speech' || 
+        event.error === 'aborted' ||
+        event.error === 'network';
+
+      if (!isCommonError) {
+        console.error('Speech recognition error:', event.error)
+      } else {
+        console.warn('Speech recognition warning:', event.error)
       }
-      if (event.error === 'not-allowed') {
+
+      if (event.error === 'not-allowed' || event.error === 'network') {
         setIsRecording(false)
+        internalIsActiveRef.current = false
       }
     }
 
     // Attempt to restart if it drops out unexpectedly
     recognition.onend = () => {
-      // It stopped. But if we still think we are recording, it might have timed out
-      // so we would need to check how to handle continuous strictly.
-      // For now, let's just mark it as stopped. The frontend user can press mic again.
-      // Or we can auto-restart. Let's auto-restart if isRecording is true.
+      internalIsActiveRef.current = false
+      
+      // Auto-restart if we intended to keep recording (isRecordingRef is the intent)
+      // BUT don't restart if there was a network error (let the UI handle retry)
       if (isRecordingRef.current) {
-        try {
-          recognition.start();
-        } catch (e) {
-          console.warn("Could not restart recognition automatically", e);
-          setIsRecording(false);
-        }
+        console.log('[Speech] Recognition ended unexpectedly, attempting to restart...')
+        const timer = setTimeout(() => {
+          if (isRecordingRef.current && !internalIsActiveRef.current) {
+            try {
+              recognition.start()
+              internalIsActiveRef.current = true
+            } catch (e: any) {
+              if (e.name !== 'InvalidStateError') {
+                console.warn("[Speech] Could not restart recognition automatically:", e)
+                setIsRecording(false)
+              }
+            }
+          }
+        }, 300) // Small delay before restart
+        return () => clearTimeout(timer)
       } else {
         setIsRecording(false)
       }
@@ -80,7 +107,10 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
 
     return () => {
       if (recognitionRef.current) {
-        recognitionRef.current.stop()
+        try {
+          recognitionRef.current.stop()
+        } catch (e) {}
+        internalIsActiveRef.current = false
       }
     }
   }, [lang])
@@ -93,26 +123,39 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
 
 
   const startRecording = useCallback(() => {
-    if (!recognitionRef.current) return
+    if (!recognitionRef.current || internalIsActiveRef.current) return
+    
     try {
       recognitionRef.current.start()
-      setIsRecording(true)
+      // Note: we don't set setIsRecording(true) here, 
+      // we wait for onstart to set it to ensure sync with engine
     } catch (e: any) {
-      if (e.name !== 'NotAllowedError') {
-        console.error("Failed to start speech recognition", e)
+      if (e.name === 'InvalidStateError') {
+        // Already started, we can just sync the state
+        setIsRecording(true)
+        internalIsActiveRef.current = true
+      } else if (e.name !== 'NotAllowedError') {
+        console.error("Failed to start speech recognition:", e)
       }
     }
   }, [])
 
   const stopRecording = useCallback(() => {
-    if (!recognitionRef.current) return
+    if (!recognitionRef.current || !internalIsActiveRef.current) {
+      // If we are not active but the state says we are, sync it
+      if (isRecording) setIsRecording(false)
+      return
+    }
+
     setIsRecording(false) // This will stop auto-restart in onend
     try {
       recognitionRef.current.stop()
     } catch (e) {
-      console.error("Failed to stop speech recognition", e)
+      // If it fails to stop because it's already stopped, ignore it
+    } finally {
+      internalIsActiveRef.current = false
     }
-  }, [])
+  }, [isRecording])
 
   const resetTranscript = useCallback(() => {
     setTranscript('')

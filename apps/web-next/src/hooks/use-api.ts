@@ -96,6 +96,7 @@ export function useInterview(id: string | null) {
     question_count: number
     current_question: number
     resume_id: string | null
+    language?: 'id' | 'en'
   }>(id ? `/api/interviews/${id}` : null)
 }
 
@@ -172,6 +173,27 @@ export async function submitAnswer(
   if (!res.ok) throw new Error(json.error || 'Failed to submit answer')
   return json.data
 }
+
+/**
+ * Get AI interviewer feedback for an answer (imperative)
+ */
+export async function getAnswerFeedback(
+  interviewId: string,
+  questionText: string,
+  questionType: string,
+  transcript: string,
+  durationSeconds: number
+): Promise<{ comment: string; sentiment: string }> {
+  const res = await fetch(`/api/interviews/${interviewId}/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ questionText, questionType, transcript, durationSeconds }),
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to get feedback')
+  return json.data
+}
+
 
 /**
  * Generate result for a completed interview (imperative)
@@ -309,3 +331,18 @@ export async function resetPassword(password: string) {
   if (!res.ok) throw new Error(json.error || 'Failed to reset password')
   return json
 }
+
+/**
+ * Handle QnA Phase question (imperative)
+ */
+export async function submitQnaQuestion(interviewId: string, questionOrStatement: string): Promise<{ answer: string; shouldEnd: boolean }> {
+  const res = await fetch(`/api/interviews/${interviewId}/qna`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ questionOrStatement }),
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Failed to submit QnA question')
+  return json.data
+}
+

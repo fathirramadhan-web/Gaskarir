@@ -7,9 +7,16 @@
 
 /* ─── Score Hero ─── */
 .scoreHero {
-  background: #000; color: #fff; border: 6px solid #000;
+  background: #fff; color: #000; border: 6px solid #000;
   padding: 48px; box-shadow: var(--neo-shadow-xl);
   display: flex; flex-direction: column; gap: 32px; margin-bottom: 32px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.scoreHero:hover {
+  transform: translate(-4px, -4px);
+  box-shadow: 12px 12px 0 0 rgba(0,0,0,1);
 }
 @media (min-width: 768px) { .scoreHero { flex-direction: row; align-items: center; } }
 
@@ -18,14 +25,18 @@
   border: 8px solid var(--color-primary-container);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   flex-shrink: 0; margin: 0 auto;
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.scoreCircle:hover {
+  transform: scale(1.05) rotate(5deg);
 }
 @media (min-width: 768px) { .scoreCircle { margin: 0; } }
 .scoreNumber { font-family: var(--font-headline); font-weight: 900; font-size: 3.75rem; line-height: 1; }
-.scoreMax { font-family: var(--font-headline); font-weight: 700; color: #999; }
+.scoreMax { font-family: var(--font-headline); font-weight: 700; color: #666; }
 .heroContent { flex: 1; }
 .heroTitle { font-family: var(--font-headline); font-weight: 900; font-size: 2.25rem; text-transform: uppercase; margin-bottom: 8px; }
-.heroSub { color: #999; font-weight: 500; margin-bottom: 16px; }
-.summaryText { line-height: 1.7; color: rgba(255,255,255,0.7); padding: 16px; border-left: 4px solid var(--color-primary-container); }
+.heroSub { color: #555; font-weight: 500; margin-bottom: 16px; }
+.summaryText { line-height: 1.7; color: #222; padding: 16px; border-left: 4px solid var(--color-primary-container); }
 
 /* ─── STAR Grid ─── */
 .sectionTitle { font-family: var(--font-headline); font-weight: 900; font-size: 1.5rem; text-transform: uppercase; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; }
@@ -48,10 +59,34 @@
 
 /* ─── Speech Analysis ─── */
 .speechGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 32px; }
-.speechCard { border: 4px solid #000; padding: 24px; display: flex; align-items: center; gap: 16px; }
-.speechIcon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: 3px solid #000; }
+.speechCard { border: 4px solid #000; padding: 24px; display: flex; align-items: center; gap: 16px; background: #fff; }
+.speechIcon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: 3px solid #000; flex-shrink: 0; }
 .speechLabel { font-family: var(--font-headline); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; color: var(--color-on-surface-variant); }
 .speechValue { font-family: var(--font-headline); font-weight: 900; font-size: 1.25rem; }
+
+/* ─── Question Reviews ─── */
+.exampleList { display: flex; flex-direction: column; gap: 24px; margin-bottom: 32px; }
+.exampleCard {
+  display: flex; flex-direction: column; gap: 16px; background: #fff; border: 4px solid #000;
+  padding: 24px; box-shadow: var(--neo-shadow-sm); transition: all 0.15s;
+}
+.exampleHeader { display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 2px solid #000;}
+.exampleCard:hover { transform: translate(-2px, -2px); box-shadow: var(--neo-shadow); }
+.exampleNumber {
+  width: 48px; height: 48px; flex-shrink: 0; display: flex;
+  align-items: center; justify-content: center; border: 3px solid #000;
+  font-family: var(--font-headline); font-weight: 900; background: var(--color-primary-container);
+  font-size: 1.25rem;
+}
+.exampleQuestion { font-family: var(--font-headline); font-weight: 900; font-size: 1.125rem; line-height: 1.4; color: #000; margin: 0; }
+.exampleContentSplit { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 768px) { .exampleContentSplit { grid-template-columns: 1fr; } }
+.exampleUserSide, .exampleAiSide { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 2px solid #000; }
+.exampleUserSide { background: var(--color-surface-variant); }
+.exampleAiSide { background: #e8f5e9; border-color: var(--color-green); }
+.exampleLabel, .exampleLabelAi { font-family: var(--font-headline); font-weight: 800; font-size: 0.85rem; text-transform: uppercase; }
+.exampleLabelAi { color: var(--color-green); }
+.exampleText, .exampleTextAi { color: #333; font-weight: 500; line-height: 1.6; }
 
 /* ─── Feedback Cards ─── */
 .feedbackList { display: flex; flex-direction: column; gap: 16px; margin-bottom: 32px; }

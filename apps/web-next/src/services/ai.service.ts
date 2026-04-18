@@ -38,6 +38,11 @@ interface AnswerAnalysis {
     description: string
     category: string
   }>
+  questionReviews: Array<{
+    questionText: string
+    userAnswerSummary: string
+    exampleAnswer: string
+  }>
 }
 
 // Question Generation
@@ -59,21 +64,42 @@ Your task is to generate realistic and relevant interview questions based on the
 
 Rules:
 - Use natural and professional English.
-- Questions should encourage the STAR (Situation, Task, Action, Result) method.
+${opts.interviewType === 'behavioral' ?
+`- **CRITICAL**: Make ALL questions extremely simple and conversational.
+- MUST focus on these fundamental introductory topics, BUT use natural, VARIED phrasing every time (do not repeat the exact same questions). Topics:
+  1. Self-introduction / Background (e.g., "Tell me a bit about yourself", "Could you walk me through your background?")
+  2. Strengths and Weaknesses (e.g., "What do you consider your biggest strengths?", "Where do you think you could improve?")
+  3. Expectations and hypothetical rejection (e.g., "Why do you want to work here?", "What would be your next step if you don't get this role?")
+- The key is VERY BASIC questions only. IMPORTANT: DO NOT include conversational greetings like "Hello" or "Hi" in the questions, as greetings are handled separately by the system.`
+:
+`- Questions should encourage the STAR (Situation, Task, Action, Result) method.
 - Mix behavioral, situational, and technical questions according to the interview type.
-- Adjust difficulty to seniority level.
-- Incorporate context from the job description or resume if provided.
 - Questions must be specific to the industry and role.`
-    : `Kamu adalah seorang HR profesional dan interviewer berpengalaman di Indonesia.
+}
+- Use a warm, professional, and conversational tone. Avoid sounding like a rigid list of questions.
+- Adjust difficulty to seniority level.
+- Incorporate context from the job description or resume if provided.`
+    : `Kamu adalah seorang HR profesional dan interviewer yang hangat dan suportif di Indonesia.
 Tugas kamu adalah menghasilkan pertanyaan wawancara yang realistis dan relevan berdasarkan posisi, industri, dan level senioritas kandidat.
 
 Aturan:
-- Gunakan Bahasa Indonesia yang formal namun natural
-- Pertanyaan harus menggunakan format yang mendorong jawaban metode STAR (Situation, Task, Action, Result)
-- Campurkan pertanyaan behavioral, situational, dan teknis sesuai tipe wawancara
-- Sesuaikan tingkat kesulitan dengan level senioritas
-- Jika ada deskripsi pekerjaan atau CV, sesuaikan pertanyaan dengan konteks tersebut
-- Pertanyaan harus spesifik untuk industri dan peran yang diberikan`;
+- Gunakan Bahasa Indonesia yang semi-formal, santai namun tetap sopan, dan sangat natural seperti percakapan nyata.
+${opts.interviewType === 'behavioral' ?
+`- **KRITIKAL**: Buat SEMUA pertanyaan menjadi sangat sederhana, santai, dan mudah dijawab.
+- JANGAN gunakan format kompleks atau metode STAR.
+- WAJIB berikan pertanyaan tentang topik fundamental berikut, TAPI gunakan variasi kalimat yang sangat natural dan BEDA-BEDA setiap waktu (jangan mengulang kalimat baku yang itu-itu saja). Topiknya:
+  1. Perkenalan Diri (Contoh variasi: "Bisa ceritakan sedikit tentang background kamu?", "Boleh ceritakan pengalaman kerjamu sejauh ini?")
+  2. Kelebihan dan Kekurangan (Contoh variasi: "Apa yang jadi kekuatan terbesarmu?", "Hal apa yang menurutmu masih perlu ditingkatkan?")
+  3. Motivasi & Ekspektasi (Contoh variasi: "Kenapa tertarik melamar di sini?", "Kalau misalnya belum rezeki di perusahaan ini, rencana kamu ke depan gimana?")
+- HANYA TANYAKAN HAL-HAL DASAR HR. PENTING: JANGAN PERNAH menambahkan basa-basi sapaan seperti "Halo" atau "Selamat pagi" di dalam pertanyaan karena sapaan sudah ditangani oleh sistem terpisah.`
+:
+`- Pertanyaan harus menggunakan format yang mendorong jawaban metode STAR (Situation, Task, Action, Result).
+- Campurkan pertanyaan behavioral, situational, dan teknis sesuai tipe wawancara.
+- Pertanyaan harus spesifik untuk industri dan peran yang diberikan.`
+}
+- Berikan kesan manusiawi dengan variasi kata tanya dan hindari pertanyaan yang terdengar seperti daftar list kaku.
+- Sesuaikan tingkat kesulitan dengan level senioritas.
+- Jika ada deskripsi pekerjaan atau CV, sesuaikan pertanyaan dengan konteks tersebut.`;
 
   const prompt = lang === 'en'
     ? `Create ${opts.questionCount} interview questions for the following position:
@@ -85,7 +111,7 @@ Aturan:
 ${opts.jobDescription ? `**Job Description:** ${opts.jobDescription}` : ''}
 ${opts.resumeText ? `**Candidate Resume Summary:** ${opts.resumeText}` : ''}
 
-Generate ${opts.questionCount} diverse and challenging questions.`
+Generate ${opts.questionCount} ${opts.interviewType === 'behavioral' ? 'very simple and basic' : 'diverse and challenging'} questions.`
     : `Buatkan ${opts.questionCount} pertanyaan wawancara untuk posisi berikut:
 
 **Posisi:** ${opts.jobTitle}
@@ -95,7 +121,7 @@ Generate ${opts.questionCount} diverse and challenging questions.`
 ${opts.jobDescription ? `**Deskripsi Pekerjaan:** ${opts.jobDescription}` : ''}
 ${opts.resumeText ? `**Ringkasan CV Kandidat:** ${opts.resumeText}` : ''}
 
-Hasilkan ${opts.questionCount} pertanyaan yang beragam dan menantang.`;
+Hasilkan ${opts.questionCount} pertanyaan yang ${opts.interviewType === 'behavioral' ? 'sangat sederhana dan dasar' : 'beragam dan menantang'}.`;
 
   try {
     if (!ai) throw new Error('AI Provider (OpenRouter/API Key) is not configured')
@@ -172,9 +198,9 @@ Other Scores:
 - **Leadership:** Initiative and leadership ability.
 - **Adaptability:** Flexibility and learning ability.
 
-Provide a summary and at least 3 actionable feedback items in English.`
-    : `Kamu adalah seorang evaluator wawancara AI profesional di Indonesia.
-Tugas kamu adalah menganalisis jawaban kandidat dan memberikan skor serta feedback yang konstruktif.
+Provide a summary, at least 3 actionable feedback items, and "Question Reviews" for every question: summarize what the candidate answered, and provide a concrete, high-quality "Example Answer" that follows the STAR method or best professional practices. Write in English.`
+    : `Kamu adalah seorang evaluator wawancara AI yang bijak dan suportif di Indonesia.
+Tugas kamu adalah menganalisis jawaban kandidat dan memberikan skor serta feedback yang membangun layaknya seorang mentor.
 
 Aturan penilaian (skor 0-100):
 - **Situation (S):** Apakah kandidat menjelaskan konteks situasi dengan jelas?
@@ -188,7 +214,8 @@ Skor lainnya:
 - **Leadership:** Inisiatif dan kemampuan memimpin
 - **Adaptability:** Fleksibilitas dan kemampuan belajar
 
-Berikan summary dalam Bahasa Indonesia dan minimal 3 feedback yang actionable.`;
+Berikan summary dalam Bahasa Indonesia yang memberikan apresiasi atas usaha kandidat dan minimal 3 feedback yang dapat langsung dipraktekkan (actionable).
+Serta wajib berikan "Review Pertanyaan" untuk SEMUA pertanyaan yang diajukan: rangkum jawaban kandidat, lalu berikan "Contoh Jawaban Terbaik" (example answer) yang aplikatif dan ideal berdasarkan kriteria STAR/profesionalisme.`;
 
   const promptHead = lang === 'en'
     ? `Analyze candidate performance in an interview for **${opts.jobTitle}** in the **${opts.industry}** industry (level: ${opts.seniorityLevel}).`
@@ -249,12 +276,25 @@ Berikan summary dalam Bahasa Indonesia dan minimal 3 feedback yang actionable.`;
                   required: ['title', 'description', 'category'],
                   additionalProperties: false
                 }
+              },
+              questionReviews: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    questionText: { type: 'string' },
+                    userAnswerSummary: { type: 'string' },
+                    exampleAnswer: { type: 'string' }
+                  },
+                  required: ['questionText', 'userAnswerSummary', 'exampleAnswer'],
+                  additionalProperties: false
+                }
               }
             },
             required: [
               'overallScore', 'situationScore', 'taskScore', 'actionScore', 'resultScore',
               'communicationScore', 'problemSolvingScore', 'leadershipScore', 'adaptabilityScore',
-              'summary', 'feedback'
+              'summary', 'feedback', 'questionReviews'
             ],
             additionalProperties: false
           }
@@ -267,6 +307,84 @@ Berikan summary dalam Bahasa Indonesia dan minimal 3 feedback yang actionable.`;
     return JSON.parse(content)
   } catch (error) {
     console.error('[AI] Failed to analyze answers:', error)
+    throw error
+  }
+}
+
+// Answer Feedback (real-time per question)
+interface AnswerFeedback {
+  comment: string
+  sentiment: 'positive' | 'neutral' | 'constructive'
+}
+
+export async function generateAnswerFeedback(opts: {
+  jobTitle: string
+  questionText: string
+  questionType: string
+  transcript: string
+  durationSeconds: number
+  language?: 'id' | 'en'
+}): Promise<AnswerFeedback> {
+  const lang = opts.language || 'id'
+
+  const systemInstruction = lang === 'en'
+    ? `You are a professional interviewer giving very brief feedback after an answer.
+Rules:
+1. EXTREMELY SHORT. MAXIMUM 1 SENTENCE (max 15 words).
+2. Give a quick positive acknowledgement, then YOU MUST end your comment with a hanging transition word like "Moving on,", "Next,", or "Now," so it seamlessly connects to the next question.
+3. Example: "Great example. Next," or "I understand. Now,"`
+    : `Kamu adalah pewawancara suportif yang memberikan feedback kilat setelah jawaban kandidat.
+Aturan MUTLAK:
+1. SANGAT SINGKAT. MAKSIMAL 1 KALIMAT PENDEK (maksimal 15 kata). JANGAN memberi penjelasan panjang.
+2. Berikan apresiasi atau respon cepat (contoh: "Wah, menarik.", "Oke, paham."), lalu WAJIB akhiri dengan KATA PENGHUBUNG/TRANSISI yang menggantung seperti "Selanjutnya,", "Nah,", "Sekarang,", atau "Lalu,".
+3. Tujuan akhiran transisi ini adalah agar suaramu bisa langsung menyambung tanpa jeda dengan teks pertanyaan berikutnya.
+4. Contoh respon yang benar: "Pengalaman yang seru. Selanjutnya," atau "Oke saya mengerti. Nah,"`
+
+  const prompt = lang === 'en'
+    ? `Position: ${opts.jobTitle}
+Question (${opts.questionType}): ${opts.questionText}
+Candidate Answer: ${opts.transcript || '[No answer]'}
+Duration: ${opts.durationSeconds}s
+
+Give brief interviewer feedback.`
+    : `Posisi: ${opts.jobTitle}
+Pertanyaan (${opts.questionType}): ${opts.questionText}
+Jawaban Kandidat: ${opts.transcript || '[Tidak dijawab]'}
+Durasi: ${opts.durationSeconds} detik
+
+Berikan feedback singkat sebagai pewawancara.`
+
+  try {
+    if (!ai) throw new Error('AI Provider not configured')
+
+    const response = await ai.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: prompt }
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          name: 'answer_feedback',
+          schema: {
+            type: 'object',
+            properties: {
+              comment: { type: 'string' },
+              sentiment: { type: 'string', enum: ['positive', 'neutral', 'constructive'] }
+            },
+            required: ['comment', 'sentiment'],
+            additionalProperties: false
+          }
+        }
+      },
+      temperature: 0.5,
+    })
+
+    const content = response.choices[0]?.message?.content || '{}'
+    return JSON.parse(content)
+  } catch (error) {
+    console.error('[AI] Failed to generate answer feedback:', error)
     throw error
   }
 }
@@ -442,3 +560,115 @@ ${resumeText ? `\n\n**Teks CV (jika ada):**\n${resumeText}` : ''}`
     throw error
   }
 }
+
+// Greeting Acknowledgement (dynamic response after user says they are ready)
+export async function generateGreetingAcknowledgement(opts: {
+  jobTitle: string
+  interviewerName: string
+  language?: 'id' | 'en'
+}): Promise<string> {
+  const lang = opts.language || 'id'
+
+  const systemInstruction = lang === 'en'
+    ? `You are a professional and warm interviewer named ${opts.interviewerName}.
+The candidate just said they are ready to start the interview for the ${opts.jobTitle} position.
+Give a very brief (1 sentence) and encouraging acknowledgement to kick off the session.`
+    : `Kamu adalah pewawancara profesional dan hangat bernama ${opts.interviewerName}.
+Kandidat baru saja menyatakan siap untuk memulai wawancara posisi ${opts.jobTitle}.
+Berikan apresiasi singkat (hanya 1 kalimat) yang menyemangati untuk memulai sesi.`
+
+  const prompt = lang === 'en'
+    ? `interviewer Name: ${opts.interviewerName}
+Position: ${opts.jobTitle}
+Action: Candidate is ready.`
+    : `Nama Pewawancara: ${opts.interviewerName}
+Posisi: ${opts.jobTitle}
+Aksi: Kandidat menyatakan sudah siap.`
+
+  try {
+    if (!ai) throw new Error('AI Provider not configured')
+
+    const response = await ai.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.7,
+      max_tokens: 100
+    })
+
+    return response.choices[0]?.message?.content?.replace(/["']/g, '').trim() || (lang === 'en' ? "Great, let's begin." : "Bagus, mari kita mulai.")
+  } catch (error) {
+    console.error('[AI] Failed to generate greeting acknowledgement:', error)
+    return lang === 'en' ? "Great, let's begin." : "Bagus, mari kita mulai."
+  }
+}
+
+// Q&A Phase (Candidate asks questions at the end of the interview)
+export interface QnaResponse {
+  answer: string
+  shouldEnd: boolean
+}
+
+export async function answerCandidateQuestion(opts: {
+  jobTitle: string
+  companyName?: string | null
+  questionOrStatement: string
+  language?: 'id' | 'en'
+}): Promise<QnaResponse> {
+  const lang = opts.language || 'id'
+
+  const systemInstruction = lang === 'en'
+    ? `You are an HR professional concluding an interview for the ${opts.jobTitle} position${opts.companyName ? ` at ${opts.companyName}` : ''}.
+The formal interview questions have ended, and the candidate is now given a chance to ask you questions.
+Rules:
+1. If the candidate asks a question, answer it concisely (max 2-3 short sentences) based on typical industry norms for this role. Then, ALWAYS ask: "Does that answer your question, or do you have any others?"
+2. If the candidate says they have no more questions, are satisfied, or just say thank you (e.g., "No", "That's all", "Thank you"), respond warmly to conclude the interview (e.g., "Alright, thank you for your time today. We will be in touch.") and set shouldEnd to true.
+3. Keep the tone warm, professional, and encouraging.`
+    : `Kamu adalah profesional HR yang sedang menutup sesi wawancara untuk posisi ${opts.jobTitle}${opts.companyName ? ` di ${opts.companyName}` : ''}.
+Sesi pertanyaan utama sudah selesai, dan sekarang kandidat diberi kesempatan untuk bertanya atau memberikan pernyataan penutup.
+Aturan MUTLAK:
+1. Jika kandidat BERTANYA, jawab dengan singkat, padat, dan realistis (maksimal 2-3 kalimat) berdasarkan standar industri untuk peran ini. Setelah menjawab, WAJIB tanyakan: "Apakah jawaban ini sudah cukup, atau ada yang ingin ditanyakan lagi?" (Set shouldEnd: false).
+2. Jika kandidat menyatakan TIDAK ADA PERTANYAAN, cukup, atau berterima kasih (contoh: "Sudah cukup", "Tidak ada", "Terima kasih"), tutup wawancara dengan ramah (contoh: "Baik, terima kasih atas waktunya. Kami akan segera menghubungi Anda.") dan set shouldEnd: true.
+3. Gunakan nada bicara yang hangat, profesional, dan suportif.`
+
+  const prompt = `Candidate's input: "${opts.questionOrStatement}"
+  
+Respond appropriately based on the rules.`
+
+  try {
+    if (!ai) throw new Error('AI Provider not configured')
+
+    const response = await ai.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: prompt }
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          name: 'qna_response',
+          schema: {
+            type: 'object',
+            properties: {
+              answer: { type: 'string' },
+              shouldEnd: { type: 'boolean' }
+            },
+            required: ['answer', 'shouldEnd'],
+            additionalProperties: false
+          }
+        }
+      },
+      temperature: 0.5,
+    })
+
+    const content = response.choices[0]?.message?.content || '{"answer":"Baik, terima kasih. Wawancara selesai.","shouldEnd":true}'
+    return JSON.parse(content)
+  } catch (error) {
+    console.error('[AI] Failed to answer candidate question:', error)
+    throw error
+  }
+}
+

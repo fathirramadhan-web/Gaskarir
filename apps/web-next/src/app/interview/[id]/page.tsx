@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { useQuestions, useInterview, startInterview, submitAnswer, generateResult } from '@/hooks/use-api'
+import { useQuestions, useInterview, startInterview, submitAnswer, getAnswerFeedback, generateResult, submitQnaQuestion } from '@/hooks/use-api'
 import { useSpeechRecognition } from '@/hooks/use-speech'
 import { generateDynamicPersona, type Persona } from '@/lib/utils/persona'
 import styles from './session.module.css'
@@ -36,16 +36,30 @@ export default function InterviewSessionPage() {
   const [submitting, setSubmitting] = useState(false)
   const [isAiSpeaking, setIsAiSpeaking] = useState(false)
   const [showExitModal, setShowExitModal] = useState(false)
+
   const [processingProgress, setProcessingProgress] = useState(0)
   const [showMicModal, setShowMicModal] = useState(true)
   
+  const [greetingPlayed, setGreetingPlayed] = useState(false)
+  const [activeGreeting, setActiveGreeting] = useState<string | null>(null)
+  
+  // Feedback state
+  const [feedbackComment, setFeedbackComment] = useState<string | null>(null)
+  const [feedbackSentiment, setFeedbackSentiment] = useState<string>('neutral')
+  const [loadingFeedback, setLoadingFeedback] = useState(false)
+  
   // Real-time speech recognition
   const { transcript, isRecording, startRecording, stopRecording, resetTranscript, hasSupport } = useSpeechRecognition()
+  const transcriptRef = useRef(transcript)
+  useEffect(() => { transcriptRef.current = transcript }, [transcript])
 
   // Track metrics per question
   const [fillerCount, setFillerCount] = useState(0)
   const [wpm, setWpm] = useState(0)
   const [started, setStarted] = useState(false)
+  const [userReady, setUserReady] = useState(false)
+  const [isQnaMode, setIsQnaMode] = useState(false)
+  const [isClosing, setIsClosing] = useState(false)
   
   // Mic Test State
   const [micLevel, setMicLevel] = useState(0)
@@ -55,6 +69,8 @@ export default function InterviewSessionPage() {
   const analyserRef = useRef<AnalyserNode | null>(null)
   const micStreamRef = useRef<MediaStream | null>(null)
   const animationFrameRef = useRef<number | null>(null)
+  const skipNextSpeakRef = useRef(false)
+  const isProcessingRef = useRef(false)
 
   // Start interview only after intro is dismissed
   useEffect(() => {
@@ -128,6 +144,7 @@ export default function InterviewSessionPage() {
     utterance.onend = () => setIsAiSpeaking(false)
     utterance.onerror = () => setIsAiSpeaking(false)
 
+    setIsAiSpeaking(true) // Set immediately to prevent auto-mic race
     window.speechSynthesis.speak(utterance)
   }, [interviewData?.language])
 
@@ -137,6 +154,8 @@ export default function InterviewSessionPage() {
       audioRef.current.pause()
       audioRef.current = null
     }
+
+    setIsAiSpeaking(true) // Set immediately to prevent auto-mic race
 
     // Brief delay to ensure state transitions are smooth
     await new Promise(resolve => setTimeout(resolve, 600))
@@ -178,15 +197,60 @@ export default function InterviewSessionPage() {
     }
   }, [speakTextFallback])
 
-  // Text-To-Speech Logic Trigger
+  // Greeting Logic
   useEffect(() => {
-    if (showIntro) return
+    if (showIntro || showMicModal || greetingPlayed || !generatedPersona || !interviewData) return
+
+    const hour = new Date().getHours()
+    let greeting = ''
+    const isEn = interviewData?.language === 'en'
+
+    if (isEn) {
+      if (hour < 12) greeting = 'Good morning'
+      else if (hour < 17) greeting = 'Good afternoon'
+      else greeting = 'Good evening'
+    } else {
+      if (hour < 11) greeting = 'Selamat pagi'
+      else if (hour < 15) greeting = 'Selamat siang'
+      else if (hour < 19) greeting = 'Selamat sore'
+      else greeting = 'Selamat malam'
+    }
+
+    const introText = isEn 
+      ? `${greeting}, I am ${generatedPersona.name}. I will be your interviewer today. Are you ready to begin?`
+      : `${greeting}, saya ${generatedPersona.name}. Saya akan menjadi pewawancara Anda hari ini. Apakah Anda sudah siap untuk memulai?`
+
+    setGreetingPlayed(true)
+    setActiveGreeting(introText)
+    console.log('[Interview] Triggering greeting speak')
+    speakText(introText, generatedPersona.gender)
+  }, [showIntro, showMicModal, greetingPlayed, generatedPersona, interviewData, speakText])
+
+  // Text-To-Speech Logic Trigger — only fires on actual question changes
+  const prevQRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (showIntro || !userReady) return
+    
+    // Only trigger when currentQ actually changes (not on other dep changes)
+    if (prevQRef.current === currentQ) return
+    prevQRef.current = currentQ
+    
+    // Check if we should skip this automatic play (because handleNext handled it)
+    if (skipNextSpeakRef.current) {
+      console.log('[Interview] Skipping automatic question speak (handled manually)')
+      skipNextSpeakRef.current = false
+      return
+    }
+
     if (questions.length > 0 && currentQ < questions.length) {
       const text = questions[currentQ].question_text
       const gender = generatedPersona?.gender || 'male'
+      
+      console.log('[Interview] Triggering question speak:', currentQ)
       speakText(text, gender)
     }
-  }, [currentQ, questions, showIntro, generatedPersona, speakText])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentQ, questions, showIntro, userReady, generatedPersona, speakText])
   
   // Cleanup Audio on unmount
   useEffect(() => {
@@ -201,23 +265,128 @@ export default function InterviewSessionPage() {
   const mins = Math.floor(seconds / 60).toString().padStart(2, '0')
   const secs = (seconds % 60).toString().padStart(2, '0')
 
-  // Count filler words live
-  useEffect(() => {
-    if (transcript) {
-      const matches = transcript.match(/\b(um|uh|ah|eh|emm|hmm|erm|uhh|umm|anu)\b/gi)
-      setFillerCount(matches ? matches.length : 0)
-      
-      const duration = answerStartTime ? Math.max(1, Math.round((Date.now() - answerStartTime) / 1000)) : 1
-      const wordCount = transcript.trim().split(/\s+/).length
-      setWpm(Math.round((wordCount / duration) * 60))
+  const handleReady = useCallback(() => {
+    if (userReady || isProcessingRef.current) return
+    isProcessingRef.current = true
+    console.log('[Interview] Transitioning to READY state')
+    
+    const isEn = interviewData?.language === 'en'
+    const fallback = isEn ? "Great, let's start." : "Bagus, mari kita mulai."
+    
+    // Stop recording and show purple "responding" indicator
+    stopRecording()
+    resetTranscript()
+    setLoadingFeedback(true)
+    if (audioRef.current) {
+      audioRef.current.pause()
+      audioRef.current = null
     }
-  }, [transcript, answerStartTime])
+    
+    // Prevent automatic useEffect speak
+    skipNextSpeakRef.current = true
+    
+    // Fetch dynamic acknowledgement from AI
+    // NOTE: userReady stays false during fetch so greeting bubble stays visible
+    fetch(`/api/interviews/${id}/acknowledge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ interviewerName: generatedPersona?.name })
+    })
+    .then(res => res.json())
+    .then(json => {
+      const ack = json.data || fallback
+      console.log('[Interview] Received dynamic acknowledgement:', ack)
+      setFeedbackComment(ack)
+      setLoadingFeedback(false)
+      // Set userReady NOW — greeting disappears, bubble shows ack + question 1
+      setUserReady(true)
+      // Speak combined acknowledgement + first question
+      if (questions.length > 0) {
+        const combined = `${ack} ${questions[0].question_text}`
+        speakText(combined, generatedPersona?.gender || 'male')
+      }
+    })
+    .catch(() => {
+      setFeedbackComment(fallback)
+      setLoadingFeedback(false)
+      setUserReady(true)
+      if (questions.length > 0) {
+        const combined = `${fallback} ${questions[0].question_text}`
+        speakText(combined, generatedPersona?.gender || 'male')
+      }
+    })
+    .finally(() => {
+      isProcessingRef.current = false
+    })
+  }, [id, userReady, interviewData, generatedPersona, questions, speakText, stopRecording, resetTranscript])
+
+  // Handle Voice Command "Siap" / "Ready" & Auto-Mic
+  useEffect(() => {
+    if (!transcript) return
+
+    // Regular metrics
+    const matches = transcript.match(/\b(um|uh|ah|eh|emm|hmm|erm|uhh|umm|anu)\b/gi)
+    setFillerCount(matches ? matches.length : 0)
+    
+    const duration = answerStartTime ? Math.max(1, Math.round((Date.now() - answerStartTime) / 1000)) : 1
+    const wordCount = transcript.trim().split(/\s+/).length
+    setWpm(Math.round((wordCount / duration) * 60))
+  }, [transcript, answerStartTime, userReady, resetTranscript])
+
+  // Tracking refs to avoid infinite loops in auto-mic
+  const isAiSpeakingRef = useRef(isAiSpeaking)
+  const isRecordingRef = useRef(isRecording)
+  useEffect(() => { isAiSpeakingRef.current = isAiSpeaking }, [isAiSpeaking])
+  useEffect(() => { isRecordingRef.current = isRecording }, [isRecording])
+
+
+  // Auto-start recording after AI finishes speaking
+  useEffect(() => {
+    // Only trigger when AI STOPS speaking
+    if (isAiSpeaking) return
+
+    const canListen = (userReady || greetingPlayed) && 
+                      !isRecording && 
+                      !loadingFeedback && 
+                      !showIntro && 
+                      !showMicModal && 
+                      !submitting;
+
+    if (canListen) {
+       console.log('[Interview] Auto-starting mic after AI finished')
+       // Small delay to ensure no echo from AI voice ends
+       const timer = setTimeout(() => {
+         // Double check state inside timeout to prevent race conditions
+         if (!isAiSpeakingRef.current && !isRecordingRef.current) {
+           startRecording()
+           if (userReady) setAnswerStartTime(Date.now())
+           resetTranscript()
+         }
+       }, 500)
+       return () => clearTimeout(timer)
+     }
+     
+  }, [isAiSpeaking, userReady, greetingPlayed, isRecording, loadingFeedback, showIntro, showMicModal, submitting, startRecording, resetTranscript])
+  // Auto-stop recording when AI starts speaking
+  useEffect(() => {
+    if (isAiSpeaking && isRecording) {
+      console.log('[Interview] Auto-stopping mic because AI started speaking')
+      stopRecording()
+    }
+  }, [isAiSpeaking, isRecording, stopRecording])
 
   const toggleRecording = () => {
     if (!hasSupport) {
       alert('Browser Anda tidak mendukung Web Speech API. Silakan gunakan Google Chrome.')
       return
     }
+
+    if (!userReady) {
+      handleReady()
+      return
+    }
+
+    if (isAiSpeaking) return // Disable manual mic click while AI is talking
 
     if (!isRecording) {
       startRecording()
@@ -231,9 +400,30 @@ export default function InterviewSessionPage() {
         setIsAiSpeaking(false)
       }
     } else {
-      stopRecording()
+      handleNext()
     }
   }
+
+  // Silence Detection (Auto-Next)
+  useEffect(() => {
+    // Enable for greeting phase too, but only if greeting has actually been played
+    // Added guards: !isAiSpeaking, !loadingFeedback, !submitting to prevent premature triggers
+    if (
+      !greetingPlayed || 
+      !isRecording || 
+      !transcript || 
+      transcript.trim().length < 5 || 
+      isAiSpeaking || 
+      loadingFeedback || 
+      submitting
+    ) return
+
+    const timer = setTimeout(() => {
+      handleNextRef.current()
+    }, 3000) // 3 seconds of silence
+
+    return () => clearTimeout(timer)
+  }, [transcript, isRecording, greetingPlayed, isAiSpeaking, loadingFeedback, submitting])
 
   const startMicTest = async () => {
     try {
@@ -302,28 +492,144 @@ export default function InterviewSessionPage() {
   }, [])
 
   const handleNext = async () => {
-    if (questions.length === 0) return
+    if (questions.length === 0 || isProcessingRef.current) return
+
+    // If we are in the greeting phase, handle it separately (it has its own lock)
+    if (!userReady) {
+      const isReady = transcript.toLowerCase().match(/\b(siap|ready|go|mulai|oke|ok|yes|ya|setuju)\b/i)
+      if (isReady) {
+        handleReady()
+      } else {
+        // Just restart recording if no keyword found, giving user another chance
+        stopRecording()
+        resetTranscript()
+        setTimeout(() => {
+          startRecording()
+        }, 500)
+      }
+      return
+    }
+
+    // LOCK ONLY HERE for regular answer processing
+    isProcessingRef.current = true
+    stopRecording()
     
-    if (transcript && id !== 'demo') {
-      setSubmitting(true)
+    // Read latest transcript from ref to avoid stale closure issues
+    const currentTranscript = transcriptRef.current
+
+    if (isQnaMode) {
+      setLoadingFeedback(true)
       try {
-        const duration = answerStartTime
-          ? Math.round((Date.now() - answerStartTime) / 1000)
-          : 0
-        await submitAnswer(id, questions[currentQ].id, transcript, duration)
+        const res = await submitQnaQuestion(id !== 'demo' ? id : 'demo', currentTranscript || '')
+        setFeedbackComment(res.answer)
+        speakText(res.answer, generatedPersona?.gender || 'male')
+        if (res.shouldEnd) {
+          setIsClosing(true)
+        }
+      } catch (err) {
+        console.error('[Interview] QnA Failed', err)
+        setFeedbackComment('Maaf, terjadi kesalahan. Kita cukupkan wawancaranya sampai di sini ya.')
+        speakText('Maaf, terjadi kesalahan. Kita cukupkan wawancaranya sampai di sini ya.', generatedPersona?.gender || 'male')
+        setIsClosing(true)
+      } finally {
+        setLoadingFeedback(false)
+        resetTranscript()
+        setAnswerStartTime(null)
+        isProcessingRef.current = false
+      }
+      return
+    }
+
+    // Start showing purple responding indicator immediately
+    if (currentTranscript && id !== 'demo') {
+      setLoadingFeedback(true)
+    }
+    
+    const duration = answerStartTime
+      ? Math.round((Date.now() - answerStartTime) / 1000)
+      : 0
+
+    console.log('[Interview] handleNext: processing Q', currentQ, '| transcript length:', currentTranscript?.length, '| id:', id)
+
+    // Submit answer
+    if (currentTranscript && id !== 'demo') {
+      try {
+        await submitAnswer(id, questions[currentQ].id, currentTranscript, duration)
+        console.log('[Interview] handleNext: answer submitted successfully')
       } catch (err) {
         console.error('Failed to submit answer:', err)
       }
-      setSubmitting(false)
     }
 
-    if (currentQ < questions.length - 1) {
-      setCurrentQ(currentQ + 1)
-      resetTranscript()
-      stopRecording()
-      setAnswerStartTime(null)
+    // Get AI feedback — bubble stays on current question during this loading
+    let fbComment: string | null = null
+    if (currentTranscript && id !== 'demo') {
+      console.log('[Interview] handleNext: fetching feedback...')
+      try {
+        const fb = await getAnswerFeedback(
+          id,
+          questions[currentQ].question_text,
+          questions[currentQ].question_type,
+          currentTranscript,
+          duration
+        )
+        fbComment = fb.comment
+        setFeedbackSentiment(fb.sentiment || 'neutral')
+        setLoadingFeedback(false)
+        console.log('[Interview] handleNext: feedback received:', fbComment?.substring(0, 50))
+      } catch (err) {
+        console.error('[Interview] handleNext: feedback FAILED:', err)
+        setLoadingFeedback(false)
+      }
+    } else {
+      console.log('[Interview] handleNext: skipping feedback (demo or no transcript)', { transcript: currentTranscript?.length, id })
     }
+
+    // Prepare next turn
+    const nextQIndex = currentQ + 1
+    const hasNextQuestion = nextQIndex < questions.length
+    const gender = generatedPersona?.gender || 'male'
+
+    if (fbComment && hasNextQuestion) {
+      // Set feedback + advance to next question atomically
+      // Bubble will show: feedback + next question text
+      console.log('[Interview] handleNext: showing feedback + Q', nextQIndex)
+      skipNextSpeakRef.current = true
+      setFeedbackComment(fbComment)
+      setCurrentQ(nextQIndex)
+      // Speak combined: feedback then next question
+      const combinedText = `${fbComment} ${questions[nextQIndex].question_text}`
+      speakText(combinedText, gender)
+    } else if (fbComment) {
+      // Last question — transition to QnA
+      console.log('[Interview] handleNext: last question, transitioning to QnA')
+      const closingPrompt = interviewData?.language === 'en' 
+        ? "That was the last question. Do you have any questions for me?" 
+        : "Itu tadi pertanyaan terakhir. Apakah Anda memiliki pertanyaan untuk saya terkait posisi atau perusahaan ini?"
+      
+      const combinedText = `${fbComment} ${closingPrompt}`
+      skipNextSpeakRef.current = true
+      setFeedbackComment(combinedText)
+      speakText(combinedText, gender)
+      setIsQnaMode(true)
+    } else {
+      // No feedback (demo or error) — just move to next normally
+      console.log('[Interview] handleNext: NO feedback, advancing to Q', nextQIndex)
+      setFeedbackComment(null)
+      if (hasNextQuestion) {
+        setCurrentQ(nextQIndex)
+      }
+    }
+
+    // Reset for next answer
+    resetTranscript()
+    setAnswerStartTime(null)
+    isProcessingRef.current = false
   }
+
+  // Keep a ref to the latest handleNext so silence detection always calls the current version
+  const handleNextRef = useRef(handleNext)
+  useEffect(() => { handleNextRef.current = handleNext })
 
   const handleEnd = () => {
     setShowExitModal(true)
@@ -357,8 +663,15 @@ export default function InterviewSessionPage() {
     router.push(`/interview/${id}/result`)
   }
 
+  // Automatically end interview when AI finishes saying goodbye (QnA end)
+  useEffect(() => {
+    // Need to use the ref value of isAiSpeaking if we rely on the state, or standard deps.
+    if (isClosing && !isAiSpeaking && !submitting) {
+      confirmEnd()
+    }
+  }, [isClosing, isAiSpeaking, submitting])
 
-  const currentQuestionText = questions[currentQ]?.question_text || 'Memuat pertanyaan...'
+  const currentQuestionText = isQnaMode ? '' : (questions[currentQ]?.question_text || 'Memuat pertanyaan...')
 
   return (
     <div className={styles.page}>
@@ -392,12 +705,25 @@ export default function InterviewSessionPage() {
         )}
 
         <div className={styles.chatBubble}>
-          {questionsLoading ? 'Memuat pertanyaan...' : currentQuestionText}
+          {questionsLoading ? 'Memuat pertanyaan...' : 
+           (!userReady && activeGreeting) ? activeGreeting : 
+           feedbackComment ? <>{feedbackComment} {currentQuestionText}</> :
+           currentQuestionText}
         </div>
 
+
         <div className={styles.listeningIndicator}>
-          <div className={`${styles.liveDotSmall} ${isRecording ? styles.recordingDot : ''}`} />
-          {transcript || (isRecording ? 'Mendengarkan...' : 'Tekan tombol mikrofon di bawah')}
+          <div className={`${styles.liveDotSmall} ${
+            isRecording ? styles.dotListening :
+            loadingFeedback ? styles.dotResponding :
+            isAiSpeaking ? styles.dotSpeaking :
+            ''
+          }`} />
+          {isRecording ? 'Pewawancara mendengarkan...' :
+           loadingFeedback ? 'Pewawancara merespon...' :
+           isAiSpeaking ? 'Pewawancara berbicara...' :
+           !userReady ? (greetingPlayed ? 'Katakan "Siap" atau klik mikrofon untuk mulai' : 'Pewawancara menyapa...') :
+           'Tekan tombol mikrofon di bawah'}
         </div>
       </div>
 
@@ -411,20 +737,20 @@ export default function InterviewSessionPage() {
         </button>
         
         <button 
-          className={`${styles.controlPillBtn} ${isRecording ? styles.btnRed : ''}`} 
+          className={`${styles.controlPillBtn} ${isRecording ? styles.btnRed : ''} ${isAiSpeaking ? styles.btnDisabled : ''}`} 
           onClick={toggleRecording}
-          title={isRecording ? 'Stop Recording' : 'Start Recording'}
+          disabled={isAiSpeaking}
+          title={isAiSpeaking ? 'Pewawancara sedang bicara' : (isRecording ? 'Stop Recording' : 'Start Recording')}
         >
           <span className="material-symbols-outlined">
-            {isRecording ? 'mic_off' : 'mic'}
+            {isAiSpeaking ? 'volume_up' : (isRecording ? 'mic_off' : 'mic')}
           </span>
         </button>
 
         <button 
           className={styles.controlPillBtn} 
-          onClick={handleNext}
-          disabled={submitting || currentQ >= questions.length - 1 || questions.length === 0}
-          title="Pertanyaan Selanjutnya"
+          title="camera"
+          style={{ cursor: 'default', opacity: 0.6 }}
         >
           <span className="material-symbols-outlined">videocam_off</span>
         </button>

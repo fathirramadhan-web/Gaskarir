@@ -124,6 +124,68 @@
   }
 }
 
+/* ─── Feedback Bubble ─── */
+.feedbackBubble {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-radius: 16px;
+  max-width: 550px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #fff;
+  animation: fadeInUp 0.4s ease-out;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.feedbackPositive {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+.feedbackNeutral {
+  background: rgba(59, 130, 246, 0.25);
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+.feedbackConstructive {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.feedbackLoading {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.875rem;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 640px) {
+  .feedbackBubble {
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    max-width: 90%;
+  }
+}
+
 .listeningIndicator {
   display: flex;
   align-items: center;
@@ -136,15 +198,32 @@
 }
 
 .liveDotSmall {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: #6b7280;
+  flex-shrink: 0;
 }
 
-.recordingDot {
+/* Green — pewawancara mendengarkan */
+.dotListening {
   background: #10b981;
   animation: blinkFast 1s infinite alternate;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+}
+
+/* Purple — pewawancara merespon */
+.dotResponding {
+  background: #a855f7;
+  animation: blinkFast 0.8s infinite alternate;
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.6);
+}
+
+/* Yellow — pewawancara berbicara */
+.dotSpeaking {
+  background: #f59e0b;
+  animation: blinkFast 1.2s infinite alternate;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
 }
 
 @keyframes blinkFast {
@@ -195,6 +274,13 @@
 
 .controlPillBtn span {
   font-size: 1.5rem;
+}
+
+.btnDisabled {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #4b5563 !important;
+  cursor: not-allowed !important;
+  opacity: 0.6;
 }
 
 .btnBlue {

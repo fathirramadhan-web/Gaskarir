@@ -270,6 +270,32 @@ export interface Database {
           created_at?: string
         }
       }
+      question_reviews: {
+        Row: {
+          id: string
+          result_id: string
+          question_text: string
+          user_answer_summary: string
+          example_answer: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          result_id: string
+          question_text: string
+          user_answer_summary: string
+          example_answer: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          result_id?: string
+          question_text?: string
+          user_answer_summary?: string
+          example_answer?: string
+          created_at?: string
+        }
+      }
       feedback_items: {
         Row: {
           id: string

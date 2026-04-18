@@ -87,6 +87,18 @@ export class QuestionService {
   ): { text: string; type: string }[] {
     const behavioralQuestions = [
       {
+        text: 'Coba ceritakan tentang diri Anda?',
+        type: 'behavioral',
+      },
+      {
+        text: `Apa yang Anda ketahui tentang posisi ${dto.jobTitle} dan perusahaan ini?`,
+        type: 'behavioral',
+      },
+      {
+        text: 'Kenapa perusahaan ini harus menerima Anda dibanding kandidat lain?',
+        type: 'behavioral',
+      },
+      {
         text: 'Ceritakan pengalaman Anda saat harus menyelesaikan masalah di bawah tekanan. Langkah apa yang Anda ambil dan apa hasilnya?',
         type: 'behavioral',
       },

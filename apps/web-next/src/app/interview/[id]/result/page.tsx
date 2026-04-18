@@ -61,6 +61,35 @@ export default function InterviewResultPage() {
 
   const result = apiResult || FALLBACK_RESULT
 
+  // Skenario Kompatibilitas Mundur (Backward Compatibility)
+  // Untuk hasil wawancara lama, contoh jawaban tersimpan di feedback_items dengan category 'example'
+  const legacyExamples = result.feedback_items?.filter((f: any) => f.category === 'example') || []
+  const mappedLegacyReviews = legacyExamples.map((ex: any) => {
+    // Membongkar format string lama: "Ringkasan Jawaban Anda:\n{ans}\n\nContoh Jawaban Terbaik:\n{ex}"
+    const parts = ex.description?.split('\n\nContoh Jawaban Terbaik:\n') || []
+    const userSummary = parts[0]?.replace('Ringkasan Jawaban Anda:\n', '') || ''
+    const aiExample = parts[1] || ex.description
+
+    return {
+      id: ex.id,
+      question_text: ex.title,
+      user_answer_summary: userSummary,
+      example_answer: aiExample
+    }
+  })
+
+  // Menggabungkan data baru dari database relasi (jika ada) ++ data legacy
+  const questionReviews = [...(result.question_reviews || []), ...mappedLegacyReviews]
+  const pureFeedback = result.feedback_items?.filter((f: any) => f.category !== 'example') || []
+
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return 'var(--color-green)'
+    if (score >= 60) return 'var(--color-secondary-container)'
+    return 'var(--color-error-container)'
+  }
+
+  const scoreColor = getScoreColor(result.overall_score)
+
   const star = [
     { letter: 'S', label: 'Situation', score: result.situation_score, bg: 'var(--color-primary-container)' },
     { letter: 'T', label: 'Task', score: result.task_score, bg: 'var(--color-secondary-container)' },
@@ -93,14 +122,23 @@ export default function InterviewResultPage() {
       <div className={styles.container}>
         {/* ─── Score Hero ─── */}
         <div className={styles.scoreHero}>
-          <div className={styles.scoreCircle}>
-            <span className={styles.scoreNumber}>{result.overall_score}</span>
+          <div 
+            className={styles.scoreCircle} 
+            style={{ 
+              borderColor: scoreColor, 
+              boxShadow: `0 0 20px ${scoreColor}30`,
+              background: '#fff'
+            }}
+          >
+            <span className={styles.scoreNumber} style={{ color: scoreColor }}>{result.overall_score}</span>
             <span className={styles.scoreMax}>/100</span>
           </div>
           <div className={styles.heroContent}>
             <h1 className={styles.heroTitle}>Hasil Wawancara</h1>
             <p className={styles.heroSub}>{subtitle}</p>
-            <p className={styles.summaryText}>{result.ai_summary || 'Analisis akan tersedia setelah AI memproses jawaban Anda.'}</p>
+            <p className={styles.summaryText} style={{ borderLeftColor: scoreColor }}>
+              {result.ai_summary || 'Analisis akan tersedia setelah AI memproses jawaban Anda.'}
+            </p>
           </div>
         </div>
 
@@ -162,13 +200,43 @@ export default function InterviewResultPage() {
           </div>
         </div>
 
+        {/* ─── Question Reviews ─── */}
+        {questionReviews.length > 0 && (
+          <>
+            <h2 className={styles.sectionTitle}>
+              <span className="material-symbols-outlined">lightbulb</span>
+              Review Pertanyaan Wawancara
+            </h2>
+            <div className={styles.exampleList}>
+              {questionReviews.map((review: any, i: number) => (
+                <div key={review.id} className={styles.exampleCard}>
+                  <div className={styles.exampleHeader}>
+                    <div className={styles.exampleNumber}>Q{i + 1}</div>
+                    <h4 className={styles.exampleQuestion}>{review.question_text}</h4>
+                  </div>
+                  <div className={styles.exampleContentSplit}>
+                    <div className={styles.exampleUserSide}>
+                      <span className={styles.exampleLabel}>Jawaban Anda</span>
+                      <p className={styles.exampleText}>{review.user_answer_summary}</p>
+                    </div>
+                    <div className={styles.exampleAiSide}>
+                      <span className={styles.exampleLabelAi}>Contoh Jawaban Terbaik (STAR)</span>
+                      <p className={styles.exampleTextAi}>{review.example_answer}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
         {/* ─── Feedback ─── */}
         <h2 className={styles.sectionTitle}>
           <span className="material-symbols-outlined">tips_and_updates</span>
-          Saran Peningkatan
+          Saran Peningkatan Khusus
         </h2>
         <div className={styles.feedbackList}>
-          {result.feedback_items.map((fb, i) => (
+          {pureFeedback.map((fb: any, i: number) => (
             <div key={fb.id} className={styles.feedbackCard}>
               <div className={styles.feedbackPriority} style={{ background: priorityColors[i % priorityColors.length] }}>
                 {fb.priority}

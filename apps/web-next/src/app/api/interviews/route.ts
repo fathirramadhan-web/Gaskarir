@@ -89,8 +89,7 @@ export async function POST(request: Request) {
       optional: true,
     })
     
-    const language = validateEnum(body.language, ['id', 'en'], 'Bahasa') || 'id'
-
+    const language = validateEnum(body.language, ['id', 'en'], 'Bahasa', { optional: true }) || 'id'
     const interview = await InterviewService.createInterview(user.id, {
       jobTitle,
       industry,

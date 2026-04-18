@@ -8,11 +8,13 @@ import type { Database } from '@/types'
 
 type ResultRow = Database['public']['Tables']['results']['Row']
 type FeedbackItemRow = Database['public']['Tables']['feedback_items']['Row']
+type QuestionReviewItemRow = Database['public']['Tables']['question_reviews']['Row']
 type AnswerRow = Database['public']['Tables']['answers']['Row']
 type QuestionRow = Database['public']['Tables']['questions']['Row']
 
 interface ResultWithFeedback extends ResultRow {
   feedback_items: FeedbackItemRow[]
+  question_reviews: QuestionReviewItemRow[]
 }
 
 export class ResultService {
@@ -25,7 +27,7 @@ export class ResultService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase as any)
       .from('results')
-      .select('*, feedback_items(*)')
+      .select('*, feedback_items(*), question_reviews(*)')
       .eq('interview_id', interviewId)
       .single()
 
@@ -145,6 +147,22 @@ export class ResultService {
         )
 
       if (feedbackError) throw feedbackError
+    }
+
+    if (scores.questionReviews && scores.questionReviews.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error: reviewsError } = await (adminSupabase as any)
+        .from('question_reviews')
+        .insert(
+          scores.questionReviews.map((review: any) => ({
+            result_id: typedResult.id,
+            question_text: review.questionText || 'Pertanyaan',
+            user_answer_summary: review.userAnswerSummary || '',
+            example_answer: review.exampleAnswer || '',
+          }))
+        )
+
+      if (reviewsError) throw reviewsError
     }
 
     // Return the result with feedback
