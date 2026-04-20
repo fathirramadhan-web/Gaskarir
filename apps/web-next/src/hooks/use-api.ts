@@ -182,12 +182,23 @@ export async function getAnswerFeedback(
   questionText: string,
   questionType: string,
   transcript: string,
-  durationSeconds: number
-): Promise<{ comment: string; sentiment: string }> {
+  durationSeconds: number,
+  isLastQuestion?: boolean,
+  currentQuestionIndex?: number
+): Promise<{ 
+  comment: string; 
+  sentiment: string;
+  nextQuestion?: {
+    id: string;
+    question_order: number;
+    question_text: string;
+    question_type: string;
+  }
+}> {
   const res = await fetch(`/api/interviews/${interviewId}/feedback`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ questionText, questionType, transcript, durationSeconds }),
+    body: JSON.stringify({ questionText, questionType, transcript, durationSeconds, isLastQuestion, currentQuestionIndex }),
   })
   const json = await res.json()
   if (!res.ok) throw new Error(json.error || 'Failed to get feedback')

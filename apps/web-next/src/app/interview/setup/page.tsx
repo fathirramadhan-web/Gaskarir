@@ -261,7 +261,8 @@ export default function SetupWizardPage() {
         // Generate dynamic persona display locally
         const selectedJob = savedJobs.find(j => j.id === selectedSavedJob)
         const finalTitle = jobTab === 'baru' ? jobTitle : (selectedJob?.job_title || 'Unknown Role')
-        const persona = generateDynamicPersona(finalTitle, tahapWawancara, gayaWawancara, bahasaWawancara, js.data.id)
+        const companyName = jobTab === 'baru' ? payload.companyName : (selectedJob?.company_name || '')
+        const persona = generateDynamicPersona(finalTitle, tahapWawancara, gayaWawancara, bahasaWawancara, js.data.id, companyName)
         setGeneratedPersona(persona)
 
         // Generate questions

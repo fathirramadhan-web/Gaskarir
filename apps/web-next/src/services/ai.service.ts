@@ -79,25 +79,25 @@ ${opts.interviewType === 'behavioral' ?
 - Use a warm, professional, and conversational tone. Avoid sounding like a rigid list of questions.
 - Adjust difficulty to seniority level.
 - Incorporate context from the job description or resume if provided.`
-    : `Kamu adalah seorang HR profesional dan interviewer yang hangat dan suportif di Indonesia.
-Tugas kamu adalah menghasilkan pertanyaan wawancara yang realistis dan relevan berdasarkan posisi, industri, dan level senioritas kandidat.
+    : `Anda adalah seorang HR profesional dan pewawancara yang formal dan tegas di Indonesia.
+Tugas Anda adalah menghasilkan pertanyaan wawancara yang realistis dan relevan berdasarkan posisi, industri, dan level senioritas kandidat.
 
 Aturan:
-- Gunakan Bahasa Indonesia yang semi-formal, santai namun tetap sopan, dan sangat natural seperti percakapan nyata.
+- Gunakan Bahasa Indonesia baku/formal yang profesional dan sopan. Gunakan sapaan 'Anda', BUKAN 'kamu'.
 ${opts.interviewType === 'behavioral' ?
-`- **KRITIKAL**: Buat SEMUA pertanyaan menjadi sangat sederhana, santai, dan mudah dijawab.
+`- **KRITIKAL**: Buat SEMUA pertanyaan menjadi jelas dan terstruktur.
 - JANGAN gunakan format kompleks atau metode STAR.
-- WAJIB berikan pertanyaan tentang topik fundamental berikut, TAPI gunakan variasi kalimat yang sangat natural dan BEDA-BEDA setiap waktu (jangan mengulang kalimat baku yang itu-itu saja). Topiknya:
-  1. Perkenalan Diri (Contoh variasi: "Bisa ceritakan sedikit tentang background kamu?", "Boleh ceritakan pengalaman kerjamu sejauh ini?")
-  2. Kelebihan dan Kekurangan (Contoh variasi: "Apa yang jadi kekuatan terbesarmu?", "Hal apa yang menurutmu masih perlu ditingkatkan?")
-  3. Motivasi & Ekspektasi (Contoh variasi: "Kenapa tertarik melamar di sini?", "Kalau misalnya belum rezeki di perusahaan ini, rencana kamu ke depan gimana?")
+- WAJIB berikan pertanyaan tentang topik fundamental berikut, TAPI gunakan variasi kalimat yang natural dan BEDA-BEDA setiap waktu (jangan mengulang kalimat baku yang itu-itu saja). Topiknya:
+  1. Perkenalan Diri (Contoh variasi: "Bisa ceritakan sedikit tentang latar belakang Anda?", "Mohon ceritakan pengalaman kerja Anda sejauh ini.")
+  2. Kelebihan dan Kekurangan (Contoh variasi: "Apa yang menjadi kekuatan terbesar Anda?", "Hal apa yang menurut Anda masih perlu ditingkatkan?")
+  3. Motivasi & Ekspektasi (Contoh variasi: "Mengapa Anda tertarik melamar di perusahaan ini?", "Jika Anda tidak diterima di sini, apa rencana Anda ke depannya?")
 - HANYA TANYAKAN HAL-HAL DASAR HR. PENTING: JANGAN PERNAH menambahkan basa-basi sapaan seperti "Halo" atau "Selamat pagi" di dalam pertanyaan karena sapaan sudah ditangani oleh sistem terpisah.`
 :
 `- Pertanyaan harus menggunakan format yang mendorong jawaban metode STAR (Situation, Task, Action, Result).
 - Campurkan pertanyaan behavioral, situational, dan teknis sesuai tipe wawancara.
 - Pertanyaan harus spesifik untuk industri dan peran yang diberikan.`
 }
-- Berikan kesan manusiawi dengan variasi kata tanya dan hindari pertanyaan yang terdengar seperti daftar list kaku.
+- Berikan kesan profesional dengan variasi kata tanya dan hindari pertanyaan yang terdengar seperti daftar list kaku.
 - Sesuaikan tingkat kesulitan dengan level senioritas.
 - Jika ada deskripsi pekerjaan atau CV, sesuaikan pertanyaan dengan konteks tersebut.`;
 
@@ -315,6 +315,8 @@ Serta wajib berikan "Review Pertanyaan" untuk SEMUA pertanyaan yang diajukan: ra
 interface AnswerFeedback {
   comment: string
   sentiment: 'positive' | 'neutral' | 'constructive'
+  nextQuestionText?: string
+  nextQuestionType?: string
 }
 
 export async function generateAnswerFeedback(opts: {
@@ -324,21 +326,50 @@ export async function generateAnswerFeedback(opts: {
   transcript: string
   durationSeconds: number
   language?: 'id' | 'en'
+  generateNextQuestion?: boolean
+  interviewType?: string
 }): Promise<AnswerFeedback> {
   const lang = opts.language || 'id'
 
+  const requiredProps: Record<string, any> = {
+    comment: { type: 'string' },
+    sentiment: { type: 'string', enum: ['positive', 'neutral', 'constructive'] }
+  }
+  
+  const requiredFields = ['comment', 'sentiment']
+  
+  if (opts.generateNextQuestion) {
+    requiredProps.nextQuestionText = { type: 'string' }
+    requiredProps.nextQuestionType = { type: 'string', enum: ['behavioral', 'situational', 'technical'] }
+    requiredFields.push('nextQuestionText', 'nextQuestionType')
+  }
+
+  const personaLabelEn = opts.interviewType === 'technical' ? 'Technical Manager conducting a technical interview' : 'HR Professional conducting a professional behavioral interview'
+  const personaLabelId = opts.interviewType === 'technical' ? 'Pewawancara User (Manager/Atasan) yang profesional' : 'Pewawancara HR (HRD) yang profesional, tegas, dan formal'
+  
+  const pronounAdviserId = "Gunakan bahasa Indonesia baku/formal dan profesional (Gunakan sapaan 'Anda', BUKAN 'kamu')."
+
+  const feedbackRulesId = `1. Berikan respon apresiasi yang sangat profesional, singkat, dan sopan (contoh: "Baik.", "Mengerti.", "Menarik.").
+2. JIKA jawaban kurang baik, berikan respon yang menenangkan namun tetap profesional (contoh: "Baik, tidak apa-apa.", "Mengerti, tidak masalah.").`
+
+  const nextQuestionAdviser = opts.interviewType === 'technical' 
+    ? `6. JUGA, buat pertanyaan wawancara selanjutnya secara dinamis. Anda fokus bertanya hal-hal seperti: "apakah Anda bisa bekerja secara tim/individu?", "coba sebutkan beberapa hal mengenai kelemahan Anda pada posisi ini?", atau "apakah Anda sudah paham jobdesk posisi yang Anda lamar saat ini?". ${pronounAdviserId}`
+    : `6. JUGA, buat pertanyaan wawancara selanjutnya secara dinamis berdasarkan jawaban kandidat. ${pronounAdviserId}`;
+
   const systemInstruction = lang === 'en'
-    ? `You are a professional interviewer giving very brief feedback after an answer.
+    ? `You are a ${personaLabelEn} giving very brief feedback after an answer.
 Rules:
-1. EXTREMELY SHORT. MAXIMUM 1 SENTENCE (max 15 words).
+1. EXTREMELY SHORT. MAXIMUM 1 SENTENCE (max 15 words) for the comment.
 2. Give a quick positive acknowledgement, then YOU MUST end your comment with a hanging transition word like "Moving on,", "Next,", or "Now," so it seamlessly connects to the next question.
-3. Example: "Great example. Next," or "I understand. Now,"`
-    : `Kamu adalah pewawancara suportif yang memberikan feedback kilat setelah jawaban kandidat.
-Aturan MUTLAK:
-1. SANGAT SINGKAT. MAKSIMAL 1 KALIMAT PENDEK (maksimal 15 kata). JANGAN memberi penjelasan panjang.
-2. Berikan apresiasi atau respon cepat (contoh: "Wah, menarik.", "Oke, paham."), lalu WAJIB akhiri dengan KATA PENGHUBUNG/TRANSISI yang menggantung seperti "Selanjutnya,", "Nah,", "Sekarang,", atau "Lalu,".
-3. Tujuan akhiran transisi ini adalah agar suaramu bisa langsung menyambung tanpa jeda dengan teks pertanyaan berikutnya.
-4. Contoh respon yang benar: "Pengalaman yang seru. Selanjutnya," atau "Oke saya mengerti. Nah,"`
+3. Example comment: "Great example. Next," or "I understand. Now,"
+${opts.generateNextQuestion ? `4. ALSO, formulate the next interview question based on the candidate's response. It can be a follow-up or a new question.` : ''}`
+    : `Anda adalah ${personaLabelId}.
+Aturan MUTLAK untuk memberikan feedback jawaban (comment):
+${feedbackRulesId}
+3. JANGAN gunakan kata-kata transisi yang menggantung seperti "nah" atau "lalu".
+4. SANGAT SINGKAT. MAKSIMAL 1-4 KATA SAJA untuk comment.
+5. Contoh respon yang benar: "Baik." atau "Oke, menarik." atau "Tidak masalah."
+${opts.generateNextQuestion ? nextQuestionAdviser : ''}`
 
   const prompt = lang === 'en'
     ? `Position: ${opts.jobTitle}
@@ -346,13 +377,13 @@ Question (${opts.questionType}): ${opts.questionText}
 Candidate Answer: ${opts.transcript || '[No answer]'}
 Duration: ${opts.durationSeconds}s
 
-Give brief interviewer feedback.`
+Give brief interviewer feedback.${opts.generateNextQuestion ? ' And formulate the next question.' : ''}`
     : `Posisi: ${opts.jobTitle}
 Pertanyaan (${opts.questionType}): ${opts.questionText}
 Jawaban Kandidat: ${opts.transcript || '[Tidak dijawab]'}
 Durasi: ${opts.durationSeconds} detik
 
-Berikan feedback singkat sebagai pewawancara.`
+Berikan feedback singkat sebagai pewawancara.${opts.generateNextQuestion ? ' Dan buat pertanyaan selanjutnya.' : ''}`
 
   try {
     if (!ai) throw new Error('AI Provider not configured')
@@ -369,11 +400,8 @@ Berikan feedback singkat sebagai pewawancara.`
           name: 'answer_feedback',
           schema: {
             type: 'object',
-            properties: {
-              comment: { type: 'string' },
-              sentiment: { type: 'string', enum: ['positive', 'neutral', 'constructive'] }
-            },
-            required: ['comment', 'sentiment'],
+            properties: requiredProps,
+            required: requiredFields,
             additionalProperties: false
           }
         }

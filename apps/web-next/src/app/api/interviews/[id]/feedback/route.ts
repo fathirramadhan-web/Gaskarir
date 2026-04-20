@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { generateAnswerFeedback } from '@/services/ai.service'
 import { InterviewService } from '@/services/interview.service'
+import { QuestionService } from '@/services/question.service'
 import {
   validateString,
   validateNumber,
@@ -49,6 +50,9 @@ export async function POST(
       optional: true,
     }) || 0
 
+    const isLastQuestion = Boolean(body.isLastQuestion)
+    const currentQuestionIndex = Number(body.currentQuestionIndex) || 0
+
     // Get interview context for job title and language
     const interview = await InterviewService.getInterview(id)
 
@@ -59,9 +63,29 @@ export async function POST(
       transcript,
       durationSeconds,
       language: (interview as any).language || 'id',
+      generateNextQuestion: !isLastQuestion,
+      interviewType: interview.interview_type,
     })
+    
+    let nextQuestionData = null;
+    if (!isLastQuestion && feedback.nextQuestionText) {
+      const type = feedback.nextQuestionType || 'behavioral'
+      // Insert the newly generated question into the database so it's persisted
+      const newQuestion = await QuestionService.addDynamicQuestion(
+        id,
+        currentQuestionIndex + 2, // 1-based order, so currentQ (0-based) + 2
+        feedback.nextQuestionText,
+        type
+      )
+      nextQuestionData = newQuestion
+    }
 
-    return NextResponse.json({ data: feedback })
+    return NextResponse.json({ 
+      data: {
+        ...feedback,
+        nextQuestion: nextQuestionData
+      }
+    })
   } catch (error: unknown) {
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })

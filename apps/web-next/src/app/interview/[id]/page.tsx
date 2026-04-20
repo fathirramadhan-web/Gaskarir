@@ -26,7 +26,13 @@ export default function InterviewSessionPage() {
   const { data: apiQuestions, loading: questionsLoading } = useQuestions(id !== 'demo' ? id : null)
   const { data: interviewData, loading: interviewLoading } = useInterview(id !== 'demo' ? id : null)
 
-  const questions = id === 'demo' ? FALLBACK_QUESTIONS : (apiQuestions || [])
+  const [questions, setQuestions] = useState<any[]>(id === 'demo' ? FALLBACK_QUESTIONS : [])
+  
+  useEffect(() => {
+    if (apiQuestions && apiQuestions.length > 0 && questions.length === 0 && id !== 'demo') {
+      setQuestions(apiQuestions)
+    }
+  }, [apiQuestions, id, questions.length])
 
   const [showIntro, setShowIntro] = useState(id !== 'demo')
 
@@ -111,7 +117,8 @@ export default function InterviewSessionPage() {
       interviewData.interview_type === 'technical' ? 'user' : 'hr',
       interviewData.question_count <= 3 ? 'santai' : interviewData.question_count <= 6 ? 'profesional' : 'teknis',
       (interviewData as any).language || 'id',
-      id
+      id,
+      interviewData.company_name
     )
   }, [id, interviewData])
 
@@ -216,9 +223,13 @@ export default function InterviewSessionPage() {
       else greeting = 'Selamat malam'
     }
 
+    const cleanNameId = generatedPersona.name.replace(/^(Bapak|Ibu)\s+/i, '')
+    const cleanNameEn = generatedPersona.name.replace(/^(Bapak|Ibu|Mr\.|Ms\.)\s+/i, '')
+    const jobTitle = interviewData?.job_title || 'yang dilamar'
+
     const introText = isEn 
-      ? `${greeting}, I am ${generatedPersona.name}. I will be your interviewer today. Are you ready to begin?`
-      : `${greeting}, saya ${generatedPersona.name}. Saya akan menjadi pewawancara Anda hari ini. Apakah Anda sudah siap untuk memulai?`
+      ? `${greeting}. Are you ready for the interview today? I am ${cleanNameEn}, ${generatedPersona.role}. We will discuss the ${jobTitle} position.`
+      : `${greeting}. Apakah Anda siap untuk wawancara hari ini? Saya ${cleanNameId}, ${generatedPersona.role}, Kita akan membahas posisi ${jobTitle}.`
 
     setGreetingPlayed(true)
     setActiveGreeting(introText)
@@ -561,8 +572,11 @@ export default function InterviewSessionPage() {
       }
     }
 
+    const isLastQuestionValue = (currentQ + 1) >= (interviewData?.question_count || 5)
+    
     // Get AI feedback — bubble stays on current question during this loading
     let fbComment: string | null = null
+    let nextQuestionItem: any = null
     if (currentTranscript && id !== 'demo') {
       console.log('[Interview] handleNext: fetching feedback...')
       try {
@@ -571,10 +585,13 @@ export default function InterviewSessionPage() {
           questions[currentQ].question_text,
           questions[currentQ].question_type,
           currentTranscript,
-          duration
+          duration,
+          isLastQuestionValue,
+          currentQ
         )
         fbComment = fb.comment
         setFeedbackSentiment(fb.sentiment || 'neutral')
+        nextQuestionItem = fb.nextQuestion
         setLoadingFeedback(false)
         console.log('[Interview] handleNext: feedback received:', fbComment?.substring(0, 50))
       } catch (err) {
@@ -585,9 +602,14 @@ export default function InterviewSessionPage() {
       console.log('[Interview] handleNext: skipping feedback (demo or no transcript)', { transcript: currentTranscript?.length, id })
     }
 
-    // Prepare next turn
+    // Attempt to append new question to local state before incrementing currentQ
+    if (nextQuestionItem) {
+      setQuestions(prev => [...prev, nextQuestionItem])
+    }
+
+    // Re-evaluate if we have a next question using updated length if appended
+    const hasNextQuestion = (currentQ + 1) < (questions.length + (nextQuestionItem ? 1 : 0))
     const nextQIndex = currentQ + 1
-    const hasNextQuestion = nextQIndex < questions.length
     const gender = generatedPersona?.gender || 'male'
 
     if (fbComment && hasNextQuestion) {
@@ -597,8 +619,10 @@ export default function InterviewSessionPage() {
       skipNextSpeakRef.current = true
       setFeedbackComment(fbComment)
       setCurrentQ(nextQIndex)
+      
+      const upcomingText = nextQuestionItem ? nextQuestionItem.question_text : questions[nextQIndex]?.question_text
       // Speak combined: feedback then next question
-      const combinedText = `${fbComment} ${questions[nextQIndex].question_text}`
+      const combinedText = `${fbComment} ${upcomingText}`
       speakText(combinedText, gender)
     } else if (fbComment) {
       // Last question — transition to QnA

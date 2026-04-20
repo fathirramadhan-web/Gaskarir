@@ -37,30 +37,12 @@ export class QuestionService {
   ): Promise<QuestionRow[]> {
     const supabase = createAdminClient()
 
-    let questions: { text: string; type: string }[]
-
-    // Try AI-generated questions first
-    if (process.env.GEMINI_API_KEY || process.env.OPENROUTER_API_KEY) {
-      try {
-        questions = await generateInterviewQuestions({
-          jobTitle: dto.jobTitle,
-          industry: dto.industry,
-          seniorityLevel: dto.interviewType === 'technical' ? 'mid' : 'junior',
-          jobDescription: dto.jobDescription,
-          resumeText: dto.resumeText,
-          questionCount: dto.questionCount,
-          interviewType: dto.interviewType,
-          language: (dto as any).language,
-        })
-        console.log(`[AI] Generated ${questions.length} questions for ${dto.jobTitle}`)
-      } catch (err) {
-        console.warn('[AI] Failed to generate questions, using fallback:', err)
-        questions = this.getPlaceholderQuestions(dto)
-      }
-    } else {
-      console.log('[AI] GEMINI_API_KEY not set, using placeholder questions')
-      questions = this.getPlaceholderQuestions(dto)
-    }
+    // First question is hardcoded per user request
+    const isEn = (dto as any).language === 'en'
+    const questions = [{
+      text: isEn ? "Tell me about yourself?" : "Coba ceritakan tentang diri Anda?",
+      type: "behavioral"
+    }]
 
     const insertData = questions.map((q, index) => ({
       interview_id: interviewId,
@@ -77,6 +59,33 @@ export class QuestionService {
 
     if (error) throw error
     return (data || []) as QuestionRow[]
+  }
+
+  /**
+   * Add a dynamically generated question to the interview
+   */
+  static async addDynamicQuestion(
+    interviewId: string,
+    order: number,
+    text: string,
+    type: string
+  ): Promise<QuestionRow> {
+    const supabase = createAdminClient()
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabase as any)
+      .from('questions')
+      .insert({
+        interview_id: interviewId,
+        question_order: order,
+        question_text: text,
+        question_type: type,
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+    return data as QuestionRow
   }
 
   /**
