@@ -54,7 +54,18 @@ export default function SetupWizardPage() {
   
   // Data
   const { data: apiInterviews, refetch: refetchInterviews } = useInterviews()
-  const savedJobs = apiInterviews || []
+  
+  // Deduplicate saved jobs by job_title and company_name so repeated attempts don't multiply in the UI
+  const savedJobs = (apiInterviews || []).reduce((acc: any[], current) => {
+    const isDuplicate = acc.find(item => 
+      item.job_title === current.job_title && 
+      (item.company_name || '') === (current.company_name || '')
+    );
+    if (!isDuplicate) {
+      acc.push(current);
+    }
+    return acc;
+  }, []);
 
   const parseJobDescription = (desc: string) => {
     if (!desc) return { raw: '', lokasi: 'Unknown', tipe: 'full_time', requirements: [], responsibilities: [], skills: [] };
@@ -237,13 +248,13 @@ export default function SetupWizardPage() {
         companyName: jobTab === 'baru' ? '' : (selectedJob?.company_name || ''),
         jobDescription: jobTab === 'baru' ? (jobInputType === 'manual' ? jobManualText : `File attached: ${uploadedJobFileName}`) : (selectedJob?.job_description || undefined),
         interviewType: tahapWawancara === 'user' ? 'technical' : 'behavioral',
-        questionCount: gayaWawancara === 'santai' ? 3 : gayaWawancara === 'profesional' ? 5 : 7,
+        questionCount: gayaWawancara === 'santai' ? 5 : gayaWawancara === 'profesional' ? 7 : 10,
         resumeId: uploadedResumeId || undefined,
         language: bahasaWawancara,
       }
 
-      const res = await fetch('/api/interviews', {
-        method: 'POST',
+      const res = await fetch(createdInterviewId ? `/api/interviews/${createdInterviewId}` : '/api/interviews', {
+        method: createdInterviewId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       })
@@ -307,8 +318,8 @@ export default function SetupWizardPage() {
         resumeId: uploadedResumeId || undefined,
       }
 
-      const res = await fetch('/api/interviews', {
-        method: 'POST',
+      const res = await fetch(createdInterviewId ? `/api/interviews/${createdInterviewId}` : '/api/interviews', {
+        method: createdInterviewId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       })
@@ -329,6 +340,7 @@ export default function SetupWizardPage() {
         await refetchInterviews()
         setJobTab('tersimpan')
         setSelectedSavedJob(js.data.id)
+        setCreatedInterviewId(js.data.id)
       }
     } catch (err) {
       console.error(err)
@@ -690,7 +702,10 @@ export default function SetupWizardPage() {
                         key={job.id} 
                         className={`${styles.jobSavedCard} ${selectedSavedJob === job.id ? styles.jobSavedCardActive : ''}`}
                         onClick={() => {
-                          if (selectedSavedJob !== job.id) setSelectedSavedJob(job.id);
+                          if (selectedSavedJob !== job.id) {
+                            setSelectedSavedJob(job.id);
+                            setCreatedInterviewId(null);
+                          }
                         }}
                       >
                         <div className={styles.jobTitleRow}>
@@ -725,7 +740,7 @@ export default function SetupWizardPage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                            <button 
                              className={selectedSavedJob === job.id ? styles.btnBlackWide : styles.btnSecondary} 
-                             onClick={(e) => { e.stopPropagation(); setSelectedSavedJob(job.id); }} 
+                             onClick={(e) => { e.stopPropagation(); setSelectedSavedJob(job.id); setCreatedInterviewId(null); }} 
                              style={{ margin: 0, padding: '0.5rem 2rem', flex: 1, justifyContent: 'center' }}
                            >
                              {selectedSavedJob === job.id ? 'Dipilih' : 'Pilih Lowongan Ini'}

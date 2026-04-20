@@ -16,7 +16,49 @@ const FALLBACK_QUESTIONS = [
   { id: 'q5', question_order: 5, question_text: 'Bagaimana Anda menangani feedback negatif dari atasan?', question_type: 'behavioral' },
 ]
  
-// Persona interface is now imported from @/lib/utils/persona
+// Helper to clean up combined text and avoid repetitive fillers like "Baik, ... Baik, ..."
+function cleanCombinedText(first: string | null, second: string | null): string {
+  if (!first) return second || '';
+  if (!second) return first || '';
+  
+  const fillers = ['Baik', 'Oke', 'Bagus', 'Sip', 'Ya', 'Ok', 'Great', 'Okay'];
+  let trimmedFirst = first.trim();
+  let trimmedSecond = second.trim();
+  
+  // If first already starts with a filler, check if second also starts with one and remove it
+  for (const filler of fillers) {
+    const fillerPattern = new RegExp(`^${filler}[,\\.\\s!]+`, 'i');
+    const firstHasFiller = new RegExp(`^${filler}[,\\.\\s!]+`, 'i').test(trimmedFirst);
+    
+    if (firstHasFiller && fillerPattern.test(trimmedSecond)) {
+      trimmedSecond = trimmedSecond.replace(fillerPattern, '');
+      // Capitalize the first letter of the remaining text if needed
+      if (trimmedSecond.length > 0) {
+        trimmedSecond = trimmedSecond.charAt(0).toUpperCase() + trimmedSecond.slice(1);
+      }
+    }
+  }
+
+  // Clean repetitive "Terima kasih" or "Thank you" at the boundary
+  if (/terima kasih/i.test(trimmedFirst) || /thank you/i.test(trimmedFirst)) {
+    const tkPatterns = [
+      /^Terima kasih(?:\s+banyak)?(?:,\s*[A-Za-z]+)?[,\.\s!]+/i,
+      /^Thank you(?:\s+very much)?(?:,\s*[A-Za-z]+)?[,\.\s!]+/i
+    ];
+    for (const tkPattern of tkPatterns) {
+      if (tkPattern.test(trimmedSecond)) {
+        trimmedSecond = trimmedSecond.replace(tkPattern, '');
+        if (trimmedSecond.length > 0) {
+          trimmedSecond = trimmedSecond.charAt(0).toUpperCase() + trimmedSecond.slice(1);
+        }
+      }
+    }
+  }
+  
+  // Ensure there is a space and handle punctuation between them
+  const separator = /[.!?]$/.test(trimmedFirst) ? ' ' : '. ';
+  return `${trimmedFirst}${separator}${trimmedSecond}`;
+}
 
 export default function InterviewSessionPage() {
   const params = useParams()
@@ -69,6 +111,7 @@ export default function InterviewSessionPage() {
   
   // Mic Test State
   const [micLevel, setMicLevel] = useState(0)
+  const [isMicActive, setIsMicActive] = useState(false)
   const [micTested, setMicTested] = useState(false)
   const [micError, setMicError] = useState<string | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
@@ -115,7 +158,7 @@ export default function InterviewSessionPage() {
     return generateDynamicPersona(
       interviewData.job_title,
       interviewData.interview_type === 'technical' ? 'user' : 'hr',
-      interviewData.question_count <= 3 ? 'santai' : interviewData.question_count <= 6 ? 'profesional' : 'teknis',
+      interviewData.question_count <= 5 ? 'santai' : interviewData.question_count <= 7 ? 'profesional' : 'teknis',
       (interviewData as any).language || 'id',
       id,
       interviewData.company_name
@@ -313,7 +356,7 @@ export default function InterviewSessionPage() {
       setUserReady(true)
       // Speak combined acknowledgement + first question
       if (questions.length > 0) {
-        const combined = `${ack} ${questions[0].question_text}`
+        const combined = cleanCombinedText(ack, questions[0].question_text)
         speakText(combined, generatedPersona?.gender || 'male')
       }
     })
@@ -438,8 +481,10 @@ export default function InterviewSessionPage() {
 
   const startMicTest = async () => {
     try {
+      console.log('[MicTest] Requesting microphone permission...')
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       micStreamRef.current = stream
+      setIsMicActive(true) // Trigger re-render to hide the "Allow" button
       
       const AudioContext = window.AudioContext || (window as any).webkitAudioContext
       const audioContext = new AudioContext()
@@ -454,7 +499,8 @@ export default function InterviewSessionPage() {
       const dataArray = new Uint8Array(analyser.frequencyBinCount)
       
       const updateLevel = () => {
-        analyser.getByteFrequencyData(dataArray)
+        if (!analyserRef.current) return
+        analyserRef.current.getByteFrequencyData(dataArray)
         let sum = 0
         for (let i = 0; i < dataArray.length; i++) {
            sum += dataArray[i]
@@ -463,20 +509,23 @@ export default function InterviewSessionPage() {
         const level = Math.min(100, Math.round((average / 128) * 100))
         setMicLevel(level)
         
-        if (level > 10) setMicTested(true)
+        if (level > 5) setMicTested(true) // More sensitive detection
         
         animationFrameRef.current = requestAnimationFrame(updateLevel)
       }
       
       updateLevel()
       setMicError(null)
+      console.log('[MicTest] Permission granted and visualizer started')
     } catch (err: any) {
-      // Only log unexpected errors to console to avoid triggering dev overlays for handled permission denials
-      if (err.name !== 'NotAllowedError' && err.name !== 'PermissionDeniedError') {
-        console.error('Unexpected error accessing microphone:', err)
+      setIsMicActive(false)
+      
+      const isPermissionError = err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'
+      if (!isPermissionError) {
+        console.error('[MicTest] Unexpected error accessing microphone:', err)
       }
       
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      if (isPermissionError) {
         setMicError('Izin mikrofon ditolak. Silakan aktifkan izin di pengaturan browser kamu.')
       } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
         setMicError('Mikrofon tidak ditemukan. Pastikan perangkat kamu terpasang dengan benar.')
@@ -622,7 +671,7 @@ export default function InterviewSessionPage() {
       
       const upcomingText = nextQuestionItem ? nextQuestionItem.question_text : questions[nextQIndex]?.question_text
       // Speak combined: feedback then next question
-      const combinedText = `${fbComment} ${upcomingText}`
+      const combinedText = cleanCombinedText(fbComment, upcomingText)
       speakText(combinedText, gender)
     } else if (fbComment) {
       // Last question — transition to QnA
@@ -631,7 +680,7 @@ export default function InterviewSessionPage() {
         ? "That was the last question. Do you have any questions for me?" 
         : "Itu tadi pertanyaan terakhir. Apakah Anda memiliki pertanyaan untuk saya terkait posisi atau perusahaan ini?"
       
-      const combinedText = `${fbComment} ${closingPrompt}`
+      const combinedText = cleanCombinedText(fbComment, closingPrompt)
       skipNextSpeakRef.current = true
       setFeedbackComment(combinedText)
       speakText(combinedText, gender)
@@ -731,7 +780,7 @@ export default function InterviewSessionPage() {
         <div className={styles.chatBubble}>
           {questionsLoading ? 'Memuat pertanyaan...' : 
            (!userReady && activeGreeting) ? activeGreeting : 
-           feedbackComment ? <>{feedbackComment} {currentQuestionText}</> :
+           feedbackComment ? cleanCombinedText(feedbackComment, currentQuestionText) :
            currentQuestionText}
         </div>
 
@@ -800,19 +849,23 @@ export default function InterviewSessionPage() {
               <p className={styles.micTestSubtitle}>Tes Mikrofon</p>
               
               <div className={styles.visualizerContainer}>
-                 {[...Array(12)].map((_, i) => (
-                   <div 
-                     key={i} 
-                     className={styles.visualizerBar} 
-                     style={{ 
-                       height: `${Math.max(10, micLevel * (0.5 + Math.random() * 0.5) * (1 - Math.abs(i - 5.5) / 6))}%`,
-                       backgroundColor: micLevel > 10 ? '#10b981' : '#e5e7eb'
-                     }} 
-                   />
-                 ))}
+                 {[...Array(14)].map((_, i) => {
+                   const isActive = isMicActive && micLevel > (i * 2)
+                   return (
+                     <div 
+                       key={i} 
+                       className={styles.visualizerDot} 
+                       style={{ 
+                         opacity: isActive ? 1 : 0.2,
+                         transform: `scale(${isActive ? 1 + (micLevel / 100) * 0.5 : 1})`,
+                         backgroundColor: isActive ? '#10b981' : '#e5e7eb'
+                       }} 
+                     />
+                   )
+                 })}
               </div>
 
-              {!micStreamRef.current ? (
+              {!isMicActive ? (
                 <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
                   {micError && (
                     <div className={styles.micErrorBox}>

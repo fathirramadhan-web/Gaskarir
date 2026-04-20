@@ -14,9 +14,9 @@ function getScoreColor(score: number) {
 
 
 export default function DashboardPage() {
-  const { profile } = useAuth()
-  const { data: apiStats } = useDashboardStats()
-  const { data: apiHistory } = useScoreHistory(12)
+  const { profile, loading: authLoading } = useAuth()
+  const { data: apiStats, loading: statsLoading } = useDashboardStats()
+  const { data: apiHistory, loading: historyLoading } = useScoreHistory(12)
 
   // Use API data if available, otherwise use initial zeroed state
   const stats = apiStats || {
@@ -30,6 +30,11 @@ export default function DashboardPage() {
   const chartScores = apiHistory
     ? apiHistory.map((r) => r.overall_score)
     : stats.recentScores
+
+  // If loading and no history yet, show 8 skeleton bars
+  const displayHistory = (historyLoading && chartScores.length === 0) 
+    ? [0, 0, 0, 0, 0, 0, 0, 0] 
+    : chartScores
 
   const maxScore = Math.max(...chartScores, 100)
   const userName = profile?.full_name || profile?.email?.split('@')[0] || 'User'
@@ -46,7 +51,9 @@ export default function DashboardPage() {
       {/* ─── Header ─── */}
       <div className={styles.header}>
         <div className={styles.headerIntro}>
-          <h2 className={styles.greeting}>Halo, {userName} 👋</h2>
+          <h2 className={styles.greeting}>
+            Halo, {authLoading ? <span className={styles.skeleton} style={{ display: 'inline-block', width: '150px', height: '0.8em', verticalAlign: 'middle' }} /> : userName} 👋
+          </h2>
           <p className={styles.greetingSub}>Yuk, latihan wawancara hari ini!</p>
         </div>
         <div className={styles.headerActions}>
@@ -68,8 +75,12 @@ export default function DashboardPage() {
                 <span className="material-symbols-outlined" style={{ fontSize: '1.125rem' }}>{stat.icon}</span>
               </div>
             </div>
-            <p className={styles.statValue}>{stat.value}</p>
-            <p className={styles.statChange}>{stat.change}</p>
+            <p className={styles.statValue}>
+              {statsLoading ? <span className={styles.skeletonText} style={{ width: '60%', height: '1em', marginBottom: '4px', display: 'block' }} /> : stat.value}
+            </p>
+            <p className={styles.statChange}>
+              {statsLoading ? <span className={styles.skeletonText} style={{ width: '80%', height: '0.8em', marginBottom: 0, display: 'block' }} /> : stat.change}
+            </p>
           </div>
         ))}
       </div>
@@ -78,31 +89,35 @@ export default function DashboardPage() {
       <div className={styles.contentGrid}>
         <div className={styles.chartPanel}>
           <div className={styles.chartHeader}>
-            <h3 className={styles.chartTitle}>Skor Trend ({chartScores.length} Sesi Terakhir)</h3>
+            <h3 className={styles.chartTitle}>Skor Trend ({historyLoading ? '...' : displayHistory.length} Sesi Terakhir)</h3>
             <span className={styles.chartBadge}>Recent</span>
           </div>
           <div className={styles.chartBody}>
-            {chartScores.map((score, i) => (
+            {displayHistory.map((score, i) => (
               <div
                 key={i}
-                className={styles.chartBar}
+                className={`${styles.chartBar} ${historyLoading ? styles.skeleton : ''}`}
                 style={{
-                  height: `${(score / maxScore) * 100}%`,
-                  background: getScoreColor(score),
+                  height: historyLoading ? `${30 + ((i * 13) % 51)}%` : `${(score / maxScore) * 100}%`,
+                  background: historyLoading ? 'transparent' : getScoreColor(score),
                 }}
-                title={`Sesi ${i + 1}: ${score}`}
+                title={historyLoading ? 'Loading...' : `Sesi ${i + 1}: ${score}`}
               />
             ))}
           </div>
         </div>
 
         <div className={styles.scorePanel}>
-          <div className={styles.scoreRing}>
-            <span className={styles.scoreValue}>{stats.averageScore}</span>
+          <div className={`${styles.scoreRing} ${statsLoading ? styles.skeleton : ''}`} style={{ borderColor: statsLoading ? 'transparent' : '' }}>
+            {statsLoading ? null : <span className={styles.scoreValue}>{stats.averageScore}</span>}
           </div>
           <div className={styles.scoreCopy}>
             <p className={styles.scoreTitle}>Skor Rata-Rata</p>
-            <p className={styles.scoreSub}>Berdasarkan {stats.totalSessions} sesi interview</p>
+            <p className={styles.scoreSub}>
+              {statsLoading 
+                ? <span className={styles.skeletonText} style={{ width: '120px', height: '0.8em', display: 'inline-block' }} /> 
+                : `Berdasarkan ${stats.totalSessions} sesi interview`}
+            </p>
           </div>
         </div>
       </div>

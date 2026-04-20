@@ -96,6 +96,10 @@ export async function PATCH(
       validatedData.completedAt = body.completedAt
     }
 
+    if (body.language !== undefined) {
+      validatedData.language = validateEnum(body.language, ['id', 'en'], 'Bahasa')
+    }
+
     const interview = await InterviewService.updateInterview(id, validatedData)
     return NextResponse.json({ data: interview })
   } catch (error: unknown) {

@@ -5,26 +5,7 @@ import { useParams } from 'next/navigation'
 import { useResult, useInterview } from '@/hooks/use-api'
 import styles from './result.module.css'
 
-// Fallback for when Supabase is not connected
-const FALLBACK_RESULT = {
-  overall_score: 76,
-  situation_score: 82,
-  task_score: 70,
-  action_score: 78,
-  result_score: 74,
-  communication_score: 81,
-  problem_solving_score: 73,
-  leadership_score: 69,
-  adaptability_score: 78,
-  filler_words_level: 'medium',
-  pacing_level: 'optimal',
-  ai_summary: 'Kandidat menunjukkan performa cukup baik dalam sesi wawancara ini. Struktur jawaban menggunakan metode STAR perlu diperkuat, terutama pada bagian Task dan Result.',
-  feedback_items: [
-    { id: '1', priority: 1, title: 'Perkuat Struktur STAR', description: 'Pastikan setiap jawaban memiliki Situation, Task, Action, dan Result yang jelas dan terukur.', category: 'structure' },
-    { id: '2', priority: 2, title: 'Kurangi Kata Pengisi', description: 'Latihan jeda 2 detik daripada menggunakan kata "um" atau "eh" saat berpikir.', category: 'communication' },
-    { id: '3', priority: 3, title: 'Jelaskan Dampak Konkret', description: 'Sertakan angka atau metrik konkret untuk menunjukkan dampak dari tindakan yang kamu ambil.', category: 'content' },
-  ],
-}
+
 
 const priorityColors = ['var(--color-error-container)', 'var(--color-secondary-container)', 'var(--color-tertiary-container)', 'var(--color-green)']
 
@@ -56,10 +37,54 @@ export default function InterviewResultPage() {
   const params = useParams()
   const id = params.id as string
 
-  const { data: apiResult } = useResult(id)
+  const { data: apiResult, loading: resultLoading } = useResult(id)
   const { data: interview } = useInterview(id)
 
-  const result = apiResult || FALLBACK_RESULT
+  if (resultLoading) {
+    return (
+      <div className={styles.page}>
+        <nav className={styles.topBar}>
+          <span className={styles.brand}>LATVIEW</span>
+          <Link href="/dashboard" className={styles.backBtn}>
+            <span className="material-symbols-outlined">arrow_back</span>
+            Dashboard
+          </Link>
+        </nav>
+        <div className={styles.container}>
+          <div className={styles.scoreHero}>
+            <div className={styles.heroContent}>
+              <h1 className={styles.heroTitle}>Memuat Hasil...</h1>
+              <p className={styles.heroSub}>Mohon tunggu sebentar.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!apiResult) {
+    return (
+      <div className={styles.page}>
+        <nav className={styles.topBar}>
+          <span className={styles.brand}>LATVIEW</span>
+          <Link href="/dashboard" className={styles.backBtn}>
+            <span className="material-symbols-outlined">arrow_back</span>
+            Dashboard
+          </Link>
+        </nav>
+        <div className={styles.container}>
+          <div className={styles.scoreHero}>
+            <div className={styles.heroContent}>
+              <h1 className={styles.heroTitle}>Hasil Tidak Ditemukan</h1>
+              <p className={styles.heroSub}>Tidak dapat memuat hasil wawancara.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const result = apiResult
 
   // Skenario Kompatibilitas Mundur (Backward Compatibility)
   // Untuk hasil wawancara lama, contoh jawaban tersimpan di feedback_items dengan category 'example'
@@ -106,7 +131,7 @@ export default function InterviewResultPage() {
 
   const subtitle = interview
     ? `${interview.job_title}${interview.company_name ? ' • ' + interview.company_name : ''}`
-    : 'Software Engineer • Tokopedia'
+    : ''
 
   return (
     <div className={styles.page}>

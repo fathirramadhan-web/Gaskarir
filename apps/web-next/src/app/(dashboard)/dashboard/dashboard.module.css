@@ -82,3 +82,23 @@
 .bentoCardLight h4 { font-family: var(--font-headline); font-weight: 900; font-size: 1.5rem; text-transform: uppercase; margin-bottom: 4px; }
 .bentoCardLight p { font-weight: 700; font-size: 0.875rem; opacity: 0.75; }
 
+
+/* ─── Skeleton Loading ─── */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+  border-radius: 4px;
+}
+
+.skeletonText {
+  composes: skeleton;
+  height: 1em;
+  width: 100%;
+  margin-bottom: 8px;
+}
