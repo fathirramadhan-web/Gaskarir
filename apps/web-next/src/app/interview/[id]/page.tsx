@@ -108,6 +108,7 @@ export default function InterviewSessionPage() {
   const [userReady, setUserReady] = useState(false)
   const [isQnaMode, setIsQnaMode] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
+  const [isManuallyPaused, setIsManuallyPaused] = useState(false)
   
   // Mic Test State
   const [micLevel, setMicLevel] = useState(0)
@@ -190,7 +191,10 @@ export default function InterviewSessionPage() {
     utterance.rate = 1.0
     utterance.pitch = 1.0
 
-    utterance.onstart = () => setIsAiSpeaking(true)
+    utterance.onstart = () => {
+      setIsAiSpeaking(true)
+      setIsManuallyPaused(false)
+    }
     utterance.onend = () => setIsAiSpeaking(false)
     utterance.onerror = () => setIsAiSpeaking(false)
 
@@ -206,6 +210,7 @@ export default function InterviewSessionPage() {
     }
 
     setIsAiSpeaking(true) // Set immediately to prevent auto-mic race
+    setIsManuallyPaused(false) // Reset pause state when AI starts talking
 
     // Brief delay to ensure state transitions are smooth
     await new Promise(resolve => setTimeout(resolve, 600))
@@ -215,7 +220,11 @@ export default function InterviewSessionPage() {
       const response = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, voice }),
+        body: JSON.stringify({ 
+          text, 
+          gender, 
+          language: interviewData?.language || 'id' 
+        }),
       })
 
       if (!response.ok) {
@@ -401,6 +410,7 @@ export default function InterviewSessionPage() {
 
     const canListen = (userReady || greetingPlayed) && 
                       !isRecording && 
+                      !isManuallyPaused && 
                       !loadingFeedback && 
                       !showIntro && 
                       !showMicModal && 
@@ -444,6 +454,7 @@ export default function InterviewSessionPage() {
 
     if (!isRecording) {
       startRecording()
+      setIsManuallyPaused(false)
       setAnswerStartTime(Date.now())
       resetTranscript()
       setFillerCount(0)
@@ -454,7 +465,8 @@ export default function InterviewSessionPage() {
         setIsAiSpeaking(false)
       }
     } else {
-      handleNext()
+      stopRecording()
+      setIsManuallyPaused(true)
     }
   }
 
@@ -784,20 +796,20 @@ export default function InterviewSessionPage() {
            currentQuestionText}
         </div>
 
+      </div>
 
-        <div className={styles.listeningIndicator}>
-          <div className={`${styles.liveDotSmall} ${
-            isRecording ? styles.dotListening :
-            loadingFeedback ? styles.dotResponding :
-            isAiSpeaking ? styles.dotSpeaking :
-            ''
-          }`} />
-          {isRecording ? 'Pewawancara mendengarkan...' :
-           loadingFeedback ? 'Pewawancara merespon...' :
-           isAiSpeaking ? 'Pewawancara berbicara...' :
-           !userReady ? (greetingPlayed ? 'Katakan "Siap" atau klik mikrofon untuk mulai' : 'Pewawancara menyapa...') :
-           'Tekan tombol mikrofon di bawah'}
-        </div>
+      <div className={styles.listeningIndicator}>
+        <div className={`${styles.liveDotSmall} ${
+          isRecording ? styles.dotListening :
+          loadingFeedback ? styles.dotResponding :
+          isAiSpeaking ? styles.dotSpeaking :
+          ''
+        }`} />
+        {isRecording ? 'Pewawancara mendengarkan...' :
+         loadingFeedback ? 'Pewawancara merespon...' :
+         isAiSpeaking ? 'Pewawancara berbicara...' :
+         !userReady ? (greetingPlayed ? 'Katakan "Siap" atau klik mikrofon untuk mulai' : 'Pewawancara menyapa...') :
+         'Tekan tombol mikrofon di bawah'}
       </div>
 
       {/* ─── Bottom Controls ─── */}
@@ -810,13 +822,13 @@ export default function InterviewSessionPage() {
         </button>
         
         <button 
-          className={`${styles.controlPillBtn} ${isRecording ? styles.btnRed : ''} ${isAiSpeaking ? styles.btnDisabled : ''}`} 
+          className={`${styles.controlPillBtn} ${!isRecording && !isAiSpeaking ? styles.btnRed : ''} ${isAiSpeaking ? styles.btnDisabled : ''}`} 
           onClick={toggleRecording}
           disabled={isAiSpeaking}
-          title={isAiSpeaking ? 'Pewawancara sedang bicara' : (isRecording ? 'Stop Recording' : 'Start Recording')}
+          title={isAiSpeaking ? 'Pewawancara sedang bicara' : (isRecording ? 'Matikan Mikrofon' : 'Nyalakan Mikrofon')}
         >
           <span className="material-symbols-outlined">
-            {isAiSpeaking ? 'volume_up' : (isRecording ? 'mic_off' : 'mic')}
+            {isAiSpeaking ? 'volume_up' : (isRecording ? 'mic' : 'mic_off')}
           </span>
         </button>
 

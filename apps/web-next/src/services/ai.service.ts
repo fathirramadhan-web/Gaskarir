@@ -70,7 +70,7 @@ ${opts.interviewType === 'behavioral' ?
   1. Self-introduction / Background (e.g., "Tell me a bit about yourself", "Could you walk me through your background?")
   2. Strengths and Weaknesses (e.g., "What do you consider your biggest strengths?", "Where do you think you could improve?")
   3. Expectations and hypothetical rejection (e.g., "Why do you want to work here?", "What would be your next step if you don't get this role?")
-- The key is VERY BASIC questions only. IMPORTANT: DO NOT include conversational greetings like "Hello" or "Hi" in the questions, as greetings are handled separately by the system.`
+- The key is VERY BASIC questions only. IMPORTANT: DO NOT include conversational greetings like "Hello" or "Hi" in the questions, as greetings are handled separately by the system. STRICTLY FORBIDDEN to ask any technical questions.`
 :
 `- Questions should encourage the STAR (Situation, Task, Action, Result) method.
 - Mix behavioral, situational, and technical questions according to the interview type.
@@ -91,7 +91,7 @@ ${opts.interviewType === 'behavioral' ?
   1. Perkenalan Diri (Contoh variasi: "Bisa ceritakan sedikit tentang latar belakang Anda?", "Mohon ceritakan pengalaman kerja Anda sejauh ini.")
   2. Kelebihan dan Kekurangan (Contoh variasi: "Apa yang menjadi kekuatan terbesar Anda?", "Hal apa yang menurut Anda masih perlu ditingkatkan?")
   3. Motivasi & Ekspektasi (Contoh variasi: "Mengapa Anda tertarik melamar di perusahaan ini?", "Jika Anda tidak diterima di sini, apa rencana Anda ke depannya?")
-- HANYA TANYAKAN HAL-HAL DASAR HR. PENTING: JANGAN PERNAH menambahkan basa-basi sapaan seperti "Halo" atau "Selamat pagi" di dalam pertanyaan karena sapaan sudah ditangani oleh sistem terpisah.`
+- HANYA TANYAKAN HAL-HAL DASAR HR. PENTING: JANGAN PERNAH menambahkan basa-basi sapaan seperti "Halo" atau "Selamat pagi" di dalam pertanyaan karena sapaan sudah ditangani oleh sistem terpisah. DILARANG KERAS menanyakan hal teknis pekerjaan.`
 :
 `- Pertanyaan harus menggunakan format yang mendorong jawaban metode STAR (Situation, Task, Action, Result).
 - Campurkan pertanyaan behavioral, situational, dan teknis sesuai tipe wawancara.
@@ -352,9 +352,13 @@ export async function generateAnswerFeedback(opts: {
   const feedbackRulesId = `1. Berikan respon apresiasi yang sangat profesional, singkat, dan sopan (contoh: "Baik.", "Mengerti.", "Menarik.").
 2. JIKA jawaban kurang baik, berikan respon yang menenangkan namun tetap profesional (contoh: "Baik, tidak apa-apa.", "Mengerti, tidak masalah.").`
 
-  const nextQuestionAdviser = opts.interviewType === 'technical' 
-    ? `6. JUGA, buat pertanyaan wawancara selanjutnya secara dinamis. Anda fokus bertanya hal-hal seperti: "apakah Anda bisa bekerja secara tim/individu?", "coba sebutkan beberapa hal mengenai kelemahan Anda pada posisi ini?", atau "apakah Anda sudah paham jobdesk posisi yang Anda lamar saat ini?". ${pronounAdviserId}`
-    : `6. JUGA, buat pertanyaan wawancara selanjutnya secara dinamis berdasarkan jawaban kandidat. ${pronounAdviserId}`;
+  const nextQuestionAdviserEn = opts.interviewType === 'technical'
+    ? `4. ALSO, formulate the next technical interview question based on the candidate's response to dig deeper into their technical skills or experience.`
+    : `4. ALSO, formulate the next HR interview question based on the candidate's response. CRITICAL: ONLY ask basic HR behavioral questions (e.g., teamwork, motivation, handling stress, strengths/weaknesses). STRICTLY DO NOT ask any technical questions.`
+
+  const nextQuestionAdviserId = opts.interviewType === 'technical' 
+    ? `6. JUGA, buat pertanyaan wawancara selanjutnya secara dinamis berdasarkan jawaban kandidat untuk menggali kompetensi teknis, pengalaman project, atau studi kasus teknis terkait posisi ini. ${pronounAdviserId}`
+    : `6. JUGA, buat pertanyaan wawancara HR selanjutnya secara dinamis. PENTING: HANYA tanyakan pertanyaan dasar HR (seperti motivasi, cara mengatasi masalah, kerja sama tim, kelebihan/kekurangan, atau pencapaian). DILARANG KERAS menanyakan hal teknis spesifik pekerjaan. ${pronounAdviserId}`;
 
   const systemInstruction = lang === 'en'
     ? `You are a ${personaLabelEn} giving very brief feedback after an answer.
@@ -362,14 +366,14 @@ Rules:
 1. EXTREMELY SHORT. MAXIMUM 1 SENTENCE (max 15 words) for the comment.
 2. Give a quick positive acknowledgement, then YOU MUST end your comment with a hanging transition word like "Moving on,", "Next,", or "Now," so it seamlessly connects to the next question.
 3. Example comment: "Great example. Next," or "I understand. Now,"
-${opts.generateNextQuestion ? `4. ALSO, formulate the next interview question based on the candidate's response. It can be a follow-up or a new question.` : ''}`
+${opts.generateNextQuestion ? nextQuestionAdviserEn : ''}`
     : `Anda adalah ${personaLabelId}.
 Aturan MUTLAK untuk memberikan feedback jawaban (comment):
 ${feedbackRulesId}
 3. JANGAN gunakan kata-kata transisi yang menggantung seperti "nah" atau "lalu".
 4. SANGAT SINGKAT. MAKSIMAL 1-4 KATA SAJA untuk comment.
 5. Contoh respon yang benar: "Baik." atau "Oke, menarik." atau "Tidak masalah."
-${opts.generateNextQuestion ? nextQuestionAdviser : ''}`
+${opts.generateNextQuestion ? nextQuestionAdviserId : ''}`
 
   const prompt = lang === 'en'
     ? `Position: ${opts.jobTitle}
