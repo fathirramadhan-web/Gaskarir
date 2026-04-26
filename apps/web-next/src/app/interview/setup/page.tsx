@@ -25,7 +25,7 @@ export default function SetupWizardPage() {
   const [uploadingCV, setUploadingCV] = useState(false)
   const [uploadedResumeId, setUploadedResumeId] = useState<string | null>(null)
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null)
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const jobFileInputRef = useRef<HTMLInputElement>(null)
   
@@ -160,7 +160,7 @@ export default function SetupWizardPage() {
       await refetchInterviews()
     } catch (err) {
       console.error(err)
-      setUploadError('Gagal menghapus lowongan')
+      setErrorModal({ title: 'Gagal Menghapus', message: 'Terjadi kesalahan saat menghapus lowongan. Silakan coba lagi.' })
     } finally {
       setJobIdToDelete(null)
     }
@@ -188,7 +188,7 @@ export default function SetupWizardPage() {
     const file = e.target.files?.[0]
     if (!file) return
 
-    setUploadError(null)
+    setErrorModal(null)
 
     // Client-side file validation
     const allowedTypes = [
@@ -199,20 +199,20 @@ export default function SetupWizardPage() {
       'image/jpeg',
     ]
     if (!allowedTypes.includes(file.type)) {
-      setUploadError('Format file tidak didukung. Gunakan PDF, DOC, DOCX, PNG, atau JPG')
+      setErrorModal({ title: 'Format Tidak Valid', message: 'Format file tidak didukung. Gunakan PDF, DOC, DOCX, PNG, atau JPG' })
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
 
     const maxSize = 5 * 1024 * 1024 // 5MB
     if (file.size > maxSize) {
-      setUploadError('Ukuran file maksimal 5MB')
+      setErrorModal({ title: 'File Terlalu Besar', message: 'Ukuran file maksimal 5MB' })
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
 
     if (file.size === 0) {
-      setUploadError('File kosong, silakan pilih file lain')
+      setErrorModal({ title: 'File Kosong', message: 'File kosong, silakan pilih file lain' })
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
@@ -230,7 +230,8 @@ export default function SetupWizardPage() {
         console.warn('Resume extraction failed (non-critical):', err)
       })
     } catch (err: unknown) {
-      setUploadError(err instanceof Error ? err.message : 'Gagal upload CV')
+      console.error(err)
+      setErrorModal({ title: 'Upload Gagal', message: 'Gagal mengunggah CV. Periksa koneksi Anda dan coba lagi.' })
       setUploadedResumeId(null)
       setUploadedFileName(null)
     } finally {
@@ -287,7 +288,7 @@ export default function SetupWizardPage() {
       }
     } catch (err) {
       console.error('Setup Error:', err)
-      setUploadError(err instanceof Error ? err.message : 'Terjadi kesalahan sistem. Silakan coba lagi.')
+      setErrorModal({ title: 'Setup Gagal', message: 'Terjadi kesalahan sistem saat memproses wawancara. Silakan coba lagi.' })
     } finally {
       setIsGenerating(false)
     }
@@ -344,7 +345,7 @@ export default function SetupWizardPage() {
       }
     } catch (err) {
       console.error(err)
-      setUploadError('Gagal menganalisis lowongan.')
+      setErrorModal({ title: 'Analisis Gagal', message: 'Gagal menganalisis lowongan. Silakan coba lagi.' })
     } finally {
       setIsAnalyzingJob(false)
     }
@@ -377,14 +378,14 @@ export default function SetupWizardPage() {
     ];
     
     if (!allowedTypes.includes(file.type)) {
-      setUploadError('Format file tidak didukung. Gunakan PDF, DOC, DOCX, PNG, atau JPG');
+      setErrorModal({ title: 'Format Tidak Valid', message: 'Format file tidak didukung. Gunakan PDF, DOC, DOCX, PNG, atau JPG' });
       if (jobFileInputRef.current) jobFileInputRef.current.value = '';
       return;
     }
 
     const maxSize = 5 * 1024 * 1024;
     if (file.size > maxSize) {
-      setUploadError('Ukuran file maksimal 5MB');
+      setErrorModal({ title: 'File Terlalu Besar', message: 'Ukuran file maksimal 5MB' });
       if (jobFileInputRef.current) jobFileInputRef.current.value = '';
       return;
     }
@@ -395,7 +396,8 @@ export default function SetupWizardPage() {
       setUploadedJobFileName(file.name);
       setUploadedJobFilePath(data.file_url);
     } catch (err) {
-      setUploadError('Gagal mengupload file lowongan');
+      console.error(err);
+      setErrorModal({ title: 'Upload Gagal', message: 'Gagal mengupload file lowongan' });
     } finally {
       setUploadingJob(false);
     }
@@ -403,14 +405,14 @@ export default function SetupWizardPage() {
 
   return (
     <div className={styles.page}>
-      {/* Upload Error Modal */}
-      {uploadError && (
+      {/* Dynamic Error Modal */}
+      {errorModal && (
         <div className={styles.modalOverlay}>
           <div className={styles.modalContent}>
             <span className={`material-symbols-outlined ${styles.modalIcon}`}>error</span>
-            <h2 className={styles.modalTitle}>Upload Gagal</h2>
-            <p className={styles.modalDesc}>{uploadError}</p>
-            <button className={styles.modalBtn} onClick={() => setUploadError(null)}>
+            <h2 className={styles.modalTitle}>{errorModal.title}</h2>
+            <p className={styles.modalDesc}>{errorModal.message}</p>
+            <button className={styles.modalBtn} onClick={() => setErrorModal(null)}>
               Mengerti
             </button>
           </div>

@@ -1,15 +1,14 @@
-import { Sidebar, TopBar, BottomNav, Ticker } from '@/components/layout'
+import { TopBar, BottomNav, Ticker } from '@/components/layout'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', overflowX: 'hidden', background: 'var(--bg-primary)' }}>
-      <Sidebar />
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, background: 'var(--bg-primary)' }}>
-        <TopBar />
-        <Ticker />
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--bg-primary)' }}>
+      <TopBar />
+      <Ticker />
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '1280px', margin: '0 auto' }}>
         {children}
-        <BottomNav />
       </main>
+      <BottomNav />
     </div>
   )
 }

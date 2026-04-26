@@ -9,15 +9,15 @@
 /* ─── CSS Variables ──────────────────────────────────────── */
 :root {
   /* Background */
-  --bg-primary: #FFFBF0;
+  --bg-primary: #FAFAFA;
   --bg-dark: #0F0E09;
   --bg-surface: #FFFFFF;
 
   /* Palette — Neo Brutalist */
-  --color-primary: #B300B3;
-  --color-primary-container: #FF00FF;
-  --color-secondary-container: #FFFF00;
-  --color-tertiary-container: #00FFFF;
+  --color-primary: #FF3366;
+  --color-primary-container: #FF3366;
+  --color-secondary-container: #FFEB3B;
+  --color-tertiary-container: #00E5FF;
   --color-green: #00FF00;
   --color-green-400: #4ade80;
   --color-green-300: #86efac;
@@ -29,8 +29,8 @@
   --color-pink: #ff5af9;
 
   /* Text */
-  --color-on-background: #393831;
-  --color-on-surface: #393831;
+  --color-on-background: #000000;
+  --color-on-surface: #000000;
   --color-on-surface-variant: #6B6B5E;
   --color-on-primary-container: #3D003D;
   --color-on-secondary-container: #3D3D00;

@@ -1,153 +1,112 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import styles from './landing.module.css'
-import { AnalyticsService } from '@/services/analytics.service'
 
-export default async function LandingPage() {
-  const stats = await AnalyticsService.getGlobalStats()
+export default function LandingPage() {
   return (
     <div className={styles.page}>
       {/* Top Navigation */}
       <nav className={styles.nav}>
-        <span className={styles.navBrand}>LATVIEW</span>
-        <div className={styles.navLinks}>
-          <a href="#features">How it works</a>
-          <a href="#pricing">Pricing</a>
-          <a href="#company">Company</a>
+        <div className={styles.navBrand}>
+          <Image src="/latview-logo.png" alt="Latview Logo" width={48} height={48} className={styles.navLogo} />
+          LATVIEW
         </div>
         <div className={styles.navRight}>
-          <Link href="/login" className={styles.loginBtn}>Login</Link>
+          <Link href="/login" className={styles.loginBtn}>Mulai Aja Dulu</Link>
         </div>
       </nav>
 
-      <main style={{ position: 'relative', overflow: 'hidden' }}>
-        {/* Decorative Stickers */}
-        <div className={styles.stickers}>
-          <div className={styles.sticker} style={{ top: 80, left: '10%', width: 64, height: 64, background: 'var(--color-secondary-container)', transform: 'rotate(12deg)', boxShadow: 'var(--neo-shadow-sm)' }} />
-          <div className={styles.sticker} style={{ top: 160, right: '5%', width: 80, height: 80, background: 'var(--color-tertiary-container)', borderRadius: '50%', transform: 'rotate(-12deg)', boxShadow: 'var(--neo-shadow-sm)' }} />
-          <div className={styles.sticker} style={{ bottom: 160, left: '5%', width: 96, height: 48, background: 'var(--color-primary-container)', transform: 'rotate(45deg)', boxShadow: 'var(--neo-shadow-sm)' }} />
-        </div>
-
+      <main>
         {/* Hero Section */}
         <section className={styles.hero}>
-          <div className={styles.heroBadge}>AI Career Co-Pilot</div>
-          <h1 className={styles.heroTitle}>
-            LATIHAN WAWANCARA DENGAN AI YANG{' '}
-            <span className={styles.heroTitleAccent}>NGERTI</span> KAMU. 🎯
-          </h1>
-          <p className={styles.heroDesc}>
-            Siapkan diri untuk karir impian di bidang apapun — teknologi, keuangan, kesehatan, pendidikan, kreatif, dan lainnya — dengan simulasi interview berbasis AI yang real-time dan mendalam.
+          <div className={styles.heroContent}>
+            <h1 className={styles.heroTitle}>
+              Sering <span className={styles.heroTitleAccent}>Grogi & Nge-blank</span> <br />
+              Pas Interview?
+            </h1>
+            <p className={styles.heroDesc}>
+              Jangan biarkan rasa panik ngerusak peluangmu! <br />
+              Waktunya simulasi dan siapin jawaban mautmu dari sekarang.
+            </p>
+            <Link href="/login" className={styles.ctaPrimary}>
+              Gas Cobain <span className="material-symbols-outlined">arrow_forward</span>
+            </Link>
+          </div>
+        </section>
+
+        {/* About Section */}
+        <section className={styles.about}>
+          <div className={styles.aboutInner}>
+            <h2 className={styles.aboutTitle}>APA ITU <span className={styles.aboutTitleAccent}>LATVIEW?</span></h2>
+            <p className={styles.aboutDesc}>
+              Bingung mau latihan interview? Sini ke Latview! Simulasi santai bareng AI biar kamu auto-pede dan anti nge-blank pas hari-H.
+            </p>
+          </div>
+        </section>
+
+        {/* Features Section (Zig Zag) */}
+        <section className={styles.featuresWrapper}>
+          {/* Feature 1 */}
+          <div className={`${styles.featureSection} ${styles.featureSectionWhite}`}>
+            <div className={styles.featuresHeader}>
+              <h2 className={styles.featuresTitle}>Kenapa harus <span className={styles.featuresTitleAccent}>LATVIEW?</span></h2>
+            </div>
+            <div className={styles.featureRow}>
+              <div className={styles.featureContent}>
+                <h3 className={styles.featureSubtitle}>Personalized</h3>
+                <p className={styles.featureDesc}>
+                  Latihan interview yang bener-bener ngerti kamu. Latview nyesuain tiap pertanyaan sama profil dan tujuan karirmu, bikin persiapanmu jadi jauh lebih efektif dan personal.
+                </p>
+              </div>
+              <div className={styles.featureGraphic}>
+                {/* Gantilah src di bawah ini dengan path image kamu */}
+                <img src="/feature-1.png" alt="AI Interview" className={styles.featureImage} />
+              </div>
+            </div>
+          </div>
+
+          {/* Feature 2 (Reversed) */}
+          <div className={`${styles.featureSection} ${styles.featureSectionGray}`}>
+            <div className={`${styles.featureRow} ${styles.reverse}`}>
+              <div className={styles.featureContent}>
+                <h3 className={styles.featureSubtitle}>AI Mock Up Interview</h3>
+                <p className={styles.featureDesc}>
+                  Simulasi yang berasa nyata banget! Cara paling ampuh buat ngilangin rasa grogi dan cegah nge-blank pas ditanya HRD beneran nanti.
+                </p>
+              </div>
+              <div className={styles.featureGraphic}>
+                {/* Gantilah src di bawah ini dengan path image kamu */}
+                <img src="/feature-2.png" alt="STAR Analysis" className={styles.featureImage} />
+              </div>
+            </div>
+          </div>
+
+          {/* Feature 3 */}
+          <div className={`${styles.featureSection} ${styles.featureSectionWhite}`}>
+            <div className={styles.featureRow}>
+              <div className={styles.featureContent}>
+                <h3 className={styles.featureSubtitle}>Result</h3>
+                <p className={styles.featureDesc}>
+                  Liat hasil latihanmu lewat skor dan feedback objektif. Gak perlu nebak-nebak lagi, sekarang kamu tahu apa yang harus diperbaiki biar langsung keterima kerja.
+                </p>
+              </div>
+              <div className={styles.featureGraphic}>
+                {/* Gantilah src di bawah ini dengan path image kamu */}
+                <img src="/feature-3.png" alt="Progress Tracking" className={styles.featureImage} />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Bottom CTA */}
+        <section className={styles.bottomCta}>
+          <h2 className={styles.bottomCtaTitle}>Ubah Dari 'Nanti Dikabari' Jadi <span className={styles.bottomCtaTitleAccent}>'Selamat Bergabung'</span></h2>
+          <p className={styles.bottomCtaDesc}>
+            Jangan biarkan persiapan yang kurang merusak masa depanmu. Latihan bareng Latview dan amankan tawaran kerjamu hari ini juga.
           </p>
-          <div className={styles.heroCta}>
-            <Link href="/interview/setup" className={styles.ctaPrimary}>Mulai Latihan Sekarang</Link>
-            <Link href="/dashboard" className={styles.ctaSecondary}>Lihat Demo</Link>
-          </div>
-        </section>
-
-        {/* Stats Section */}
-        <section className={styles.stats}>
-          <div className={styles.statsInner}>
-            <div className={styles.statItem}>
-              <span className={styles.statNumber} style={{ color: 'var(--color-secondary-container)' }}>{stats.activeUsers}+</span>
-              <span className={styles.statLabel}>Active Users</span>
-            </div>
-            <div className={styles.statItem}>
-              <span className={styles.statNumber} style={{ color: 'var(--color-tertiary-container)' }}>{stats.averageScore}</span>
-              <span className={styles.statLabel}>Rating Kepuasan</span>
-            </div>
-            <div className={styles.statItem}>
-              <span className={styles.statNumber} style={{ color: 'var(--color-primary-container)' }}>{stats.successRate}%</span>
-              <span className={styles.statLabel}>Puas &amp; Diterima</span>
-            </div>
-          </div>
-        </section>
-
-        {/* Feature Cards */}
-        <section id="features" className={styles.features}>
-          <div className={styles.sectionHeader}>
-            <h2 className={styles.sectionTitle}>Fitur Unggulan</h2>
-            <div className={styles.sectionBar} />
-          </div>
-          <div className={styles.featureGrid}>
-            <div className={styles.featureCardPink}>
-              <div className={styles.featureIcon}>
-                <span className="material-symbols-outlined" style={{ fontSize: '2rem' }}>video_chat</span>
-              </div>
-              <h3 className={styles.cardTitle}>AI Interviewer Real-time</h3>
-              <p className={styles.cardDesc}>Interaksi suara langsung dengan AI pewawancara yang menyesuaikan pertanyaan dengan bidang dan posisi yang kamu lamar.</p>
-            </div>
-            <div className={styles.featureCardYellow}>
-              <div className={styles.featureIcon}>
-                <span className="material-symbols-outlined" style={{ fontSize: '2rem' }}>analytics</span>
-              </div>
-              <h3 className={styles.cardTitle}>STAR Method Analysis</h3>
-              <p className={styles.cardDesc}>Feedback instan untuk memastikan jawaban kamu terstruktur menggunakan metode Situation, Task, Action, Result.</p>
-            </div>
-            <div className={styles.featureCardCyan}>
-              <div className={styles.featureIcon}>
-                <span className="material-symbols-outlined" style={{ fontSize: '2rem' }}>trending_up</span>
-              </div>
-              <h3 className={styles.cardTitle}>Progress Tracking</h3>
-              <p className={styles.cardDesc}>Pantau peningkatan performa kamu dari setiap sesi latihan dengan dashboard statistik yang komprehensif.</p>
-            </div>
-          </div>
-        </section>
-
-        {/* How It Works */}
-        <section className={styles.howItWorks}>
-          <div className={styles.howItWorksInner}>
-            <h2 className={styles.howTitle}>Cara Kerjanya</h2>
-            <div className={styles.stepsGrid}>
-              {[
-                { num: '1', title: 'Pilih Bidang & Peran', desc: 'Unggah CV, pilih bidang industri, dan posisi pekerjaan yang ingin kamu lamar.' },
-                { num: '2', title: 'Simulasi Live', desc: 'Lakukan interview suara langsung dengan AI yang paham konteks industri kamu selama 15-20 menit.' },
-                { num: '3', title: 'Analisa & Skor', desc: 'Dapatkan raport detail mengenai kelebihan dan area yang perlu ditingkatkan.' },
-              ].map((step) => (
-                <div key={step.num} className={styles.stepItem}>
-                  <div className={styles.stepBox}>{step.num}</div>
-                  <h4 className={styles.stepTitle}>{step.title}</h4>
-                  <p className={styles.stepDesc}>{step.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Bento Grid */}
-        <section className={styles.bento}>
-          <div className={styles.bentoGrid}>
-            <div className={styles.bentoMain}>
-              <h3 className={styles.bentoMainTitle}>AI Insight Engine</h3>
-              <p className={styles.bentoMainDesc}>AI kami menganalisa nada bicara, kecepatan, dan substansi jawaban kamu untuk memberikan skor akurasi yang objektif.</p>
-            </div>
-            <div className={styles.bentoWide}>
-              <div style={{ flex: 1 }}>
-                <h4 className={styles.cardTitle}>10,000+ Pertanyaan</h4>
-                <p style={{ fontWeight: 700 }}>Database pertanyaan dari berbagai industri — teknologi, keuangan, kesehatan, pendidikan, hukum, kreatif, dan banyak lagi.</p>
-              </div>
-              <div style={{ width: 96, height: 96, background: '#fff', border: '4px solid #000', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <span className="material-symbols-outlined" style={{ fontSize: '3rem' }}>database</span>
-              </div>
-            </div>
-            <div className={styles.bentoSmallWhite}>
-              <span className="material-symbols-outlined" style={{ fontSize: '2rem', color: 'var(--color-primary)' }}>verified</span>
-              <p style={{ fontFamily: 'var(--font-headline)', fontWeight: 700, textTransform: 'uppercase', fontSize: '1.125rem', lineHeight: 1.2 }}>Multi-Industri &amp; Multi-Peran</p>
-            </div>
-            <div className={styles.bentoSmallBlack}>
-              <span className="material-symbols-outlined" style={{ fontSize: '2rem', color: 'var(--color-tertiary-container)' }}>history_edu</span>
-              <p style={{ fontFamily: 'var(--font-headline)', fontWeight: 700, textTransform: 'uppercase', fontSize: '1.125rem', lineHeight: 1.2 }}>Laporan PDF Lengkap</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Footer CTA */}
-        <section className={styles.footerCta}>
-          <div className={styles.footerCtaInner}>
-            <div style={{ position: 'relative', zIndex: 10 }}>
-              <h2 className={styles.footerCtaTitle}>Siap Diterima?</h2>
-              <p className={styles.footerCtaDesc}>Gabung dengan ribuan kandidat sukses lainnya.</p>
-            </div>
-            <Link href="/login" className={styles.footerCtaBtn}>Coba Sekarang</Link>
-          </div>
+          <Link href="/login" className={styles.ctaPrimary}>
+            Mulai Latihan
+          </Link>
         </section>
       </main>
 

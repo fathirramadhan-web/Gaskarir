@@ -764,7 +764,7 @@ export default function InterviewSessionPage() {
 
 
       <div className={styles.userVideoTopRight}>
-        <span className="material-symbols-outlined">person</span>
+        <span className="material-symbols-outlined" translate="no">person</span>
       </div>
 
       {/* ─── Center AI Stage ─── */}
@@ -774,7 +774,7 @@ export default function InterviewSessionPage() {
           style={{ borderColor: generatedPersona?.avatarColor || 'var(--color-primary)' }}
         >
           {generatedPersona ? (
-            <span className="material-symbols-outlined" style={{ fontSize: '3rem', color: generatedPersona.avatarColor }}>
+            <span className="material-symbols-outlined" style={{ fontSize: '3rem', color: generatedPersona.avatarColor }} translate="no">
               {generatedPersona.avatarIcon}
             </span>
           ) : (
@@ -782,12 +782,7 @@ export default function InterviewSessionPage() {
           )}
         </div>
         
-        {generatedPersona && (
-          <div className={styles.aiPersonaLabel}>
-             <div className={styles.aiPersonaName}>{generatedPersona.name}</div>
-             <div className={styles.aiPersonaRole}>{generatedPersona.role}</div>
-          </div>
-        )}
+
 
         <div className={styles.chatBubble}>
           {questionsLoading ? 'Memuat pertanyaan...' : 
@@ -815,10 +810,10 @@ export default function InterviewSessionPage() {
       {/* ─── Bottom Controls ─── */}
       <div className={styles.bottomControlPill}>
         <button className={styles.controlPillBtn} title="Info">
-          <span className="material-symbols-outlined">info</span>
+          <span className="material-symbols-outlined" translate="no">info</span>
         </button>
         <button className={`${styles.controlPillBtn} ${styles.btnBlue}`} title="Chat">
-          <span className="material-symbols-outlined">chat</span>
+          <span className="material-symbols-outlined" translate="no">chat</span>
         </button>
         
         <button 
@@ -827,7 +822,7 @@ export default function InterviewSessionPage() {
           disabled={isAiSpeaking}
           title={isAiSpeaking ? 'Pewawancara sedang bicara' : (isRecording ? 'Matikan Mikrofon' : 'Nyalakan Mikrofon')}
         >
-          <span className="material-symbols-outlined">
+          <span className="material-symbols-outlined" translate="no">
             {isAiSpeaking ? 'volume_up' : (isRecording ? 'mic' : 'mic_off')}
           </span>
         </button>
@@ -837,7 +832,7 @@ export default function InterviewSessionPage() {
           title="camera"
           style={{ cursor: 'default', opacity: 0.6 }}
         >
-          <span className="material-symbols-outlined">videocam_off</span>
+          <span className="material-symbols-outlined" translate="no">videocam_off</span>
         </button>
 
         <button 
@@ -846,7 +841,7 @@ export default function InterviewSessionPage() {
           disabled={submitting}
           title="Akhiri Wawancara"
         >
-          <span className="material-symbols-outlined">close</span>
+          <span className="material-symbols-outlined" translate="no">close</span>
         </button>
       </div>
 
@@ -881,18 +876,18 @@ export default function InterviewSessionPage() {
                 <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
                   {micError && (
                     <div className={styles.micErrorBox}>
-                       <span className="material-symbols-outlined">warning</span>
+                       <span className="material-symbols-outlined" translate="no">warning</span>
                        <p>{micError}</p>
                     </div>
                   )}
                   <button className={styles.btnBlack} onClick={startMicTest}>
-                    <span className="material-symbols-outlined" style={{ marginRight: '0.5rem' }}>mic</span>
+                    <span className="material-symbols-outlined" style={{ marginRight: '0.5rem' }} translate="no">mic</span>
                     {micError ? 'Coba Lagi' : 'Izinkan & Tes Mic'}
                   </button>
                 </div>
               ) : (
                 <div className={styles.micStatusTag}>
-                   <span className="material-symbols-outlined" style={{ color: micTested ? '#10b981' : '#f59e0b' }}>
+                   <span className="material-symbols-outlined" style={{ color: micTested ? '#10b981' : '#f59e0b' }} translate="no">
                      {micTested ? 'check_circle' : 'pending'}
                    </span>
                    {micTested ? 'Mikrofon terdeteksi!' : 'Silakan bicara untuk mengetes...'}
@@ -964,7 +959,7 @@ export default function InterviewSessionPage() {
         <div className={styles.introOverlayUnique}>
           <div className={styles.introNavBarUnique}>
             <button className={styles.navBackButtonUnique} onClick={() => router.back()}>
-              <span className="material-symbols-outlined">arrow_back</span> Back
+              <span className="material-symbols-outlined" translate="no">arrow_back</span> Back
             </button>
           </div>
 
@@ -986,7 +981,7 @@ export default function InterviewSessionPage() {
                   <div className={styles.neoCardLabel}>Pewawancara AI</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.5rem' }}>
                       <div className={styles.neoAvatarHuge}>
-                         <span className="material-symbols-outlined" style={{ color: '#000' }}>{interviewLoading ? 'sync' : (generatedPersona?.avatarIcon || 'person')}</span>
+                         <span className="material-symbols-outlined" style={{ color: '#000' }} translate="no">{interviewLoading ? 'sync' : (generatedPersona?.avatarIcon || 'person')}</span>
                       </div>
                       <div>
                          <div className={styles.neoCardValue} style={{ fontSize: '1.1rem' }}>{interviewLoading ? 'MEMUAT...' : (generatedPersona?.name || '-')}</div>
@@ -1009,7 +1004,7 @@ export default function InterviewSessionPage() {
 
             <button className={styles.neoStartBtnBig} onClick={() => setShowIntro(false)}>
               GO! MULAI SEKARANG
-              <span className="material-symbols-outlined" style={{ fontSize: '2rem' }}>arrow_forward</span>
+              <span className="material-symbols-outlined" style={{ fontSize: '2rem' }} translate="no">arrow_forward</span>
             </button>
           </div>
         </div>

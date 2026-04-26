@@ -61,6 +61,13 @@
   gap: 2rem;
 }
 
+@media (max-width: 640px) {
+  .container {
+    padding: 1rem;
+    gap: 1.5rem;
+  }
+}
+
 /* Steps Timeline */
 .timeline {
   display: flex;
@@ -70,6 +77,12 @@
   margin-bottom: 2rem;
   width: 80%;
   margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+  .timeline {
+    width: 100%;
+  }
 }
 
 .timelineLine {
@@ -82,7 +95,6 @@
   z-index: 0;
 }
 
-
 .timelineActiveLine {
   position: absolute;
   top: 24px;
@@ -94,6 +106,14 @@
   transition: width 0.3s ease;
 }
 
+@media (max-width: 640px) {
+  .timelineLine, .timelineActiveLine {
+    top: 18px;
+    left: 20px;
+    right: 20px;
+  }
+}
+
 .stepItem {
   display: flex;
   flex-direction: column;
@@ -102,6 +122,12 @@
   position: relative;
   gap: 0.5rem;
   width: 80px;
+}
+
+@media (max-width: 640px) {
+  .stepItem {
+    width: 70px;
+  }
 }
 
 .stepCircle {
@@ -119,10 +145,26 @@
   box-shadow: 4px 4px 0 0 #000;
 }
 
+@media (max-width: 640px) {
+  .stepCircle {
+    width: 36px;
+    height: 36px;
+    font-size: 1.25rem;
+    box-shadow: 2px 2px 0 0 #000;
+    border-width: 2px;
+  }
+}
+
 .stepCircleActive {
   background: var(--color-primary-container, #fef08a);
   transform: translate(-2px, -2px);
   box-shadow: 6px 6px 0 0 #000;
+}
+
+@media (max-width: 640px) {
+  .stepCircleActive {
+    box-shadow: 4px 4px 0 0 #000;
+  }
 }
 
 .stepCircleDone {
@@ -143,6 +185,12 @@
   opacity: 0.7;
 }
 
+@media (max-width: 640px) {
+  .stepLabel {
+    font-size: 0.65rem;
+  }
+}
+
 .stepLabelActive {
   opacity: 1;
 }
@@ -152,6 +200,12 @@
   color: #000;
   font-weight: 800;
   text-decoration: line-through;
+}
+
+@media (max-width: 640px) {
+  .stepSublabelSkipped {
+    font-size: 0.6rem;
+  }
 }
 
 /* Common Header */

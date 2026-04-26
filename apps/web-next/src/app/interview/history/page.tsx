@@ -19,20 +19,26 @@ export default function InterviewHistoryPage() {
   const { data: apiInterviews, loading, refetch } = useInterviews()
   const interviews = apiInterviews || []
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null)
 
-  const handleDelete = async (interviewId: string, e: React.MouseEvent) => {
+  const handleDeleteClick = (interviewId: string, e: React.MouseEvent) => {
     e.preventDefault() // Prevent navigation from parent Link
     e.stopPropagation()
-    if (!confirm('Yakin ingin menghapus wawancara ini?')) return
-    setDeletingId(interviewId)
+    setShowDeleteModal(interviewId)
+  }
+
+  const confirmDelete = async () => {
+    if (!showDeleteModal) return
+    setDeletingId(showDeleteModal)
     try {
-      await deleteInterview(interviewId)
+      await deleteInterview(showDeleteModal)
       await refetch()
     } catch (err) {
       console.error('Failed to delete interview:', err)
       alert('Gagal menghapus wawancara')
     } finally {
       setDeletingId(null)
+      setShowDeleteModal(null)
     }
   }
 
@@ -83,7 +89,7 @@ export default function InterviewHistoryPage() {
                     {item.status}
                   </span>
                   <button
-                    onClick={(e) => handleDelete(item.id, e)}
+                    onClick={(e) => handleDeleteClick(item.id, e)}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'flex', opacity: deletingId === item.id ? 0.5 : 1 }}
                     disabled={deletingId === item.id}
                     title="Hapus wawancara"
@@ -158,6 +164,34 @@ export default function InterviewHistoryPage() {
 
         {renderContent()}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className={styles.modalOverlay} onClick={() => !deletingId && setShowDeleteModal(null)}>
+          <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+            <h3 className={styles.modalTitle}>Hapus Riwayat?</h3>
+            <p className={styles.modalDesc}>
+              Apakah Anda yakin ingin menghapus riwayat wawancara ini? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className={styles.modalActions}>
+              <button 
+                className={styles.modalBtnCancel} 
+                onClick={() => setShowDeleteModal(null)}
+                disabled={deletingId !== null}
+              >
+                Batal
+              </button>
+              <button 
+                className={styles.modalBtnDelete} 
+                onClick={confirmDelete}
+                disabled={deletingId !== null}
+              >
+                {deletingId ? 'Menghapus...' : 'Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

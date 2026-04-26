@@ -366,6 +366,7 @@ Rules:
 1. EXTREMELY SHORT. MAXIMUM 1 SENTENCE (max 15 words) for the comment.
 2. Give a quick positive acknowledgement, then YOU MUST end your comment with a hanging transition word like "Moving on,", "Next,", or "Now," so it seamlessly connects to the next question.
 3. Example comment: "Great example. Next," or "I understand. Now,"
+4. MUST RESPOND ENTIRELY IN ENGLISH.
 ${opts.generateNextQuestion ? nextQuestionAdviserEn : ''}`
     : `Anda adalah ${personaLabelId}.
 Aturan MUTLAK untuk memberikan feedback jawaban (comment):
@@ -604,7 +605,8 @@ export async function generateGreetingAcknowledgement(opts: {
   const systemInstruction = lang === 'en'
     ? `You are a professional and warm interviewer named ${opts.interviewerName}.
 The candidate just said they are ready to start the interview for the ${opts.jobTitle} position.
-Give a very brief (1 sentence) and encouraging acknowledgement to kick off the session.`
+Give a very brief (1 sentence) and encouraging acknowledgement to kick off the session.
+MUST RESPOND ENTIRELY IN ENGLISH.`
     : `Kamu adalah pewawancara profesional dan hangat bernama ${opts.interviewerName}.
 Kandidat baru saja menyatakan siap untuk memulai wawancara posisi ${opts.jobTitle}.
 Berikan apresiasi singkat (hanya 1 kalimat) yang menyemangati untuk memulai sesi.`
@@ -657,7 +659,8 @@ The formal interview questions have ended, and the candidate is now given a chan
 Rules:
 1. If the candidate asks a question, answer it concisely (max 2-3 short sentences) based on typical industry norms for this role. Then, ALWAYS ask: "Does that answer your question, or do you have any others?"
 2. If the candidate says they have no more questions, are satisfied, or just say thank you (e.g., "No", "That's all", "Thank you"), respond warmly to conclude the interview (e.g., "Alright, thank you for your time today. We will be in touch.") and set shouldEnd to true.
-3. Keep the tone warm, professional, and encouraging.`
+3. Keep the tone warm, professional, and encouraging.
+4. MUST RESPOND ENTIRELY IN ENGLISH.`
     : `Kamu adalah profesional HR yang sedang menutup sesi wawancara untuk posisi ${opts.jobTitle}${opts.companyName ? ` di ${opts.companyName}` : ''}.
 Sesi pertanyaan utama sudah selesai, dan sekarang kandidat diberi kesempatan untuk bertanya atau memberikan pernyataan penutup.
 Aturan MUTLAK:

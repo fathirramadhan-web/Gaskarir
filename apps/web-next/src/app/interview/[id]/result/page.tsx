@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { useParams } from 'next/navigation'
 import { useResult, useInterview } from '@/hooks/use-api'
 import styles from './result.module.css'
@@ -44,7 +45,10 @@ export default function InterviewResultPage() {
     return (
       <div className={styles.page}>
         <nav className={styles.topBar}>
-          <span className={styles.brand}>LATVIEW</span>
+          <div className={styles.brand} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Image src="/latview-logo.png" alt="Latview Logo" width={32} height={32} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
+            LATVIEW
+          </div>
           <Link href="/dashboard" className={styles.backBtn}>
             <span className="material-symbols-outlined">arrow_back</span>
             Dashboard
@@ -66,7 +70,10 @@ export default function InterviewResultPage() {
     return (
       <div className={styles.page}>
         <nav className={styles.topBar}>
-          <span className={styles.brand}>LATVIEW</span>
+          <div className={styles.brand} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Image src="/latview-logo.png" alt="Latview Logo" width={32} height={32} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
+            LATVIEW
+          </div>
           <Link href="/dashboard" className={styles.backBtn}>
             <span className="material-symbols-outlined">arrow_back</span>
             Dashboard
@@ -137,7 +144,10 @@ export default function InterviewResultPage() {
     <div className={styles.page}>
       {/* ─── Top Bar ─── */}
       <nav className={styles.topBar}>
-        <span className={styles.brand}>LATVIEW</span>
+        <div className={styles.brand} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Image src="/latview-logo.png" alt="Latview Logo" width={32} height={32} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
+          LATVIEW
+        </div>
         <Link href="/dashboard" className={styles.backBtn}>
           <span className="material-symbols-outlined">arrow_back</span>
           Dashboard

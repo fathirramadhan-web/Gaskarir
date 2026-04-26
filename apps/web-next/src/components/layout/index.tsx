@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/context/auth-context'
 import styles from './layout.module.css'
@@ -13,7 +14,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
-  { href: '/interview', icon: 'video_chat', label: 'Interviews' },
+  { href: '/interview/history', icon: 'history', label: 'Riwayat' },
   { href: '/profile', icon: 'person', label: 'Profil' },
 ]
 
@@ -23,7 +24,10 @@ export function Sidebar() {
   return (
     <aside className={styles.sidebar}>
       <div className={styles.brand}>
-        <h1 className={styles.brandName}>LATVIEW</h1>
+        <h1 className={styles.brandName} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <Image src="/latview-logo.png" alt="Latview Logo" width={32} height={32} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
+          LATVIEW
+        </h1>
         <span className={styles.brandTag}>AI Interview — Semua Bidang</span>
       </div>
       <nav className={styles.nav}>
@@ -32,7 +36,7 @@ export function Sidebar() {
             key={item.label}
             href={item.href}
             className={
-              pathname?.startsWith(item.href) && item.href !== '#'
+              (pathname?.startsWith(item.href) || (item.label === 'Riwayat' && pathname?.startsWith('/interview'))) && item.href !== '#'
                 ? styles.navLinkActive
                 : styles.navLink
             }
@@ -50,29 +54,12 @@ export function Sidebar() {
 }
 
 export function TopBar() {
-  const { profile, signOut } = useAuth()
-
   return (
     <header className={styles.topBar}>
-      <span className={styles.topBarBrandMobile}>LATVIEW</span>
-      <div className={styles.searchBox}>
-        <span className="material-symbols-outlined" style={{ marginRight: 8 }}>search</span>
-        <input className={styles.searchInput} placeholder="Search sessions..." type="text" />
-      </div>
-      <div className={styles.topBarRight}>
-        <span className={`material-symbols-outlined ${styles.topBarIcon}`}>notifications</span>
-        <span className={`material-symbols-outlined ${styles.topBarIcon}`}>help</span>
-        <Link href="/profile" className={styles.userChip} title="Lihat Profil">
-          {profile?.avatar_url ? (
-            <img className={styles.avatar} src={profile.avatar_url} alt={profile.full_name || 'User'} />
-          ) : (
-            <div className={styles.avatar} style={{ background: 'var(--color-tertiary-container)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>person</span>
-            </div>
-          )}
-          <span className={styles.userName}>{profile?.full_name || profile?.email || 'User'}</span>
-        </Link>
-      </div>
+      <Link href="/dashboard" className={styles.topBarBrand} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <Image src="/latview-logo.png" alt="Latview Logo" width={28} height={28} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
+        LATVIEW
+      </Link>
     </header>
   )
 }
@@ -80,9 +67,9 @@ export function TopBar() {
 export function BottomNav() {
   const pathname = usePathname()
   const items = [
-    { href: '/dashboard', icon: 'home', label: 'Home' },
-    { href: '/interview', icon: 'chat_bubble', label: 'Interviews' },
-    { href: '/profile', icon: 'person', label: 'Profil' },
+    { href: '/dashboard', icon: '🎙️', label: 'Beranda' },
+    { href: '/interview/history', icon: '🕒', label: 'Riwayat' },
+    { href: '/profile', icon: '👤', label: 'Profil' },
   ]
 
   return (
@@ -93,12 +80,12 @@ export function BottomNav() {
             key={item.label}
             href={item.href}
             className={
-              pathname?.startsWith(item.href) && item.href !== '#'
+              (pathname?.startsWith(item.href) || (item.label === 'Riwayat' && pathname?.startsWith('/interview'))) && item.href !== '#'
                 ? styles.bottomNavLinkActive
                 : styles.bottomNavLink
             }
           >
-            <span className="material-symbols-outlined">{item.icon}</span>
+            <span className={styles.navEmoji}>{item.icon}</span>
             {item.label}
           </Link>
         ))}

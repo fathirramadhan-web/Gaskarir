@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import styles from './login.module.css'
 
 export default function LoginPage() {
@@ -21,7 +22,6 @@ export default function LoginPage() {
     e.preventDefault()
     setError('')
 
-    // Client-side validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
       setError('Format email tidak valid')
@@ -29,18 +29,6 @@ export default function LoginPage() {
     }
     if (password.length < 6) {
       setError('Password minimal 6 karakter')
-      return
-    }
-    if (password.length > 128) {
-      setError('Password maksimal 128 karakter')
-      return
-    }
-    if (!isLogin && fullName.trim().length < 2) {
-      setError('Nama lengkap minimal 2 karakter')
-      return
-    }
-    if (!isLogin && fullName.trim().length > 100) {
-      setError('Nama lengkap maksimal 100 karakter')
       return
     }
 
@@ -95,185 +83,175 @@ export default function LoginPage() {
 
   return (
     <div className={styles.page}>
-      {/* ─── Left Branding Panel ─── */}
-      <div className={styles.leftPanel}>
-        <span className={styles.brandName}>LATVIEW</span>
-        <h1 className={styles.brandDesc}>
-          WAWANCARA <span className={styles.brandAccent}>AI</span> UNTUK SEMUA{' '}
-          <span className={styles.brandAccent}>PROFESI.</span>
-        </h1>
-        <div className={styles.panelShape1} />
-        <div className={styles.panelShape2} />
-      </div>
+      {/* Branding Header */}
+      <header className={styles.header}>
+        <div className={styles.brandLogo}>
+          <Image 
+            src="/latview-logo.png" 
+            alt="Latview Logo" 
+            width={40} 
+            height={40} 
+            style={{ borderRadius: '8px' }}
+          />
+        </div>
+        <h1 className={styles.brandName}>LATVIEW</h1>
+      </header>
 
-      {/* ─── Right Form Panel ─── */}
-      <div className={styles.rightPanel}>
-        <span className={styles.mobileBrand}>LATVIEW</span>
-        <div className={styles.formBox}>
-          <div className={styles.formHeader}>
-            <h2 className={styles.formTitle}>
-              {isLogin ? 'Masuk' : 'Daftar'}
-            </h2>
-            <p className={styles.formSubtitle}>
-              {isLogin
-                ? 'Silakan masuk untuk mulai latihan wawancara.'
-                : 'Buat akun baru dan mulai latihan hari ini!'}
-            </p>
-          </div>
+      {/* Main Form Card */}
+      <main className={styles.formCard}>
+        <div className={styles.formHeader}>
+          <h2 className={styles.formTitle}>{isLogin ? 'Masuk' : 'Daftar'}</h2>
+          <p className={styles.formSubtitle}>
+            {isLogin ? 'Masuk dengan akunmu' : 'Daftar akun baru kamu'}
+          </p>
+        </div>
 
-          {/* Tabs */}
-          <div className={styles.tabs}>
-            <button
-              className={isLogin ? styles.tabActive : styles.tabInactive}
-              onClick={() => { setIsLogin(true); setError('') }}
-            >
-              Login
-            </button>
-            <button
-              className={!isLogin ? styles.tabActive : styles.tabInactive}
-              onClick={() => { setIsLogin(false); setError('') }}
-            >
-              Register
-            </button>
-          </div>
+        {error && <div className={styles.error}>{error}</div>}
 
-          {error && <div className={styles.error}>{error}</div>}
-
-          <form onSubmit={handleSubmit} className={styles.form}>
-            {!isLogin && (
-              <div className={styles.inputGroup}>
-                <label className={styles.inputLabel}>Nama Lengkap</label>
-                <span className={`material-symbols-outlined ${styles.inputIcon}`}>person</span>
+        <form onSubmit={handleSubmit} className={styles.form}>
+          {!isLogin && (
+            <div className={styles.inputGroup}>
+              <label className={styles.inputLabel}>Nama Lengkap</label>
+              <div className={styles.inputWrapper}>
                 <input
                   className={styles.input}
                   type="text"
-                  placeholder="Nama kamu..."
+                  placeholder="Masukkan nama lengkap kamu"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required={!isLogin}
-                  minLength={2}
-                  maxLength={100}
                 />
               </div>
-            )}
+            </div>
+          )}
 
-            <div className={styles.inputGroup}>
-              <label className={styles.inputLabel}>Email</label>
-              <span className={`material-symbols-outlined ${styles.inputIcon}`}>email</span>
+          <div className={styles.inputGroup}>
+            <label className={styles.inputLabel}>Email</label>
+            <div className={styles.inputWrapper}>
               <input
                 className={styles.input}
                 type="email"
-                placeholder="email@contoh.com"
+                placeholder="Masukkan email kamu"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
+          </div>
 
-            <div className={styles.inputGroup}>
-              <label className={styles.inputLabel}>Password</label>
-              <span className={`material-symbols-outlined ${styles.inputIcon}`}>lock</span>
+          <div className={styles.inputGroup}>
+            <label className={styles.inputLabel}>Password</label>
+            <div className={styles.inputWrapper}>
               <input
                 className={styles.input}
                 type="password"
-                placeholder="Password kamu..."
+                placeholder="Masukkan password kamu"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={6}
-                maxLength={128}
               />
             </div>
+          </div>
 
-            <button
-              type="submit"
-              className={styles.submitBtn}
-              disabled={loading}
+
+          <button
+            type="submit"
+            className={styles.submitBtn}
+            disabled={loading}
+          >
+            {loading ? 'Memproses...' : isLogin ? 'Masuk' : 'Daftar'}
+          </button>
+
+          {isLogin && (
+            <a
+              href="#"
+              className={styles.forgotLink}
+              onClick={(e) => { e.preventDefault(); setShowForgot(true); setForgotEmail(email) }}
             >
-              {loading
-                ? 'Loading...'
-                : isLogin
-                  ? 'Masuk Sekarang →'
-                  : 'Daftar Sekarang →'}
-            </button>
+              Lupa password?
+            </a>
+          )}
 
-            <div className={styles.divider}>
-              <div className={styles.dividerLine} />
-              <span className={styles.dividerText}>atau</span>
-              <div className={styles.dividerLine} />
-            </div>
+          <div className={styles.divider}>
+            <div className={styles.dividerLine} />
+            <span className={styles.dividerText}>atau</span>
+            <div className={styles.dividerLine} />
+          </div>
 
-            <div className={styles.socialBtns}>
-              <button type="button" className={styles.socialBtn} onClick={async () => {
-                const { createClient } = await import('@/lib/supabase/client')
-                const supabase = createClient()
-                await supabase.auth.signInWithOAuth({
-                  provider: 'google',
-                  options: { redirectTo: `${window.location.origin}/api/auth/callback` },
-                })
-              }}>
-                <span className="material-symbols-outlined">public</span>
-                Google
-              </button>
-            </div>
+          <button 
+            type="button" 
+            className={styles.socialBtn} 
+            onClick={async () => {
+              const { createClient } = await import('@/lib/supabase/client')
+              const supabase = createClient()
+              await supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: { redirectTo: `${window.location.origin}/api/auth/callback` },
+              })
+            }}
+          >
+            <Image 
+              src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" 
+              alt="Google" 
+              width={18} 
+              height={18} 
+              className={styles.socialIcon}
+            />
+            {isLogin ? 'Masuk dengan Google' : 'Daftar dengan Google'}
+          </button>
 
-            {isLogin && (
-              <p style={{ textAlign: 'center', marginBottom: '1rem' }}>
-                <a
-                  href="#"
-                  onClick={(e) => { e.preventDefault(); setShowForgot(true); setForgotEmail(email) }}
-                  style={{ fontSize: '0.875rem', color: 'var(--color-on-surface-variant)' }}
-                >
-                  Lupa Password?
-                </a>
-              </p>
-            )}
-
-            <p className={styles.footerLink}>
-              {isLogin ? (
-                <>Belum punya akun? <a href="#" onClick={(e) => { e.preventDefault(); setIsLogin(false) }}>Daftar</a></>
-              ) : (
-                <>Sudah punya akun? <a href="#" onClick={(e) => { e.preventDefault(); setIsLogin(true) }}>Login</a></>
-              )}
+          <div className={styles.footer}>
+            <p className={styles.footerText}>
+              {isLogin ? 'Baru di Latview?' : 'Sudah punya akun?'}
             </p>
-          </form>
-        </div>
-      </div>
+            <button
+              type="button"
+              className={styles.toggleBtn}
+              onClick={() => { setIsLogin(!isLogin); setError('') }}
+            >
+              {isLogin ? 'Buat Akun' : 'Masuk ke Akun'}
+            </button>
+          </div>
+        </form>
+      </main>
 
-      {/* ─── Forgot Password Modal ─── */}
+      {/* Forgot Password Modal */}
       {showForgot && (
         <div style={{
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex',
           alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem',
+          backdropFilter: 'blur(4px)'
         }}>
           <div style={{
-            background: '#fff', borderRadius: '12px', padding: '2rem', maxWidth: '400px',
-            width: '100%', border: '3px solid #000', boxShadow: '6px 6px 0 #000',
+            background: '#fff', borderRadius: '4px', padding: '32px', maxWidth: '400px',
+            width: '100%', border: '4px solid #000', boxShadow: '12px 12px 0px 0px #000'
           }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.5rem' }}>Reset Password</h3>
-            <p style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '1.5rem' }}>
-              Masukkan email Anda. Kami akan mengirimkan link untuk reset password.
+            <h3 style={{ fontSize: '24px', fontWeight: 900, marginBottom: '8px', color: '#000', fontFamily: 'var(--font-headline)', textTransform: 'uppercase' }}>Reset Password</h3>
+            <p style={{ fontSize: '14px', color: '#000', marginBottom: '24px', fontWeight: 700 }}>
+              Masukkan email Anda untuk menerima link reset password.
             </p>
 
             {forgotMessage ? (
-              <div style={{ background: '#ecfdf5', border: '2px solid #10b981', borderRadius: '8px', padding: '1rem', marginBottom: '1.5rem', fontSize: '0.875rem', color: '#047857' }}>
+              <div style={{ background: 'var(--color-green-300)', border: '3px solid #000', borderRadius: '4px', padding: '16px', marginBottom: '24px', fontSize: '14px', color: '#000', fontWeight: 800 }}>
                 {forgotMessage}
               </div>
             ) : (
-              <form onSubmit={handleForgotPassword}>
-                <input
-                  type="email"
-                  value={forgotEmail}
-                  onChange={(e) => setForgotEmail(e.target.value)}
-                  placeholder="email@contoh.com"
-                  required
-                  style={{ width: '100%', padding: '0.75rem', border: '2px solid #000', borderRadius: '4px', fontFamily: 'inherit', marginBottom: '1rem' }}
-                />
+              <form onSubmit={handleForgotPassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className={styles.inputGroup}>
+                  <label className={styles.inputLabel}>Email</label>
+                  <input
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="email@contoh.com"
+                    required
+                    className={styles.input}
+                  />
+                </div>
                 <button
                   type="submit"
                   disabled={forgotLoading}
                   className={styles.submitBtn}
-                  style={{ width: '100%' }}
                 >
                   {forgotLoading ? 'Mengirim...' : 'Kirim Link Reset'}
                 </button>
@@ -282,7 +260,7 @@ export default function LoginPage() {
 
             <button
               onClick={() => { setShowForgot(false); setForgotMessage('') }}
-              style={{ width: '100%', marginTop: '0.75rem', padding: '0.75rem', background: 'transparent', border: '2px solid #d1d5db', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}
+              style={{ width: '100%', marginTop: '12px', padding: '12px', background: 'transparent', border: '3px solid #000', borderRadius: '4px', cursor: 'pointer', fontWeight: 900, color: '#000', fontFamily: 'var(--font-headline)', textTransform: 'uppercase' }}
             >
               Tutup
             </button>
