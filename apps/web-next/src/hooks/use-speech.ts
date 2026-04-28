@@ -25,6 +25,11 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
   const [hasSupport, setHasSupport] = useState(true)
 
   const recognitionRef = useRef<any>(null)
+  const accumulatedRef = useRef('')
+  const transcriptRef = useRef('')
+
+  // Sync transcript to ref just in case
+  useEffect(() => { transcriptRef.current = transcript }, [transcript])
   // Internal ref to track the actual state of the recognition engine
   // This helps avoid "InvalidStateError: recognition has already started"
   const internalIsActiveRef = useRef(false)
@@ -45,11 +50,13 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
     recognition.lang = lang
 
     recognition.onresult = (event: any) => {
-      let currentTranscript = ''
+      let currentSessionTranscript = ''
       for (let i = 0; i < event.results.length; i++) {
-        currentTranscript += event.results[i][0].transcript
+        currentSessionTranscript += event.results[i][0].transcript
       }
-      setTranscript(currentTranscript)
+      const newTranscript = (accumulatedRef.current + ' ' + currentSessionTranscript).trim()
+      setTranscript(newTranscript)
+      transcriptRef.current = newTranscript
     }
 
     recognition.onstart = () => {
@@ -79,6 +86,7 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
     // Attempt to restart if it drops out unexpectedly
     recognition.onend = () => {
       internalIsActiveRef.current = false
+      accumulatedRef.current = transcriptRef.current
       
       // Auto-restart if we intended to keep recording (isRecordingRef is the intent)
       // BUT don't restart if there was a network error (let the UI handle retry)
@@ -158,6 +166,8 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
   }, [isRecording])
 
   const resetTranscript = useCallback(() => {
+    accumulatedRef.current = ''
+    transcriptRef.current = ''
     setTranscript('')
   }, [])
 

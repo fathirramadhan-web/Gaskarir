@@ -99,11 +99,7 @@ export function Ticker() {
   return (
     <div className={styles.ticker}>
       <div className={styles.tickerContent}>
-        💡 Tips: Gunakan metode STAR (Situation, Task, Action, Result) untuk semua jenis wawancara.
-        &nbsp;&nbsp;&nbsp;&nbsp; 🏥 Kesehatan: Tunjukkan empati dan pengalaman klinis.
-        &nbsp;&nbsp;&nbsp;&nbsp; 💼 Bisnis: Fokus pada dampak dan metrik yang terukur.
-        &nbsp;&nbsp;&nbsp;&nbsp; 📚 Pendidikan: Ceritakan pendekatan mengajar yang inovatif.
-        &nbsp;&nbsp;&nbsp;&nbsp; 🎨 Kreatif: Siapkan portofolio dan cerita di balik karyamu.
+        ⚡️ JANGAN GUGUP! Latih mental interview-mu sekarang dengan Latview AI. &nbsp;&nbsp;&nbsp;&nbsp; 💥 Simulasi roleplay langsung sesuai bidang profesimu. &nbsp;&nbsp;&nbsp;&nbsp; 🏆 Evaluasi instan: Temukan kelemahanmu sebelum rekruter menyadarinya! &nbsp;&nbsp;&nbsp;&nbsp; 🚀 Berhenti overthinking, ayo mulai sesi interview barumu hari ini!
       </div>
     </div>
   )

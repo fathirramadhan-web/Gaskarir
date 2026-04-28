@@ -68,10 +68,16 @@ export class ProfileService {
 
     let newStreak = 1
     if (lastSession) {
-      const diffHours =
-        (now.getTime() - lastSession.getTime()) / (1000 * 60 * 60)
-      if (diffHours < 48) {
+      const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+      const lastDate = new Date(Date.UTC(lastSession.getFullYear(), lastSession.getMonth(), lastSession.getDate()))
+      const diffDays = Math.round((today.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24))
+
+      if (diffDays === 0) {
+        newStreak = Math.max(profile.current_streak, 1)
+      } else if (diffDays === 1) {
         newStreak = profile.current_streak + 1
+      } else {
+        newStreak = 1
       }
     }
 

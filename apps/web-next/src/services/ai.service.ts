@@ -349,8 +349,8 @@ export async function generateAnswerFeedback(opts: {
   
   const pronounAdviserId = "Gunakan bahasa Indonesia baku/formal dan profesional (Gunakan sapaan 'Anda', BUKAN 'kamu')."
 
-  const feedbackRulesId = `1. Berikan respon apresiasi yang sangat profesional, singkat, dan sopan (contoh: "Baik.", "Mengerti.", "Menarik.").
-2. JIKA jawaban kurang baik, berikan respon yang menenangkan namun tetap profesional (contoh: "Baik, tidak apa-apa.", "Mengerti, tidak masalah.").`
+  const feedbackRulesId = `1. Berikan respon apresiasi yang natural, profesional, singkat, dan sopan (contoh: "Baik.", "Mengerti.", "Menarik.").
+2. JIKA jawaban kurang baik, JANGAN PERNAH menggunakan kalimat kaku/robotik seperti "Jawaban kurang jelas" atau "Jawaban kurang lengkap". Berikan respon yang lebih humanis, netral, dan suportif (contoh: "Baik, tidak masalah.", "Saya memahami maksud Anda.", "Oke, mari kita lanjutkan.").`
 
   const nextQuestionAdviserEn = opts.interviewType === 'technical'
     ? `4. ALSO, formulate the next technical interview question based on the candidate's response to dig deeper into their technical skills or experience.`
@@ -372,8 +372,8 @@ ${opts.generateNextQuestion ? nextQuestionAdviserEn : ''}`
 Aturan MUTLAK untuk memberikan feedback jawaban (comment):
 ${feedbackRulesId}
 3. JANGAN gunakan kata-kata transisi yang menggantung seperti "nah" atau "lalu".
-4. SANGAT SINGKAT. MAKSIMAL 1-4 KATA SAJA untuk comment.
-5. Contoh respon yang benar: "Baik." atau "Oke, menarik." atau "Tidak masalah."
+4. SANGAT SINGKAT. MAKSIMAL 1 KALIMAT PENDEK untuk comment.
+5. Contoh respon yang benar: "Baik." atau "Oke, menarik." atau "Tidak masalah, mari kita beralih ke hal lain."
 ${opts.generateNextQuestion ? nextQuestionAdviserId : ''}`
 
   const prompt = lang === 'en'
@@ -706,4 +706,62 @@ Respond appropriately based on the rules.`
     throw error
   }
 }
+
+// Example Answer Generation
+export async function generateExampleAnswer(opts: {
+  jobTitle: string
+  questionText: string
+  questionType: string
+  language?: 'id' | 'en'
+  resumeText?: string
+}): Promise<string> {
+  const lang = opts.language || 'id'
+
+  const systemInstruction = lang === 'en'
+    ? `You are an expert career coach. The user is practicing for a ${opts.jobTitle} interview.
+Provide a high-quality, professional example answer for the given interview question.
+Rules:
+- Give ONLY the raw example answer text.
+- DO NOT include conversational fillers (e.g. "Sure, I can help", "Here is an example").
+- DO NOT include explanations, breakdowns, or meta-commentary about why the answer is good.
+- Keep it concise but comprehensive (max 3-4 short paragraphs).
+- If it's a behavioral or situational question, use the STAR (Situation, Task, Action, Result) method.
+- MUST RESPOND ENTIRELY IN ENGLISH.
+${opts.resumeText ? `- IMPORTANT: Tailor the answer using the following user resume/profile context to make it highly personalized:\n${opts.resumeText}` : ''}`
+    : `Kamu adalah pelatih karir profesional. Pengguna sedang berlatih untuk wawancara posisi ${opts.jobTitle}.
+Berikan contoh jawaban yang berkualitas tinggi dan profesional untuk pertanyaan wawancara yang diberikan.
+Aturan MUTLAK:
+- HANYA berikan teks jawaban contohnya saja. TANPA pengantar, TANPA kesimpulan, TANPA poin-poin penjelasan di akhir.
+- DILARANG KERAS memberikan basa-basi (contoh: "Tentu, saya akan bantu...", "Berikut adalah contoh jawaban...").
+- DILARANG KERAS memberikan penjelasan atau breakdown mengapa jawaban tersebut bagus.
+- Buat agar ringkas namun komprehensif (maksimal 3-4 paragraf pendek).
+- Jika pertanyaannya bersifat behavioral atau situasional, gunakan metode STAR (Situation, Task, Action, Result).
+- Gunakan bahasa Indonesia baku dan profesional.
+${opts.resumeText ? `- PENTING: Sesuaikan jawaban menggunakan konteks CV/profil pengguna berikut agar sangat personal:\n${opts.resumeText}` : ''}`
+
+  const prompt = `[Time: ${Date.now()}]
+Pertanyaan (${opts.questionType}): "${opts.questionText}"
+
+Tolong berikan HANYA contoh jawaban terbaik untuk pertanyaan ini tanpa tambahan apapun.`
+
+  try {
+    if (!ai) throw new Error('AI Provider not configured')
+
+    const response = await ai.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.9,
+      max_tokens: 500,
+    })
+
+    return response.choices[0]?.message?.content?.trim() || 'Maaf, gagal menghasilkan contoh jawaban.'
+  } catch (error) {
+    console.error('[AI] Failed to generate example answer:', error)
+    throw error
+  }
+}
+
 

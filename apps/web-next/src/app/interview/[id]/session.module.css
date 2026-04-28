@@ -1294,3 +1294,62 @@
   transform: translate(4px, 4px);
   box-shadow: 4px 4px 0 0 #000;
 }
+
+/* ─── Example Answer Panel ─── */
+.examplePanel {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 600px;
+  color: #fff;
+  animation: fadeInUp 0.3s ease-out;
+  overflow: hidden;
+  margin-top: -1rem; /* bring it closer to the chat bubble */
+}
+
+.exampleHeader {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.exampleHeader button {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.exampleHeader button:hover {
+  color: #fff;
+}
+
+.exampleContent {
+  padding: 1.25rem;
+  max-height: 20vh;
+  overflow-y: auto;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+.exampleContent::-webkit-scrollbar {
+  width: 6px;
+}
+.exampleContent::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+.exampleContent::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+}

@@ -1,21 +1,42 @@
-'use client'
-
 import Link from 'next/link'
-import { useAuth } from '@/context/auth-context'
-import { useDashboardStats } from '@/hooks/use-api'
+import { createClient } from '@/lib/supabase/server'
+import { AnalyticsService } from '@/services/analytics.service'
+import { redirect } from 'next/navigation'
 import styles from './dashboard.module.css'
 
-export default function DashboardPage() {
-  const { profile, loading: authLoading } = useAuth()
-  const { data: apiStats, loading: statsLoading } = useDashboardStats()
+export default async function DashboardPage() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  const stats = apiStats || {
+  if (!user) {
+    redirect('/login')
+  }
+
+  // Fetch profile
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name, email')
+    .eq('id', user.id)
+    .single()
+
+  // Fetch stats
+  let stats = {
     totalSessions: 0,
     averageScore: 0,
     currentStreak: 0,
   }
 
-  const userName = profile?.full_name || profile?.email?.split('@')[0] || 'User'
+  try {
+    const fetchedStats = await AnalyticsService.getUserStats(user.id)
+    if (fetchedStats) {
+      stats = { ...stats, ...fetchedStats }
+    }
+  } catch (err) {
+    console.error('Failed to fetch dashboard stats', err)
+  }
+
+  const email = profile?.email || user.email || ''
+  const userName = profile?.full_name || email.split('@')[0] || 'User'
 
   const statCards = [
     { label: 'Total Sesi', value: stats.totalSessions, sub: 'Sesi terselesaikan', icon: 'video_chat', bg: 'var(--color-tertiary-container)' },
@@ -28,7 +49,7 @@ export default function DashboardPage() {
       {/* ─── Hero Section ─── */}
       <section className={styles.hero}>
         <h1 className={styles.greeting}>
-          Halo, {authLoading ? <span className={styles.skeleton} style={{ display: 'inline-block', width: '200px' }}>User</span> : userName}!
+          Halo, {userName}!
         </h1>
         <p className={styles.greetingSub}>
           Siap untuk mengasah kemampuan wawancaramu hari ini? Mulai sesi simulasi AI dan tingkatkan peluang karirmu.
@@ -53,8 +74,8 @@ export default function DashboardPage() {
                   <span className="material-symbols-outlined">{stat.icon}</span>
                 </div>
               </div>
-              <div className={`${styles.statValue} ${statsLoading ? styles.skeleton : ''}`}>
-                {statsLoading ? '00' : stat.value}
+              <div className={styles.statValue}>
+                {stat.value}
               </div>
               <div className={styles.statSub}>{stat.sub}</div>
             </div>
