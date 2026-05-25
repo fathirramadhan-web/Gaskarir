@@ -19,8 +19,8 @@ export async function GET(
     const questions = await QuestionService.getQuestions(id)
     return NextResponse.json({ data: questions })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to get questions'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to get questions:', error)
+    return NextResponse.json({ error: 'Waduh, sistemnya lagi capek buat ngambil daftar soal, refresh dikit abis itu coba lagi deh. 🚀' }, { status: 500 })
   }
 }
 
@@ -52,7 +52,7 @@ export async function POST(
 
     return NextResponse.json({ data: questions }, { status: 201 })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to generate questions'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to generate questions:', error)
+    return NextResponse.json({ error: 'Duh, servernya lagi ngambek nih pas bikin soal, coba bentar lagi ya! 🥺' }, { status: 500 })
   }
 }

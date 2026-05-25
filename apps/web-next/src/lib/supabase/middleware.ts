@@ -39,7 +39,16 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   // Protected routes: redirect unauthenticated users to login
-  const protectedPaths = ['/dashboard', '/interview', '/settings']
+  const protectedPaths = [
+    '/dashboard',
+    '/interview',
+    '/settings',
+    '/onboarding',
+    '/profile',
+    '/cv',
+    '/jobs',
+    '/assessment',
+  ]
   const isProtectedRoute = protectedPaths.some((path) =>
     request.nextUrl.pathname.startsWith(path)
   )
@@ -61,6 +70,21 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)
+  }
+
+  // Prevent double onboarding for logged-in users
+  if (user && request.nextUrl.pathname.startsWith('/onboarding')) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('onboarding_completed')
+      .eq('id', user.id)
+      .single() as { data: { onboarding_completed: boolean } | null }
+
+    if (profile?.onboarding_completed) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/dashboard'
+      return NextResponse.redirect(url)
+    }
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.

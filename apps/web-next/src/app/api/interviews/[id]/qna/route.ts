@@ -44,8 +44,7 @@ export async function POST(
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to answer candidate question'
-    console.error('[QnA API]', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to answer candidate question:', error)
+    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas jawab pertanyaan kamu, coba tap lagi nanti ya. ✌️' }, { status: 500 })
   }
 }

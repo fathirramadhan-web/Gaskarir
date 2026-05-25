@@ -71,7 +71,7 @@ ${analysis.skills.map(s => `- ${s}`).join('\n')}
     return NextResponse.json({ data: updated })
   } catch (error: unknown) {
     console.error('[API] Job Analysis Error:', error)
-    const message = error instanceof Error ? error.message : 'Failed to analyze job'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to analyze job:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal menganalisis lowongan kerja, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }

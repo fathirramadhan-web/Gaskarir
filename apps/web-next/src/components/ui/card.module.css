@@ -1,53 +1,47 @@
 .card {
-  border: 3px solid #000;
-  border-radius: 8px; /* Slightly more rounded than buttons, per typical neo-brutalism */
-  box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
-  padding: 1.5rem;
-  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-elevated);
+  padding: 20px;
+  background: var(--bg-surface);
   color: var(--color-on-surface);
 }
 
 .interactive {
-  transition: transform 150ms ease, box-shadow 150ms ease;
   cursor: pointer;
+  transition: background-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out, transform 0.2s ease-in-out;
 }
 
 .interactive:hover {
-  transform: translate(2px, 2px);
-  box-shadow: 4px 4px 0px 0px rgba(0, 0, 0, 1);
+  box-shadow: var(--shadow-high);
+  transform: translateY(-2px);
 }
 
 .interactive:active {
-  transform: translate(6px, 6px);
-  box-shadow: none;
+  transform: translateY(0);
+  box-shadow: var(--shadow-subtle);
 }
 
-/* Colors */
 .white {
-  background-color: var(--bg-surface);
+  background: var(--bg-surface);
 }
 
 .pink {
-  background-color: var(--color-pink);
-  color: #000;
+  background: #FFF0F2;
 }
 
 .yellow {
-  background-color: var(--color-yellow-300);
-  color: #000;
+  background: #FFF7DE;
 }
 
 .blue {
-  background-color: var(--color-blue-300);
-  color: #000;
+  background: var(--surface-container);
 }
 
 .green {
-  background-color: var(--color-green-300);
-  color: #000;
+  background: #EFFBF2;
 }
 
 .orange {
-  background-color: var(--color-orange-300);
-  color: #000;
+  background: #FFF4EC;
 }

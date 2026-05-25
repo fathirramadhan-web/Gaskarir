@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { generateAnswerFeedback } from '@/services/ai.service'
 import { InterviewService } from '@/services/interview.service'
 import { QuestionService } from '@/services/question.service'
+import { ResumeService } from '@/services/resume.service'
+import { ProfileService } from '@/services/profile.service'
 import {
   validateString,
   validateNumber,
@@ -56,15 +58,56 @@ export async function POST(
     // Get interview context for job title and language
     const interview = await InterviewService.getInterview(id)
 
+    let finalContext: string | undefined
+    if (interview.resume_id) {
+      try {
+        const resume = await ResumeService.getResume(interview.resume_id)
+        if (resume.extracted_text) {
+          finalContext = "Candidate CV:\n" + resume.extracted_text
+        } else if (resume.extracted_skills) {
+          finalContext = "Candidate CV skills:\n" + JSON.stringify(resume.extracted_skills)
+        }
+      } catch (err) {
+        console.warn('Could not fetch resume for answer feedback', err)
+      }
+    } else {
+      try {
+        const profile = await ProfileService.getProfile(user.id)
+        const profileParts = []
+        if (profile.full_name) profileParts.push(`Name: ${profile.full_name}`)
+        if (profile.experience_level) profileParts.push(`Experience Level: ${profile.experience_level}`)
+        if (profile.skills && profile.skills.length > 0) {
+          profileParts.push(`Skills: ${profile.skills.join(', ')}`)
+        }
+        if (profile.education) profileParts.push(`Education: ${profile.education}`)
+        if (profile.career_targets) profileParts.push(`Career Targets: ${profile.career_targets}`)
+        if (profileParts.length > 0) {
+          finalContext = "User Profile Information:\n" + profileParts.join('\n')
+        }
+      } catch (err) {
+        console.warn('Could not fetch profile for answer feedback', err)
+      }
+    }
+
+    const askedQuestions = (await QuestionService.getQuestions(id))
+      .map((question) => question.question_text)
+      .filter(Boolean)
+
+    if (!askedQuestions.includes(questionText)) {
+      askedQuestions.push(questionText)
+    }
+
     const feedback = await generateAnswerFeedback({
       jobTitle: interview.job_title,
       questionText,
       questionType,
       transcript,
       durationSeconds,
-      language: (interview as any).language || 'id',
+      language: interview.language === 'en' ? 'en' : 'id',
       generateNextQuestion: !isLastQuestion,
       interviewType: interview.interview_type,
+      resumeText: finalContext,
+      previousQuestions: askedQuestions,
     })
     
     let nextQuestionData = null;
@@ -90,8 +133,7 @@ export async function POST(
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to generate feedback'
-    console.error('[Feedback API]', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to generate feedback:', error)
+    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngasih feedback, coba tap lagi nanti ya. ✌️' }, { status: 500 })
   }
 }

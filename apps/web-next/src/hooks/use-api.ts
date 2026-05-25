@@ -21,7 +21,7 @@ function useApi<T>(url: string | null, deps: unknown[] = []) {
       if (!res.ok) throw new Error(json.error || 'Request failed')
       setData(json.data)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unknown error')
+      setError(err instanceof Error ? err.message : 'Waduh, ada error misterius nih. Coba bentar lagi ya! 🫠')
     } finally {
       setLoading(false)
     }

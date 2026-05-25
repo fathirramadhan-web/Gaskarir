@@ -2,45 +2,43 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.25rem 0.75rem;
-  border: 2px solid #000;
-  border-radius: 999px; /* Pill shape */
+  padding: 4px 12px;
+  border: none;
+  border-radius: 16px;
   font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  box-shadow: 2px 2px 0px 0px rgba(0, 0, 0, 1);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
-/* Variants */
 .neutral {
-  background-color: var(--surface-container-high);
-  color: #000;
+  background: var(--surface-container-high);
+  color: var(--color-primary-dark);
 }
 
 .success {
-  background-color: var(--color-green-400);
-  color: #000;
+  background: var(--color-success);
+  color: #FFFFFF;
 }
 
 .warning {
-  background-color: var(--color-yellow-300);
-  color: #000;
+  background: var(--color-warning);
+  color: #FFFFFF;
 }
 
 .error {
-  background-color: var(--color-error);
-  color: #fff;
+  background: var(--color-error);
+  color: #FFFFFF;
 }
 
 .primary {
-  background-color: var(--color-pink);
-  color: #000;
+  background: var(--color-primary);
+  color: #FFFFFF;
 }
 
 .info {
-  background-color: var(--color-blue-300);
-  color: #000;
+  background: var(--color-secondary);
+  color: var(--color-primary-dark);
 }

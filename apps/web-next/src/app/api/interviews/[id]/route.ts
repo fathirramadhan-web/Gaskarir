@@ -25,8 +25,8 @@ export async function GET(
     const interview = await InterviewService.getInterview(id)
     return NextResponse.json({ data: interview })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to get interview'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to get interview:', error)
+    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngambil sesi interview kamu, coba tap lagi nanti ya. ✌️' }, { status: 500 })
   }
 }
 
@@ -106,8 +106,8 @@ export async function PATCH(
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to update interview'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to update interview:', error)
+    return NextResponse.json({ error: 'Waduh, sistemnya lagi capek buat nge-update sesi interview, refresh dikit abis itu coba lagi deh. 🚀' }, { status: 500 })
   }
 }
 
@@ -127,7 +127,7 @@ export async function DELETE(
     await InterviewService.deleteInterview(id)
     return NextResponse.json({ message: 'Interview deleted' })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to delete interview'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to delete interview:', error)
+    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngapus sesi interview, coba tap lagi nanti ya. ✌️' }, { status: 500 })
   }
 }

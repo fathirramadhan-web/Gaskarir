@@ -38,3 +38,8 @@ yarn-error.log*
 
 # Local agent skills
 .agents/skills/
+
+# Design files
+DESIGN.md
+design.md
+

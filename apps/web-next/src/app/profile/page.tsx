@@ -3,7 +3,11 @@
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/context/auth-context'
+import { SOFT_SKILLS, HARD_SKILLS, SOFTWARE_SKILLS } from '@/app/cv/builder/skills-data'
 import styles from './profile.module.css'
+
+type SkillPickerTarget = 'current' | 'desired'
+type SkillTab = 'soft' | 'hard' | 'software'
 
 export default function ProfilePage() {
   const { profile, signOut, refreshProfile } = useAuth()
@@ -18,6 +22,10 @@ export default function ProfilePage() {
   const [industry, setIndustry] = useState('Teknologi & Software')
   const [currentSkills, setCurrentSkills] = useState('')
   const [desiredSkills, setDesiredSkills] = useState('')
+  const [skillPickerTarget, setSkillPickerTarget] = useState<SkillPickerTarget | null>(null)
+  const [skillTab, setSkillTab] = useState<SkillTab>('soft')
+  const [skillSearch, setSkillSearch] = useState('')
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([])
   
   const [isSaving, setIsSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
@@ -43,6 +51,7 @@ export default function ProfilePage() {
       // Parse skills array into comma-separated text
       const skills = profile.skills || []
       setCurrentSkills(skills.join(', '))
+      setDesiredSkills((profile.desired_skills || []).join(', '))
       
       // Check education for internship info
       if (profile.education?.includes('Pernah magang')) {
@@ -50,6 +59,128 @@ export default function ProfilePage() {
       }
     }
   }, [profile])
+
+  const splitSkills = (value: string) => value
+    .split(',')
+    .map(skill => skill.trim())
+    .filter(Boolean)
+
+  const mergeSkillText = (value: string, additions: string[]) => {
+    const merged: string[] = []
+    const seen = new Set<string>()
+
+    for (const skill of [...splitSkills(value), ...additions]) {
+      const trimmed = skill.trim()
+      const key = trimmed.toLowerCase()
+      if (!trimmed || seen.has(key)) continue
+      seen.add(key)
+      merged.push(trimmed)
+    }
+
+    return merged.join(', ')
+  }
+
+  const getSkillList = () => {
+    const list = skillTab === 'soft'
+      ? SOFT_SKILLS
+      : skillTab === 'hard'
+        ? HARD_SKILLS
+        : SOFTWARE_SKILLS
+
+    if (!skillSearch.trim()) return list
+    return list.filter(skill => skill.toLowerCase().includes(skillSearch.trim().toLowerCase()))
+  }
+
+  const getTargetSkills = () => {
+    if (skillPickerTarget === 'desired') return splitSkills(desiredSkills)
+    return splitSkills(currentSkills)
+  }
+
+  const hasSkill = (skills: string[], skill: string) => (
+    skills.some(item => item.toLowerCase() === skill.toLowerCase())
+  )
+
+  const openSkillPicker = (target: SkillPickerTarget) => {
+    setSkillPickerTarget(target)
+    setSkillTab('soft')
+    setSkillSearch('')
+    setSelectedSkills([])
+  }
+
+  const closeSkillPicker = () => {
+    setSkillPickerTarget(null)
+    setSelectedSkills([])
+    setSkillSearch('')
+  }
+
+  const toggleSkillSelection = (skill: string) => {
+    const existing = hasSkill(getTargetSkills(), skill)
+    if (existing) return
+
+    setSelectedSkills(prev => (
+      hasSkill(prev, skill)
+        ? prev.filter(item => item.toLowerCase() !== skill.toLowerCase())
+        : [...prev, skill]
+    ))
+  }
+
+  const addTypedSkill = () => {
+    const typedSkill = skillSearch.trim()
+    if (!typedSkill) return
+
+    const alreadyExists = hasSkill([...getTargetSkills(), ...selectedSkills], typedSkill)
+    if (!alreadyExists) setSelectedSkills(prev => [...prev, typedSkill])
+    setSkillSearch('')
+  }
+
+  const confirmSkillPicker = () => {
+    if (!skillPickerTarget || selectedSkills.length === 0) {
+      closeSkillPicker()
+      return
+    }
+
+    if (skillPickerTarget === 'desired') {
+      setDesiredSkills(prev => mergeSkillText(prev, selectedSkills))
+    } else {
+      setCurrentSkills(prev => mergeSkillText(prev, selectedSkills))
+    }
+
+    closeSkillPicker()
+  }
+
+  const removeSkill = (
+    value: string,
+    skillToRemove: string,
+    setter: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    setter(splitSkills(value).filter(skill => skill !== skillToRemove).join(', '))
+  }
+
+  const renderSkillChips = (
+    value: string,
+    setter: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    const skills = splitSkills(value)
+    if (skills.length === 0) return null
+
+    return (
+      <div className={styles.skillChips}>
+        {skills.map(skill => (
+          <span key={skill} className={styles.skillChip}>
+            {skill}
+            <button
+              type="button"
+              className={styles.skillChipRemove}
+              onClick={() => removeSkill(value, skill, setter)}
+              aria-label={`Hapus ${skill}`}
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </span>
+        ))}
+      </div>
+    )
+  }
 
   const handleSave = async () => {
     setIsSaving(true)
@@ -68,6 +199,11 @@ export default function ProfilePage() {
         .map(s => s.trim())
         .filter(Boolean)
 
+      const desiredSkillsArray = desiredSkills
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+
       const res = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -79,6 +215,7 @@ export default function ProfilePage() {
           ].filter(Boolean).join(' — '),
           careerTargets,
           skills: skillsArray,
+          desiredSkills: desiredSkillsArray,
         }),
       })
 
@@ -256,7 +393,17 @@ export default function ProfilePage() {
             </div>
 
             <div className={styles.inputGroup}>
-              <label className={styles.label}>Kemampuan Saat Ini</label>
+              <div className={styles.skillHeaderRow}>
+                <label className={styles.label}>Kemampuan Saat Ini</label>
+                <button
+                  type="button"
+                  className={styles.addSkillBtn}
+                  onClick={() => openSkillPicker('current')}
+                >
+                  <span className="material-symbols-outlined">add</span>
+                  Tambah Skill
+                </button>
+              </div>
               <textarea 
                 className={styles.textarea} 
                 value={currentSkills}
@@ -264,10 +411,21 @@ export default function ProfilePage() {
                 maxLength={1000}
               ></textarea>
               <p className={styles.hintText}>Pisahkan dengan koma</p>
+              {renderSkillChips(currentSkills, setCurrentSkills)}
             </div>
 
             <div className={styles.inputGroup}>
-              <label className={styles.label}>Kemampuan yang Ingin Dikuasai</label>
+              <div className={styles.skillHeaderRow}>
+                <label className={styles.label}>Kemampuan yang Ingin Dikuasai</label>
+                <button
+                  type="button"
+                  className={styles.addSkillBtn}
+                  onClick={() => openSkillPicker('desired')}
+                >
+                  <span className="material-symbols-outlined">add</span>
+                  Tambah Skill
+                </button>
+              </div>
               <textarea 
                 className={styles.textarea} 
                 value={desiredSkills}
@@ -275,6 +433,7 @@ export default function ProfilePage() {
                 maxLength={1000}
               ></textarea>
               <p className={styles.hintText}>Pisahkan dengan koma</p>
+              {renderSkillChips(desiredSkills, setDesiredSkills)}
             </div>
           </div>
 
@@ -339,6 +498,123 @@ export default function ProfilePage() {
             <span className="material-symbols-outlined">logout</span>
             Keluar dari Akun
           </button>
+        </div>
+      )}
+
+      {skillPickerTarget && (
+        <div className={styles.skillModalOverlay}>
+          <div className={styles.skillModal}>
+            <div className={styles.skillModalHeader}>
+              <div>
+                <h2 className={styles.skillModalTitle}>
+                  Tambah Skill {skillPickerTarget === 'desired' ? 'yang Ingin Dikuasai' : 'Saat Ini'}
+                </h2>
+                <p className={styles.skillModalSubtitle}>
+                  Pilih dari daftar skill CV Builder atau ketik skill sendiri.
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.skillModalClose}
+                onClick={closeSkillPicker}
+                aria-label="Tutup tambah skill"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div className={styles.skillModalBody}>
+              <div className={styles.skillTabGroup}>
+                {(['soft', 'hard', 'software'] as const).map(tab => (
+                  <button
+                    key={tab}
+                    type="button"
+                    className={`${styles.skillTab} ${skillTab === tab ? styles.active : ''}`}
+                    onClick={() => setSkillTab(tab)}
+                  >
+                    <span className="material-symbols-outlined">
+                      {tab === 'soft' ? 'psychology' : tab === 'hard' ? 'code' : 'desktop_windows'}
+                    </span>
+                    {tab === 'soft' ? 'Soft Skill' : tab === 'hard' ? 'Hard Skill' : 'Software'}
+                  </button>
+                ))}
+              </div>
+
+              <div className={styles.skillSearchRow}>
+                <div className={styles.skillSearchWrapper}>
+                  <span className="material-symbols-outlined">search</span>
+                  <input
+                    className={styles.skillSearchInput}
+                    placeholder="Cari atau ketik skill baru"
+                    value={skillSearch}
+                    onChange={(e) => setSkillSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        addTypedSkill()
+                      }
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className={styles.addTypedSkillBtn}
+                  onClick={addTypedSkill}
+                  disabled={!skillSearch.trim()}
+                >
+                  Tambah
+                </button>
+              </div>
+
+              {selectedSkills.length > 0 && (
+                <div className={styles.selectedSkillBar}>
+                  {selectedSkills.map(skill => (
+                    <span key={skill} className={styles.selectedSkill}>
+                      {skill}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSkills(prev => prev.filter(item => item !== skill))}
+                        aria-label={`Batal pilih ${skill}`}
+                      >
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className={styles.skillPickerCount}>
+                Daftar skill ({getSkillList().length})
+              </div>
+              <div className={styles.skillPickerGrid}>
+                {getSkillList().map(skill => {
+                  const isAlreadyAdded = hasSkill(getTargetSkills(), skill)
+                  const isSelected = hasSkill(selectedSkills, skill)
+
+                  return (
+                    <button
+                      key={skill}
+                      type="button"
+                      className={`${styles.skillOption} ${isSelected ? styles.selected : ''} ${isAlreadyAdded ? styles.disabled : ''}`}
+                      onClick={() => toggleSkillSelection(skill)}
+                      disabled={isAlreadyAdded}
+                    >
+                      {skill}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className={styles.skillModalFooter}>
+              <button type="button" className={styles.skillCancelBtn} onClick={closeSkillPicker}>
+                Batal
+              </button>
+              <button type="button" className={styles.skillConfirmBtn} onClick={confirmSkillPicker}>
+                Tambahkan {selectedSkills.length > 0 ? `(${selectedSkills.length})` : ''}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

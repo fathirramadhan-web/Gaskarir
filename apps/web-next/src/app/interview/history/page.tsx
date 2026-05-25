@@ -1,28 +1,230 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { MouseEvent } from 'react'
 import Link from 'next/link'
-import { useInterviews, deleteInterview } from '@/hooks/use-api'
+import { deleteInterview } from '@/hooks/use-api'
 import styles from './page.module.css'
 
-type Tab = 'selesai' | 'tidak-selesai' | 'setup'
+type FeatureTab = 'semua' | 'interview' | 'assessment' | 'cv'
+type HistoryFeature = Exclude<FeatureTab, 'semua'>
+type StatusTone = 'done' | 'progress' | 'setup'
 
-export default function InterviewHistoryPage() {
-  const [activeTab, setActiveTab] = useState<Tab>('selesai')
+type InterviewRecord = {
+  id: string
+  job_title: string
+  company_name: string | null
+  industry: string
+  status: string
+  created_at: string
+}
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'selesai', label: 'Selesai' },
-    { id: 'tidak-selesai', label: 'Tidak Selesai' },
-    { id: 'setup', label: 'Setup' },
-  ]
+type AssessmentRecord = {
+  id: string
+  session_type: string
+  status: string
+  company_name: string | null
+  total_score: number | null
+  max_score: number | null
+  percentage: number | null
+  iq_score: number | null
+  iq_category: string | null
+  current_section: string | null
+  created_at: string
+  completed_at: string | null
+}
 
-  const { data: apiInterviews, loading, refetch } = useInterviews()
-  const interviews = apiInterviews || []
+type CVAnalysisRecord = {
+  id: string
+  file_name: string
+  ats_score: number | null
+  keyword_score: number | null
+  format_score: number | null
+  job_description: string | null
+  created_at: string
+}
+
+type HistoryItem = {
+  id: string
+  feature: HistoryFeature
+  title: string
+  description: string
+  status: string
+  statusTone: StatusTone
+  date: string
+  timestamp: number
+  href: string
+  icon: string
+  color: string
+  metric?: string
+  canDelete?: boolean
+}
+
+const tabs: { id: FeatureTab; label: string }[] = [
+  { id: 'semua', label: 'Semua' },
+  { id: 'interview', label: 'Interview' },
+  { id: 'assessment', label: 'Assessment' },
+  { id: 'cv', label: 'CV Analyze' },
+]
+
+const cardColors = ['cardPink', 'cardBlue', 'cardYellow', 'cardGreen', 'cardOrange']
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url)
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error || 'Request failed')
+  return json.data || []
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function getInterviewStatus(status: string): { label: string; tone: StatusTone } {
+  if (status === 'completed') return { label: 'Selesai', tone: 'done' }
+  if (status === 'in_progress') return { label: 'Tidak Selesai', tone: 'progress' }
+  return { label: 'Setup', tone: 'setup' }
+}
+
+function getAssessmentTitle(sessionType: string) {
+  const titles: Record<string, string> = {
+    unified: 'Full Assessment',
+    working_principle: 'Working Principle Fitness',
+    cognitive_iq: 'W-Cognitive IQ Ability',
+    papi_kostick: 'PAPIKostick Ver 2',
+  }
+  return titles[sessionType] || 'Assessment'
+}
+
+function getAssessmentDescription(assessment: AssessmentRecord) {
+  if (assessment.company_name) {
+    return `Assessment untuk ${assessment.company_name}`
+  }
+  if (assessment.current_section) {
+    return `Bagian terakhir: ${getAssessmentTitle(assessment.current_section)}`
+  }
+  return 'Assessment karier berbasis AI'
+}
+
+function getAssessmentMetric(assessment: AssessmentRecord) {
+  if (assessment.percentage !== null) return `${assessment.percentage}%`
+  if (assessment.iq_score !== null) return `IQ ${assessment.iq_score}`
+  if (assessment.total_score !== null && assessment.max_score) {
+    return `${assessment.total_score}/${assessment.max_score}`
+  }
+  return undefined
+}
+
+function mapHistoryItems(
+  interviews: InterviewRecord[],
+  assessments: AssessmentRecord[],
+  analyses: CVAnalysisRecord[]
+) {
+  const completedInterviews = interviews.filter((interview) => interview.status === 'completed')
+  const completedAssessments = assessments.filter((assessment) => assessment.status === 'completed')
+
+  const interviewItems: HistoryItem[] = completedInterviews.map((interview, index) => {
+    const status = getInterviewStatus(interview.status)
+    return {
+      id: interview.id,
+      feature: 'interview',
+      title: interview.job_title,
+      description: `Wawancara ${interview.company_name || 'tanpa nama perusahaan'} - ${interview.industry}`,
+      status: status.label,
+      statusTone: status.tone,
+      date: formatDate(interview.created_at),
+      timestamp: new Date(interview.created_at).getTime(),
+      href: `/interview/${interview.id}/result`,
+      icon: 'record_voice_over',
+      color: cardColors[index % cardColors.length],
+      canDelete: true,
+    }
+  })
+
+  const assessmentItems: HistoryItem[] = completedAssessments.map((assessment, index) => ({
+    id: assessment.id,
+    feature: 'assessment',
+    title: getAssessmentTitle(assessment.session_type),
+    description: getAssessmentDescription(assessment),
+    status: 'Selesai',
+    statusTone: 'done',
+    date: formatDate(assessment.completed_at || assessment.created_at),
+    timestamp: new Date(assessment.completed_at || assessment.created_at).getTime(),
+    href: `/assessment/${assessment.id}/result`,
+    icon: 'assignment',
+    color: cardColors[(index + 1) % cardColors.length],
+    metric: getAssessmentMetric(assessment),
+  }))
+
+  const cvItems: HistoryItem[] = analyses.map((analysis, index) => ({
+    id: analysis.id,
+    feature: 'cv',
+    title: analysis.file_name,
+    description: analysis.job_description ? 'Analisis CV dengan target lowongan' : 'Analisis CV ATS umum',
+    status: 'Selesai',
+    statusTone: 'done',
+    date: formatDate(analysis.created_at),
+    timestamp: new Date(analysis.created_at).getTime(),
+    href: `/cv/analyze/${analysis.id}`,
+    icon: 'description',
+    color: cardColors[(index + 2) % cardColors.length],
+    metric: analysis.ats_score !== null ? `${analysis.ats_score}% ATS` : undefined,
+  }))
+
+  return [...interviewItems, ...assessmentItems, ...cvItems].sort((a, b) => b.timestamp - a.timestamp)
+}
+
+export default function UnifiedHistoryPage() {
+  const [activeTab, setActiveTab] = useState<FeatureTab>('semua')
+  const [items, setItems] = useState<HistoryItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null)
 
-  const handleDeleteClick = (interviewId: string, e: React.MouseEvent) => {
-    e.preventDefault() // Prevent navigation from parent Link
+  const loadHistory = async () => {
+    setLoading(true)
+    setError(null)
+
+    try {
+      const [interviews, assessments, analyses] = await Promise.all([
+        fetchJson<InterviewRecord[]>('/api/interviews'),
+        fetchJson<AssessmentRecord[]>('/api/assessments'),
+        fetchJson<CVAnalysisRecord[]>('/api/cv/analyses'),
+      ])
+      setItems(mapHistoryItems(interviews, assessments, analyses))
+    } catch (err) {
+      console.error('Failed to load history:', err)
+      setError(err instanceof Error ? err.message : 'Gagal memuat riwayat.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadHistory()
+  }, [])
+
+  const filteredItems = useMemo(() => {
+    if (activeTab === 'semua') return items
+    return items.filter((item) => item.feature === activeTab)
+  }, [activeTab, items])
+
+  const counts = useMemo(() => ({
+    semua: items.length,
+    interview: items.filter((item) => item.feature === 'interview').length,
+    assessment: items.filter((item) => item.feature === 'assessment').length,
+    cv: items.filter((item) => item.feature === 'cv').length,
+  }), [items])
+
+  const handleDeleteClick = (interviewId: string, e: MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault()
     e.stopPropagation()
     setShowDeleteModal(interviewId)
   }
@@ -30,72 +232,66 @@ export default function InterviewHistoryPage() {
   const confirmDelete = async () => {
     if (!showDeleteModal) return
     setDeletingId(showDeleteModal)
+
     try {
       await deleteInterview(showDeleteModal)
-      await refetch()
+      await loadHistory()
     } catch (err) {
       console.error('Failed to delete interview:', err)
-      alert('Gagal menghapus wawancara')
+      alert('Gagal menghapus interview')
     } finally {
       setDeletingId(null)
       setShowDeleteModal(null)
     }
   }
 
-  const colors = ['cardPink', 'cardBlue', 'cardYellow', 'cardGreen', 'cardOrange']
-
-  // Map API data to UI structure
-  const mappedInterviews = interviews.map((inv, index) => ({
-    id: inv.id,
-    name: inv.job_title,
-    status: inv.status === 'completed' ? 'Selesai' : inv.status === 'in_progress' ? 'Tidak Selesai' : 'Setup',
-    rawStatus: inv.status,
-    description: `Wawancara dengan ${inv.company_name || 'Perusahaan Opsional'} - ${inv.industry}`,
-    date: new Date(inv.created_at).toLocaleDateString('id-ID', {
-      day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-    }),
-    color: colors[index % colors.length],
-  }))
-
-  const completedInterviews = mappedInterviews.filter(i => i.rawStatus === 'completed')
-  const uncompletedInterviews = mappedInterviews.filter(i => i.rawStatus === 'in_progress')
-  const setupInterviews = mappedInterviews.filter(i => i.rawStatus === 'setup')
-
   const renderEmptyState = () => (
     <div className={styles.emptyState}>
-      <span className={`material-symbols-outlined ${styles.emptyIcon}`}>chat_bubble</span>
+      <span className={`material-symbols-outlined ${styles.emptyIcon}`}>history</span>
       <h3 className={styles.emptyTitle}>Belum Ada Riwayat</h3>
       <p className={styles.emptyDesc}>
-        Anda belum melakukan wawancara. Mulai sesi pertama untuk melihat riwayat di sini
+        Riwayat interview, assessment, dan CV analyze akan tampil di sini setelah sesi atau analisis selesai.
       </p>
-      <Link href="/interview/setup" className={styles.startBtn}>
-        Mulai Wawancara Pertama
-      </Link>
+      <div className={styles.emptyActions}>
+        <Link href="/interview/setup" className={styles.startBtn}>Mulai Interview</Link>
+        <Link href="/assessment/setup" className={styles.secondaryBtn}>Assessment</Link>
+        <Link href="/cv" className={styles.secondaryBtn}>CV Analyze</Link>
+      </div>
     </div>
   )
 
-  const renderList = (items: any[]) => {
-    if (items.length === 0) return renderEmptyState()
+  const renderList = () => {
+    if (filteredItems.length === 0) return renderEmptyState()
 
     return (
       <div className={styles.list}>
-        {items.map((item) => (
-          <Link key={item.id} href={`/interview/${item.id}/result`} className={`${styles.card} ${styles[item.color]}`} style={{ textDecoration: 'none' }}>
+        {filteredItems.map((item) => (
+          <Link key={`${item.feature}-${item.id}`} href={item.href} className={`${styles.card} ${styles[item.color]}`}>
+            <div className={styles.cardIconWrap}>
+              <span className={`material-symbols-outlined ${styles.featureIcon}`}>{item.icon}</span>
+            </div>
             <div className={styles.cardContent}>
               <div className={styles.cardHeader}>
-                <span className={styles.cardName}>{item.name}</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span className={`${styles.cardTag} ${item.status === 'Setup' ? styles.tagWhite : styles.tagYellow}`}>
-                    {item.status}
+                <div className={styles.cardTitleBlock}>
+                  <span className={styles.featureLabel}>
+                    {item.feature === 'cv' ? 'CV Analyze' : item.feature}
                   </span>
-                  <button
-                    onClick={(e) => handleDeleteClick(item.id, e)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'flex', opacity: deletingId === item.id ? 0.5 : 1 }}
-                    disabled={deletingId === item.id}
-                    title="Hapus wawancara"
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '1.25rem', color: 'var(--color-error)' }}>delete</span>
-                  </button>
+                  <span className={styles.cardName}>{item.title}</span>
+                </div>
+                <div className={styles.cardActions}>
+                  {item.metric && <span className={styles.metricTag}>{item.metric}</span>}
+                  <span className={`${styles.cardTag} ${styles[item.statusTone]}`}>{item.status}</span>
+                  {item.canDelete && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteClick(item.id, e)}
+                      className={styles.deleteBtn}
+                      disabled={deletingId === item.id}
+                      title="Hapus interview"
+                    >
+                      <span className="material-symbols-outlined">delete</span>
+                    </button>
+                  )}
                 </div>
               </div>
               <p className={styles.cardDesc}>{item.description}</p>
@@ -113,40 +309,37 @@ export default function InterviewHistoryPage() {
 
   const renderContent = () => {
     if (loading) {
+      return <div className={styles.loadingState}>Memuat riwayat...</div>
+    }
+
+    if (error) {
       return (
-        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-on-surface-variant)' }}>
-          Memuat riwayat...
+        <div className={styles.emptyState}>
+          <span className={`material-symbols-outlined ${styles.emptyIcon}`}>error</span>
+          <h3 className={styles.emptyTitle}>Riwayat Gagal Dimuat</h3>
+          <p className={styles.emptyDesc}>{error}</p>
+          <button type="button" className={styles.startBtn} onClick={loadHistory}>Coba Lagi</button>
         </div>
       )
     }
 
-    switch (activeTab) {
-      case 'selesai':
-        return renderList(completedInterviews)
-      case 'tidak-selesai':
-        return renderList(uncompletedInterviews)
-      case 'setup':
-        return renderList(setupInterviews)
-      default:
-        return null
-    }
+    return renderList()
   }
 
   return (
-    <div style={{ background: 'var(--bg-primary)', minHeight: '100vh', paddingBottom: '4rem' }}>
-      {/* Mobile Top Bar matching image */}
-      <div style={{ display: 'flex', alignItems: 'center', padding: '1rem', borderBottom: '1px solid #E1DCCD', background: 'var(--bg-surface)' }}>
-        <Link href="/dashboard" style={{ display: 'flex', alignItems: 'center' }}>
-          <span className="material-symbols-outlined" style={{ fontSize: '1.5rem', marginRight: '1rem', color: 'var(--color-on-background)' }}>arrow_back</span>
+    <div className={styles.page}>
+      <div className={styles.topBar}>
+        <Link href="/dashboard" className={styles.backBtn}>
+          <span className="material-symbols-outlined">arrow_back</span>
         </Link>
-        <span style={{ color: 'var(--color-on-surface-variant)', fontSize: '1.125rem' }}>Riwayat</span>
+        <span className={styles.topBarTitle}>Riwayat</span>
       </div>
 
       <div className={styles.container}>
         <div className={styles.header}>
-          <h1 className={styles.title}>Riwayat Wawancara</h1>
+          <h1 className={styles.title}>Riwayat Aktivitas</h1>
           <p className={styles.subtitle}>
-            Lihat progres dan perkembangan latihan wawancara Anda
+            Pantau hasil interview, assessment, dan CV analyze dalam satu tempat.
           </p>
         </div>
 
@@ -154,10 +347,12 @@ export default function InterviewHistoryPage() {
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
               className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ''}`}
               onClick={() => setActiveTab(tab.id)}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              <span className={styles.tabCount}>{counts[tab.id]}</span>
             </button>
           ))}
         </div>
@@ -165,24 +360,23 @@ export default function InterviewHistoryPage() {
         {renderContent()}
       </div>
 
-      {/* Delete Confirmation Modal */}
       {showDeleteModal && (
         <div className={styles.modalOverlay} onClick={() => !deletingId && setShowDeleteModal(null)}>
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <h3 className={styles.modalTitle}>Hapus Riwayat?</h3>
             <p className={styles.modalDesc}>
-              Apakah Anda yakin ingin menghapus riwayat wawancara ini? Tindakan ini tidak dapat dibatalkan.
+              Apakah Anda yakin ingin menghapus riwayat interview ini? Tindakan ini tidak dapat dibatalkan.
             </p>
             <div className={styles.modalActions}>
-              <button 
-                className={styles.modalBtnCancel} 
+              <button
+                className={styles.modalBtnCancel}
                 onClick={() => setShowDeleteModal(null)}
                 disabled={deletingId !== null}
               >
                 Batal
               </button>
-              <button 
-                className={styles.modalBtnDelete} 
+              <button
+                className={styles.modalBtnDelete}
                 onClick={confirmDelete}
                 disabled={deletingId !== null}
               >

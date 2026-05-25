@@ -25,6 +25,16 @@ export async function POST(request: Request) {
 
     const body = await request.json()
 
+    if (body.skip === true) {
+      const profile = await ProfileService.updateProfile(user.id, {
+        onboardingCompleted: true,
+      })
+      return NextResponse.json(
+        { data: profile, message: 'Onboarding skipped successfully' },
+        { status: 200 }
+      )
+    }
+
     // Validate onboarding fields
     const fullName = validateString(body.fullName, {
       label: 'Nama lengkap',
@@ -66,6 +76,7 @@ export async function POST(request: Request) {
       education,
       careerTargets,
       skills,
+      onboardingCompleted: true,
     })
 
     return NextResponse.json(
@@ -76,7 +87,7 @@ export async function POST(request: Request) {
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to save onboarding data'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to save onboarding data:', error)
+    return NextResponse.json({ error: 'Waduh, sistemnya lagi capek buat nyimpen data profil kamu, refresh dikit abis itu coba lagi deh. 🚀' }, { status: 500 })
   }
 }

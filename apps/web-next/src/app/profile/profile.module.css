@@ -373,3 +373,340 @@
   color: var(--color-on-surface-variant);
   margin-top: 4px;
 }
+
+.skillHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.addSkillBtn {
+  border: 3px solid #000;
+  background: #fff;
+  box-shadow: 3px 3px 0 0 #000;
+  color: #000;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-headline);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  padding: 8px 12px;
+  transition: all 0.1s;
+  white-space: nowrap;
+}
+
+.addSkillBtn:hover {
+  background: #f3f4f6;
+  box-shadow: none;
+  transform: translate(3px, 3px);
+}
+
+.addSkillBtn span {
+  font-size: 1.125rem;
+}
+
+.skillChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.skillChip {
+  align-items: center;
+  background: #eff6ff;
+  border: 2px solid #000;
+  color: #000;
+  display: inline-flex;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  gap: 6px;
+  padding: 6px 8px 6px 12px;
+}
+
+.skillChipRemove {
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: #dc2626;
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  padding: 0;
+}
+
+.skillChipRemove span {
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.skillModalOverlay {
+  align-items: center;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 1rem;
+  position: fixed;
+  z-index: 1000;
+}
+
+.skillModal {
+  background: #fff;
+  border: 4px solid #000;
+  box-shadow: 12px 12px 0 0 #000;
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  max-width: 680px;
+  width: 100%;
+}
+
+.skillModalHeader {
+  align-items: flex-start;
+  background: #fbbf24;
+  border-bottom: 4px solid #000;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 20px;
+}
+
+.skillModalTitle {
+  color: #000;
+  font-family: var(--font-headline);
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+.skillModalSubtitle {
+  color: #374151;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.skillModalClose {
+  align-items: center;
+  background: #fff;
+  border: 3px solid #000;
+  box-shadow: 3px 3px 0 0 #000;
+  cursor: pointer;
+  display: inline-flex;
+  height: 36px;
+  justify-content: center;
+  min-width: 36px;
+}
+
+.skillModalBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+  padding: 20px;
+}
+
+.skillTabGroup {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.skillTab {
+  align-items: center;
+  background: #fff;
+  border: 3px solid #000;
+  color: #000;
+  cursor: pointer;
+  display: inline-flex;
+  font-family: var(--font-headline);
+  font-size: 0.875rem;
+  font-weight: 800;
+  gap: 6px;
+  justify-content: center;
+  padding: 10px;
+}
+
+.skillTab.active {
+  background: #dbeafe;
+  box-shadow: 3px 3px 0 0 #000;
+}
+
+.skillSearchRow {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr auto;
+}
+
+.skillSearchWrapper {
+  align-items: center;
+  border: 3px solid #000;
+  display: flex;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.skillSearchWrapper:focus-within {
+  box-shadow: 4px 4px 0 0 #000;
+}
+
+.skillSearchWrapper span {
+  color: #6b7280;
+  font-size: 1.25rem;
+}
+
+.skillSearchInput {
+  border: none;
+  flex: 1;
+  font-size: 0.875rem;
+  font-weight: 600;
+  min-width: 0;
+  outline: none;
+  padding: 12px 0;
+}
+
+.addTypedSkillBtn {
+  background: #e0e7ff;
+  border: 3px solid #000;
+  color: #000;
+  cursor: pointer;
+  font-family: var(--font-headline);
+  font-weight: 800;
+  padding: 0 16px;
+}
+
+.addTypedSkillBtn:disabled {
+  background: #e5e7eb;
+  color: #6b7280;
+  cursor: not-allowed;
+}
+
+.selectedSkillBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selectedSkill {
+  align-items: center;
+  background: #dcfce7;
+  border: 2px solid #000;
+  display: inline-flex;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  gap: 6px;
+  padding: 6px 8px 6px 12px;
+}
+
+.selectedSkill button {
+  align-items: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 0;
+}
+
+.selectedSkill span {
+  font-size: 1rem;
+}
+
+.skillPickerCount {
+  color: #2563eb;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.skillPickerGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 300px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.skillOption {
+  background: #fff;
+  border: 2px solid #d1d5db;
+  color: #374151;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  padding: 8px 12px;
+}
+
+.skillOption.selected {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.skillOption.disabled {
+  background: #f3f4f6;
+  color: #9ca3af;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.skillModalFooter {
+  background: #f9fafb;
+  border-top: 4px solid #000;
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.skillCancelBtn,
+.skillConfirmBtn {
+  border: 3px solid #000;
+  box-shadow: 4px 4px 0 0 #000;
+  cursor: pointer;
+  flex: 1;
+  font-family: var(--font-headline);
+  font-weight: 800;
+  padding: 12px;
+  transition: all 0.1s;
+}
+
+.skillCancelBtn {
+  background: #fff;
+  color: #000;
+}
+
+.skillConfirmBtn {
+  background: #16a34a;
+  color: #fff;
+}
+
+.skillCancelBtn:hover,
+.skillConfirmBtn:hover {
+  box-shadow: none;
+  transform: translate(4px, 4px);
+}
+
+@media (max-width: 640px) {
+  .skillHeaderRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .addSkillBtn {
+    width: 100%;
+  }
+
+  .skillTabGroup,
+  .skillSearchRow {
+    grid-template-columns: 1fr;
+  }
+
+  .skillModal {
+    max-height: 92vh;
+  }
+}

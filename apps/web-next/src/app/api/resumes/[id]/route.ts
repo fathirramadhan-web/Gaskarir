@@ -18,8 +18,8 @@ export async function GET(
     const resume = await ResumeService.getResume(id)
     return NextResponse.json({ data: resume })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to get resume'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to get resume:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal ngambil data CV kamu nih, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }
 
@@ -39,7 +39,7 @@ export async function DELETE(
     await ResumeService.deleteResume(id)
     return NextResponse.json({ message: 'Resume deleted' })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to delete resume'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to delete resume:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal ngapus CV kamu, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">GasKarir logo</title>
+  <desc id="desc">A friendly fox career mascot wearing a suit and tie.</desc>
+  <defs>
+    <linearGradient id="orange" x1="34" y1="16" x2="91" y2="104" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF8A00"/>
+      <stop offset="1" stop-color="#F05A00"/>
+    </linearGradient>
+    <linearGradient id="suit" x1="44" y1="72" x2="86" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#24344F"/>
+      <stop offset="1" stop-color="#0F1B2D"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#FFFFFF"/>
+  <path d="M35 75C21 80 15 93 19 105C23 118 39 123 55 117C48 116 43 113 39 109C46 109 52 106 57 101C50 100 45 97 42 93C52 94 61 98 70 107C66 91 54 78 35 75Z" fill="url(#orange)"/>
+  <path d="M35 75C25 82 24 94 33 101" fill="none" stroke="#A94700" stroke-width="3" stroke-linecap="round"/>
+  <path d="M45 72H83C91 80 96 92 92 108C84 116 54 116 36 108C32 92 36 80 45 72Z" fill="url(#suit)"/>
+  <path d="M48 75L61 93L48 108C42 96 42 84 48 75Z" fill="#17233A"/>
+  <path d="M80 75L67 93L80 108C86 96 86 84 80 75Z" fill="#17233A"/>
+  <path d="M51 72L64 84L77 72L71 109H57L51 72Z" fill="#FFFFFF"/>
+  <path d="M60 82H68L71 105L64 114L57 105L60 82Z" fill="#69D7E0" stroke="#0F1B2D" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M27 34C23 16 29 10 48 26L43 47L27 34Z" fill="#0F1B2D"/>
+  <path d="M101 34C105 16 99 10 80 26L85 47L101 34Z" fill="#0F1B2D"/>
+  <path d="M30 35C27 20 31 17 47 30L42 45L30 35Z" fill="#FF8A00"/>
+  <path d="M98 35C101 20 97 17 81 30L86 45L98 35Z" fill="#FF8A00"/>
+  <path d="M36 36C26 48 25 64 38 75C50 85 78 85 90 75C103 64 102 48 92 36C80 22 48 22 36 36Z" fill="url(#orange)"/>
+  <path d="M23 54C30 75 48 82 64 82C80 82 98 75 105 54C94 58 87 62 82 68C72 63 56 63 46 68C41 62 34 58 23 54Z" fill="#FFF3DF"/>
+  <ellipse cx="52" cy="55" rx="8" ry="10" fill="#FFFFFF"/>
+  <ellipse cx="76" cy="55" rx="8" ry="10" fill="#FFFFFF"/>
+  <ellipse cx="53" cy="56" rx="5" ry="7" fill="#0F1B2D"/>
+  <ellipse cx="77" cy="56" rx="5" ry="7" fill="#0F1B2D"/>
+  <circle cx="51" cy="52" r="2" fill="#FFFFFF"/>
+  <circle cx="75" cy="52" r="2" fill="#FFFFFF"/>
+  <path d="M48 44C52 40 57 41 60 45" fill="none" stroke="#0F1B2D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M68 45C71 41 76 40 80 44" fill="none" stroke="#0F1B2D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M58 63C61 61 67 61 70 63C69 67 66 69 64 69C62 69 59 67 58 63Z" fill="#0F1B2D"/>
+  <path d="M64 69V73" fill="none" stroke="#0F1B2D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M64 73C60 78 54 76 52 72" fill="none" stroke="#0F1B2D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M64 73C68 78 74 76 76 72" fill="none" stroke="#0F1B2D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M44 92C39 99 43 110 53 111" fill="none" stroke="#0F1B2D" stroke-width="6" stroke-linecap="round"/>
+  <path d="M84 92C89 99 85 110 75 111" fill="none" stroke="#0F1B2D" stroke-width="6" stroke-linecap="round"/>
+</svg>

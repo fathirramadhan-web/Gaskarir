@@ -1,6 +1,6 @@
-# Latview — AI Interview Simulator (Next.js)
+# GasKarir — AI Career Prep Suite (Next.js)
 
-Latview is a modern, Neo Brutalist AI-powered interview simulator. It leverages Google's Gemini Generative AI and the native Web Speech API to test candidates under pressure, providing real-time voice transcription, dynamic role-specific questioning, and rigorous feedback based on the S-T-A-R methodology.
+GasKarir is a modern, Neo Brutalist AI-powered career prep suite. It helps candidates prepare CVs, practice interviews, take assessments, find jobs, and track applications in one workflow.
 
 This project is the rebuilt **Next.js 16 (App Router)** version, replacing the legacy React/Vite SPA.
 
@@ -55,7 +55,7 @@ Visit `http://localhost:3000` to see the landing page.
 
 ## 🧠 AI Fallbacks & Graceful Degradation
 
-If the `GEMINI_API_KEY` is not provided or the Google API enters a cooldown, Latview defaults to **Fallback Mode**. 
+If the `GEMINI_API_KEY` is not provided or the Google API enters a cooldown, GasKarir defaults to **Fallback Mode**. 
 - Interview questions revert to a static list of high-quality behavioral STAR questions.
 - Answer scoring reverts to heuristic measurement, evaluating the candidate strictly based on answer length, duration, and filler word penalty.
 

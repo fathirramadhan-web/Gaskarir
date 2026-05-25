@@ -1,7 +1,10 @@
 {
-  "name": "latview-monorepo",
+  "name": "gaskarir-monorepo",
   "version": "1.0.0",
   "private": true,
+  "overrides": {
+    "postcss": "^8.5.14"
+  },
   "workspaces": [
     "apps/web",
     "apps/web-next"

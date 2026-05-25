@@ -39,6 +39,8 @@ export class ProfileService {
     if (updates.education !== undefined) updateData.education = updates.education
     if (updates.careerTargets !== undefined) updateData.career_targets = updates.careerTargets
     if (updates.skills !== undefined) updateData.skills = updates.skills
+    if (updates.desiredSkills !== undefined) updateData.desired_skills = updates.desiredSkills
+    if (updates.onboardingCompleted !== undefined) updateData.onboarding_completed = updates.onboardingCompleted
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase as any)

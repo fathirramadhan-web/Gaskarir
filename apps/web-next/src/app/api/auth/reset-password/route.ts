@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to reset password'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to reset password:', error)
+    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngereset password kamu, coba tap lagi nanti ya. ✌️' }, { status: 500 })
   }
 }

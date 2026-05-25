@@ -70,8 +70,8 @@ export async function POST(
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to submit answer'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to submit answer:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal nyimpen jawaban kamu, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }
 
@@ -91,7 +91,7 @@ export async function GET(
     const answers = await AnswerService.getAnswers(id)
     return NextResponse.json({ data: answers })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to get answers'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to get answers:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal ngambil data jawaban, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }

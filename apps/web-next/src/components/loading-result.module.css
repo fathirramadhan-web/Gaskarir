@@ -1,0 +1,140 @@
+.page {
+  min-height: 100vh;
+  background: #fff;
+  color: #000;
+  display: flex;
+  flex-direction: column;
+}
+
+.topBar {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  background: #fff;
+  border-bottom: 5px solid #000;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-headline);
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+
+.logo {
+  border: 2px solid #000;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 0 #000;
+  object-fit: cover;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 3px solid #000;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-headline);
+  font-size: 0.875rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0 0 #000;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.action:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 0 #000;
+}
+
+.stage {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px 72px;
+}
+
+.card {
+  width: min(100%, 680px);
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 36px;
+  background: #fff;
+  border: 5px solid #000;
+  box-shadow: 12px 12px 0 0 #000;
+}
+
+.spinner {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  border: 6px solid #000;
+  border-top-color: var(--color-primary);
+  border-right-color: var(--color-secondary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.copy {
+  min-width: 0;
+}
+
+.title {
+  font-family: var(--font-headline);
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  font-weight: 900;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  margin-top: 12px;
+  color: var(--color-on-surface-variant);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .topBar {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 14px 16px;
+  }
+
+  .action {
+    width: 100%;
+  }
+
+  .card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 28px 24px;
+    box-shadow: 8px 8px 0 0 #000;
+  }
+
+  .spinner {
+    width: 52px;
+    height: 52px;
+  }
+}

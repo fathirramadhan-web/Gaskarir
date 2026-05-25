@@ -44,7 +44,7 @@ export const generateDynamicPersona = (
   style: 'santai' | 'profesional' | 'teknis',
   lang: 'id' | 'en',
   id: string | undefined,
-  companyName: string = 'Latview AI'
+  companyName: string = 'GasKarir AI'
 ): Persona => {
   // Fallback for demo or missing ID
   const seed = id || 'demo-seed-123';
@@ -163,7 +163,7 @@ export const generateDynamicPersona = (
     name: selected.name,
     role,
     age: 30 + (seedValue % 20),
-    company: companyName || 'Latview AI',
+    company: companyName || 'GasKarir AI',
     bio,
     gender: selected.gender as 'male' | 'female',
     avatarIcon: stage === 'hr' ? 'person' : 'engineering',

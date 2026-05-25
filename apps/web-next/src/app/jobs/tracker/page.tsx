@@ -1,0 +1,509 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
+import styles from './tracker.module.css'
+
+const STATUS_LIST = [
+  { key: 'all', label: 'Semua', icon: 'list' },
+  { key: 'saved', label: 'Disimpan', icon: 'bookmark' },
+  { key: 'applied', label: 'Dilamar', icon: 'send' },
+  { key: 'interview', label: 'Interview', icon: 'mic' },
+  { key: 'offer', label: 'Offering', icon: 'workspace_premium' },
+  { key: 'accepted', label: 'Diterima', icon: 'check_circle' },
+  { key: 'rejected', label: 'Ditolak', icon: 'cancel' },
+] as const
+
+const STATUS_STYLE: Record<string, string> = {
+  saved: styles.statusSaved,
+  applied: styles.statusApplied,
+  interview: styles.statusInterview,
+  offer: styles.statusOffer,
+  accepted: styles.statusAccepted,
+  rejected: styles.statusRejected,
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  saved: 'Disimpan',
+  applied: 'Dilamar',
+  interview: 'Interview',
+  offer: 'Offering',
+  accepted: 'Diterima',
+  rejected: 'Ditolak',
+}
+
+interface Application {
+  id: string
+  title: string
+  company: string | null
+  status: string
+  notes: string | null
+  applied_at: string | null
+  next_action: string | null
+  deadline: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface Stats {
+  total: number
+  saved: number
+  applied: number
+  interview: number
+  offer: number
+  accepted: number
+  rejected: number
+}
+
+export default function JobTrackerPage() {
+  const [apps, setApps] = useState<Application[]>([])
+  const [stats, setStats] = useState<Stats>({ total: 0, saved: 0, applied: 0, interview: 0, offer: 0, accepted: 0, rejected: 0 })
+  const [filter, setFilter] = useState('all')
+  const [loading, setLoading] = useState(true)
+  const [showForm, setShowForm] = useState(false)
+  const [formLoading, setFormLoading] = useState(false)
+  const [editApp, setEditApp] = useState<Application | null>(null)
+
+  // Form fields
+  const [formTitle, setFormTitle] = useState('')
+  const [formCompany, setFormCompany] = useState('')
+  const [formStatus, setFormStatus] = useState('saved')
+  const [formNotes, setFormNotes] = useState('')
+  const [formNextAction, setFormNextAction] = useState('')
+  const [formDeadline, setFormDeadline] = useState('')
+
+  const fetchData = useCallback(async () => {
+    try {
+      const [appsRes, statsRes] = await Promise.all([
+        fetch('/api/jobs/applications'),
+        fetch('/api/jobs/stats'),
+      ])
+      const appsJson = await appsRes.json()
+      const statsJson = await statsRes.json()
+      setApps(appsJson.data || [])
+      setStats(statsJson.data || { total: 0, saved: 0, applied: 0, interview: 0, offer: 0, accepted: 0, rejected: 0 })
+    } catch (err) {
+      console.error('Failed to fetch tracker data:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  function resetForm() {
+    setFormTitle('')
+    setFormCompany('')
+    setFormStatus('saved')
+    setFormNotes('')
+    setFormNextAction('')
+    setFormDeadline('')
+    setShowForm(false)
+    setEditApp(null)
+  }
+
+  async function handleAddApplication(e: React.FormEvent) {
+    e.preventDefault()
+    if (!formTitle.trim()) return
+    setFormLoading(true)
+
+    try {
+      const res = await fetch('/api/jobs/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: formTitle.trim(),
+          company: formCompany.trim() || undefined,
+          status: formStatus,
+          notes: formNotes.trim() || undefined,
+          nextAction: formNextAction.trim() || undefined,
+          deadline: formDeadline || undefined,
+        }),
+      })
+      if (res.ok) {
+        resetForm()
+        fetchData()
+      }
+    } catch (err) {
+      console.error('Failed to add application:', err)
+    } finally {
+      setFormLoading(false)
+    }
+  }
+
+  async function handleUpdateStatus(appId: string, newStatus: string) {
+    try {
+      await fetch(`/api/jobs/applications/${appId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      })
+      fetchData()
+    } catch (err) {
+      console.error('Failed to update status:', err)
+    }
+  }
+
+  async function handleSaveEdit() {
+    if (!editApp) return
+    setFormLoading(true)
+    try {
+      await fetch(`/api/jobs/applications/${editApp.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: formStatus,
+          notes: formNotes.trim() || undefined,
+          nextAction: formNextAction.trim() || undefined,
+          deadline: formDeadline || undefined,
+        }),
+      })
+      resetForm()
+      fetchData()
+    } catch (err) {
+      console.error('Failed to update application:', err)
+    } finally {
+      setFormLoading(false)
+    }
+  }
+
+  async function handleDeleteApp(appId: string) {
+    if (!confirm('Hapus lamaran ini?')) return
+    try {
+      await fetch(`/api/jobs/applications/${appId}`, { method: 'DELETE' })
+      fetchData()
+    } catch (err) {
+      console.error('Failed to delete application:', err)
+    }
+  }
+
+  function openEditModal(app: Application) {
+    setEditApp(app)
+    setFormStatus(app.status)
+    setFormNotes(app.notes || '')
+    setFormNextAction(app.next_action || '')
+    setFormDeadline(app.deadline || '')
+  }
+
+  const filtered = filter === 'all' ? apps : apps.filter(a => a.status === filter)
+
+  function formatDate(dateStr: string | null) {
+    if (!dateStr) return '-'
+    return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+  }
+
+  function isDeadlineClose(deadline: string | null) {
+    if (!deadline) return false
+    const diff = new Date(deadline).getTime() - Date.now()
+    return diff > 0 && diff < 3 * 24 * 60 * 60 * 1000 // within 3 days
+  }
+
+  return (
+    <div className={styles.page}>
+      {/* Top Bar */}
+      <nav className={styles.topBar}>
+        <div className={styles.navLinks}>
+          <Link href="/jobs" className={styles.navLink}>Job Finder</Link>
+        </div>
+        <div className={styles.title}>Job Tracker</div>
+        <Link href="/dashboard" className={styles.closeBtn}>
+          <span className="material-symbols-outlined" style={{ fontSize: '1.5rem' }}>close</span>
+        </Link>
+      </nav>
+
+      <div className={styles.container}>
+        {/* Stats Overview */}
+        <div className={styles.statsGrid}>
+          <div className={styles.statCard}>
+            <div className={styles.statValue}>{stats.total}</div>
+            <div className={styles.statLabel}>Total Lamaran</div>
+          </div>
+          <div className={styles.statCard} style={{ borderColor: '#1d4ed8' }}>
+            <div className={styles.statValue} style={{ color: '#1d4ed8' }}>{stats.applied}</div>
+            <div className={styles.statLabel}>Dilamar</div>
+          </div>
+          <div className={styles.statCard} style={{ borderColor: '#eab308' }}>
+            <div className={styles.statValue} style={{ color: '#92400e' }}>{stats.interview}</div>
+            <div className={styles.statLabel}>Interview</div>
+          </div>
+          <div className={styles.statCard} style={{ borderColor: '#16a34a' }}>
+            <div className={styles.statValue} style={{ color: '#16a34a' }}>{stats.offer}</div>
+            <div className={styles.statLabel}>Offering</div>
+          </div>
+          <div className={styles.statCard} style={{ borderColor: '#15803d' }}>
+            <div className={styles.statValue} style={{ color: '#15803d' }}>{stats.accepted}</div>
+            <div className={styles.statLabel}>Diterima</div>
+          </div>
+          <div className={styles.statCard} style={{ borderColor: '#dc2626' }}>
+            <div className={styles.statValue} style={{ color: '#dc2626' }}>{stats.rejected}</div>
+            <div className={styles.statLabel}>Ditolak</div>
+          </div>
+        </div>
+
+        {/* Status Filter Tabs */}
+        <div className={styles.tabs}>
+          {STATUS_LIST.map(s => (
+            <button
+              key={s.key}
+              className={`${styles.tab} ${filter === s.key ? styles.tabActive : ''}`}
+              onClick={() => setFilter(s.key)}
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.25rem' }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>{s.icon}</span>
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Add Application */}
+        {!showForm ? (
+          <button className={styles.btnToggleForm} onClick={() => setShowForm(true)}>
+            <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>add_circle</span>
+            Tambah Lamaran Manual
+          </button>
+        ) : (
+          <form className={styles.addForm} onSubmit={handleAddApplication}>
+            <div className={styles.addFormTitle}>
+              <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>edit_note</span>
+              Tambah Lamaran Baru
+            </div>
+            <div className={styles.formGrid}>
+              <div>
+                <label className={styles.formLabel}>Posisi *</label>
+                <input
+                  className={styles.formInput}
+                  placeholder="contoh: Frontend Developer"
+                  value={formTitle}
+                  onChange={e => setFormTitle(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className={styles.formLabel}>Perusahaan</label>
+                <input
+                  className={styles.formInput}
+                  placeholder="contoh: PT Teknologi Indonesia"
+                  value={formCompany}
+                  onChange={e => setFormCompany(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={styles.formLabel}>Status</label>
+                <select
+                  className={styles.formSelect}
+                  value={formStatus}
+                  onChange={e => setFormStatus(e.target.value)}
+                >
+                  <option value="saved">Disimpan</option>
+                  <option value="applied">Dilamar</option>
+                  <option value="interview">Interview</option>
+                  <option value="offer">Offering</option>
+                  <option value="accepted">Diterima</option>
+                  <option value="rejected">Ditolak</option>
+                </select>
+              </div>
+              <div>
+                <label className={styles.formLabel}>Deadline</label>
+                <input
+                  type="date"
+                  className={styles.formInput}
+                  value={formDeadline}
+                  onChange={e => setFormDeadline(e.target.value)}
+                />
+              </div>
+            </div>
+            <div style={{ marginTop: '0.75rem' }}>
+              <label className={styles.formLabel}>Next Action</label>
+              <input
+                className={styles.formInput}
+                placeholder="contoh: Follow-up email HR, Siapkan portfolio..."
+                value={formNextAction}
+                onChange={e => setFormNextAction(e.target.value)}
+              />
+            </div>
+            <div style={{ marginTop: '0.75rem' }}>
+              <label className={styles.formLabel}>Catatan</label>
+              <textarea
+                className={styles.formTextarea}
+                placeholder="Catatan tambahan..."
+                value={formNotes}
+                onChange={e => setFormNotes(e.target.value)}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
+              <button type="button" className={styles.btnToggleForm} style={{ flex: 1 }} onClick={resetForm}>
+                Batal
+              </button>
+              <button
+                type="submit"
+                className={styles.btnAdd}
+                style={{ flex: 2 }}
+                disabled={!formTitle.trim() || formLoading}
+              >
+                {formLoading ? 'Menyimpan...' : 'Tambah Lamaran'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Applications List */}
+        <div>
+          <div className={styles.sectionHeader}>
+            <div className={styles.sectionTitle}>
+              {filter === 'all' ? 'Semua Lamaran' : STATUS_LABELS[filter] || filter}
+              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#6b7280', marginLeft: '0.5rem' }}>
+                ({filtered.length})
+              </span>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className={styles.emptyState}>
+              <span className="material-symbols-outlined" style={{ fontSize: '3rem', display: 'block', marginBottom: '0.5rem' }}>hourglass_empty</span>
+              <div className={styles.emptyTitle}>Memuat data...</div>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className={styles.emptyState}>
+              <span className="material-symbols-outlined" style={{ fontSize: '3rem', display: 'block', marginBottom: '0.5rem' }}>inbox</span>
+              <div className={styles.emptyTitle}>
+                {filter === 'all' ? 'Belum ada lamaran' : `Tidak ada lamaran berstatus "${STATUS_LABELS[filter]}"`}
+              </div>
+              <div className={styles.emptyDesc}>
+                {filter === 'all'
+                  ? 'Tambah lamaran manual atau simpan dari Job Finder.'
+                  : 'Coba filter status lainnya.'}
+              </div>
+            </div>
+          ) : (
+            <div className={styles.appList}>
+              {filtered.map(app => (
+                <div key={app.id} className={styles.appCard}>
+                  <div className={styles.appHeader}>
+                    <div>
+                      <div className={styles.appTitle}>{app.title}</div>
+                      <div className={styles.appCompany}>{app.company || 'Perusahaan tidak diketahui'}</div>
+                    </div>
+                    <span className={`${styles.statusBadge} ${STATUS_STYLE[app.status] || styles.statusSaved}`}>
+                      {STATUS_LABELS[app.status] || app.status}
+                    </span>
+                  </div>
+
+                  <div className={styles.appMeta}>
+                    {app.applied_at && (
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b7280' }}>
+                        Apply: {formatDate(app.applied_at)}
+                      </span>
+                    )}
+                    {app.deadline && (
+                      <span className={styles.deadlineBadge} style={isDeadlineClose(app.deadline) ? { background: '#fecaca', color: '#dc2626', borderColor: '#dc2626' } : {}}>
+                        Deadline: {formatDate(app.deadline)}
+                        {isDeadlineClose(app.deadline) && ' (Mendekati)'}
+                      </span>
+                    )}
+                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#9ca3af' }}>
+                      Updated: {formatDate(app.updated_at)}
+                    </span>
+                  </div>
+
+                  {app.next_action && (
+                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1d4ed8', marginBottom: '0.5rem' }}>
+                      Next: {app.next_action}
+                    </div>
+                  )}
+
+                  {app.notes && (
+                    <div className={styles.appNotes}>Catatan: {app.notes}</div>
+                  )}
+
+                  <div className={styles.appActions}>
+                    {/* Quick status change */}
+                    <select
+                      className={styles.editSelect}
+                      value={app.status}
+                      onChange={e => handleUpdateStatus(app.id, e.target.value)}
+                    >
+                      <option value="saved">Disimpan</option>
+                      <option value="applied">Dilamar</option>
+                      <option value="interview">Interview</option>
+                      <option value="offer">Offering</option>
+                      <option value="accepted">Diterima</option>
+                      <option value="rejected">Ditolak</option>
+                    </select>
+                    <button className={styles.btnSmall} onClick={() => openEditModal(app)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: '0.9rem' }}>edit</span>
+                      Edit
+                    </button>
+                    <button className={`${styles.btnSmall} ${styles.btnDanger}`} onClick={() => handleDeleteApp(app.id)} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: '0.9rem' }}>delete</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Edit Modal */}
+      {editApp && (
+        <div className={styles.modalOverlay} onClick={() => resetForm()}>
+          <div className={styles.modalContent} onClick={e => e.stopPropagation()}>
+            <div className={styles.modalTitle}>Edit: {editApp.title}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div>
+                <label className={styles.formLabel}>Status</label>
+                <select
+                  className={styles.formSelect}
+                  value={formStatus}
+                  onChange={e => setFormStatus(e.target.value)}
+                >
+                  <option value="saved">Disimpan</option>
+                  <option value="applied">Dilamar</option>
+                  <option value="interview">Interview</option>
+                  <option value="offer">Offering</option>
+                  <option value="accepted">Diterima</option>
+                  <option value="rejected">Ditolak</option>
+                </select>
+              </div>
+              <div>
+                <label className={styles.formLabel}>Deadline</label>
+                <input
+                  type="date"
+                  className={styles.formInput}
+                  value={formDeadline}
+                  onChange={e => setFormDeadline(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={styles.formLabel}>Next Action</label>
+                <input
+                  className={styles.formInput}
+                  placeholder="contoh: Follow-up email HR..."
+                  value={formNextAction}
+                  onChange={e => setFormNextAction(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={styles.formLabel}>Catatan</label>
+                <textarea
+                  className={styles.formTextarea}
+                  placeholder="Catatan tambahan..."
+                  value={formNotes}
+                  onChange={e => setFormNotes(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className={styles.modalActions}>
+              <button className={styles.btnModalCancel} onClick={resetForm}>Batal</button>
+              <button className={styles.btnModalSave} onClick={handleSaveEdit} disabled={formLoading}>
+                {formLoading ? 'Menyimpan...' : 'Simpan Perubahan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

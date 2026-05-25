@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
+import { LoadingResult } from '@/components/loading-result'
 import { useQuestions, useInterview, startInterview, submitAnswer, getAnswerFeedback, generateResult, submitQnaQuestion, getExampleAnswer } from '@/hooks/use-api'
 import { useSpeechRecognition } from '@/hooks/use-speech'
 import { generateDynamicPersona, type Persona } from '@/lib/utils/persona'
@@ -180,7 +180,7 @@ export default function InterviewSessionPage() {
       interviewData.question_count <= 5 ? 'santai' : interviewData.question_count <= 7 ? 'profesional' : 'teknis',
       (interviewData as any).language || 'id',
       id,
-      interviewData.company_name
+      interviewData.company_name ?? undefined
     )
   }, [id, interviewData])
 
@@ -789,25 +789,12 @@ export default function InterviewSessionPage() {
 
   // Block render while checking interview status to prevent intro flash on refresh
   if (id !== 'demo' && (interviewLoading || !interviewData || interviewData.status === 'in_progress' || interviewData.status === 'completed')) {
-    // Show the Neo-Brutalist loading screen matching the result page
     return (
-      <div style={{ background: '#fafafa', minHeight: '100vh', fontFamily: 'var(--font-headline)', color: '#000' }}>
-        <nav style={{ padding: '1rem 2rem', borderBottom: '4px solid #000', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
-            {/* Minimal logo without using next/image to avoid import issues if not already imported */}
-            <div style={{ width: '32px', height: '32px', border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '10px' }}>L</div>
-            LATVIEW
-          </div>
-        </nav>
-        <div style={{ padding: '4rem 2rem', display: 'flex', justifyContent: 'center' }}>
-          <div style={{ background: '#fff', border: '4px solid #000', padding: '3rem', width: '100%', maxWidth: '800px', boxShadow: '12px 12px 0px 0px #000' }}>
-            <h1 style={{ fontSize: '2.5rem', fontWeight: 900, marginBottom: '1rem', textTransform: 'uppercase' }}>
-              {isRedirecting ? 'MEMUAT HASIL...' : 'MEMUAT DATA...'}
-            </h1>
-            <p style={{ fontSize: '1.25rem', color: '#4b5563', fontWeight: 600 }}>Mohon tunggu sebentar.</p>
-          </div>
-        </div>
-      </div>
+      <LoadingResult
+        title={isRedirecting ? 'Lagi nyiapin hasil...' : 'Lagi ambil data...'}
+        subtitle="Bentar ya, jangan kemana-mana dulu."
+        actionHref="/dashboard"
+      />
     )
   }
 
@@ -821,7 +808,7 @@ export default function InterviewSessionPage() {
       </div>
 
       {/* ─── Center AI Stage ─── */}
-      <div className={styles.centerStage}>
+      <div className={`${styles.centerStage} ${showExampleModal ? styles.centerStageWithExample : ''}`}>
         <div 
           className={`${styles.aiAvatarCircle} ${isAiSpeaking ? styles.aiAvatarSpeaking : ''}`}
           style={{ borderColor: generatedPersona?.avatarColor || 'var(--color-primary)' }}
@@ -867,74 +854,64 @@ export default function InterviewSessionPage() {
 
       </div>
 
-      <div className={styles.listeningIndicator}>
-        <div className={`${styles.liveDotSmall} ${
-          isRecording ? styles.dotListening :
-          loadingFeedback ? styles.dotResponding :
-          isAiSpeaking ? styles.dotSpeaking :
-          ''
-        }`} />
-        {isRecording ? 'Pewawancara mendengarkan...' :
-         loadingFeedback ? 'Pewawancara merespon...' :
-         isAiSpeaking ? 'Pewawancara berbicara...' :
-         !userReady ? (greetingPlayed ? 'Katakan "Siap" atau klik tombol Mulai (Play)' : 'Pewawancara menyapa...') :
-         'Tekan tombol mikrofon di bawah'}
-      </div>
+      {/* ─── Bottom Area (Indicator + Controls) ─── */}
+      <div className={styles.bottomArea}>
+        <div className={styles.listeningIndicator}>
+          <div className={`${styles.liveDotSmall} ${
+            isRecording ? styles.dotListening :
+            loadingFeedback ? styles.dotResponding :
+            isAiSpeaking ? styles.dotSpeaking :
+            ''
+          }`} />
+          {isRecording ? 'Pewawancara mendengarkan...' :
+           loadingFeedback ? 'Pewawancara merespon...' :
+           isAiSpeaking ? 'Pewawancara berbicara...' :
+           !userReady ? (greetingPlayed ? 'Katakan "Siap" atau klik tombol Mulai (Play)' : 'Pewawancara menyapa...') :
+           'Tekan tombol mikrofon di bawah'}
+        </div>
 
-      {/* ─── Bottom Controls ─── */}
-      <div className={styles.bottomControlPill}>
-        <button className={styles.controlPillBtn} title="Info">
-          <span className="material-symbols-outlined" translate="no">info</span>
-        </button>
-        <button 
-          className={styles.controlPillBtn} 
-          title="Contoh Jawaban"
-          onClick={handleGenerateExample}
-          disabled={!userReady || isQnaMode || isLoadingExample || isProcessingRef.current}
-        >
-          <span className="material-symbols-outlined" translate="no">lightbulb</span>
-        </button>
-        {!userReady && greetingPlayed ? (
+        <div className={styles.bottomControlPill}>
+          <button className={styles.controlPillBtn} title="Info">
+            <span className="material-symbols-outlined" translate="no">info</span>
+          </button>
           <button 
-            className={`${styles.controlPillBtn} ${styles.btnBlue}`} 
-            onClick={handleReady}
-            title="Mulai Wawancara"
+            className={styles.controlPillBtn} 
+            title="Contoh Jawaban"
+            onClick={handleGenerateExample}
+            disabled={!userReady || isQnaMode || isLoadingExample || isProcessingRef.current}
           >
-            <span className="material-symbols-outlined" translate="no">play_arrow</span>
+            <span className="material-symbols-outlined" translate="no">lightbulb</span>
           </button>
-        ) : (
-          <button className={`${styles.controlPillBtn} ${styles.btnBlue}`} title="Chat">
-            <span className="material-symbols-outlined" translate="no">chat</span>
+
+          
+          <button 
+            className={`${styles.controlPillBtn} ${!isRecording && !isAiSpeaking ? styles.btnRed : ''} ${isAiSpeaking ? styles.btnDisabled : ''}`} 
+            onClick={toggleRecording}
+            disabled={isAiSpeaking}
+            title={isAiSpeaking ? 'Pewawancara sedang bicara' : (isRecording ? 'Matikan Mikrofon' : 'Nyalakan Mikrofon')}
+          >
+            <span className="material-symbols-outlined" translate="no">
+              {isAiSpeaking ? 'volume_up' : (isRecording ? 'mic' : 'mic_off')}
+            </span>
           </button>
-        )}
-        
-        <button 
-          className={`${styles.controlPillBtn} ${!isRecording && !isAiSpeaking ? styles.btnRed : ''} ${isAiSpeaking ? styles.btnDisabled : ''}`} 
-          onClick={toggleRecording}
-          disabled={isAiSpeaking}
-          title={isAiSpeaking ? 'Pewawancara sedang bicara' : (isRecording ? 'Matikan Mikrofon' : 'Nyalakan Mikrofon')}
-        >
-          <span className="material-symbols-outlined" translate="no">
-            {isAiSpeaking ? 'volume_up' : (isRecording ? 'mic' : 'mic_off')}
-          </span>
-        </button>
 
-        <button 
-          className={styles.controlPillBtn} 
-          title="camera"
-          style={{ cursor: 'default', opacity: 0.6 }}
-        >
-          <span className="material-symbols-outlined" translate="no">videocam_off</span>
-        </button>
+          <button 
+            className={styles.controlPillBtn} 
+            title="camera"
+            style={{ cursor: 'default', opacity: 0.6 }}
+          >
+            <span className="material-symbols-outlined" translate="no">videocam_off</span>
+          </button>
 
-        <button 
-          className={`${styles.controlPillBtn} ${styles.btnRed}`} 
-          onClick={handleEnd}
-          disabled={submitting}
-          title="Akhiri Wawancara"
-        >
-          <span className="material-symbols-outlined" translate="no">close</span>
-        </button>
+          <button 
+            className={`${styles.controlPillBtn} ${styles.btnRed}`} 
+            onClick={handleEnd}
+            disabled={submitting}
+            title="Akhiri Wawancara"
+          >
+            <span className="material-symbols-outlined" translate="no">close</span>
+          </button>
+        </div>
       </div>
 
       {/* ─── Modals ─── */}
@@ -1107,4 +1084,3 @@ export default function InterviewSessionPage() {
     </div>
   )
 }
-

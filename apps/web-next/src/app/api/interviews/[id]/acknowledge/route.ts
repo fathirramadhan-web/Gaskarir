@@ -30,8 +30,7 @@ export async function POST(
 
     return NextResponse.json({ data: acknowledgement })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to generate acknowledgement'
-    console.error('[Acknowledge API]', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to generate acknowledgement:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal mulai sesi interview, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }

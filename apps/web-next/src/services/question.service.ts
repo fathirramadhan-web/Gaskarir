@@ -1,6 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { generateInterviewQuestions } from './ai.service'
 import type { GenerateQuestionsDTO, Database } from '@/types'
 
 type QuestionRow = Database['public']['Tables']['questions']['Row']
@@ -37,12 +36,9 @@ export class QuestionService {
   ): Promise<QuestionRow[]> {
     const supabase = createAdminClient()
 
-    // First question is hardcoded per user request
-    const isEn = (dto as any).language === 'en'
-    const questions = [{
-      text: isEn ? "Tell me about yourself?" : "Coba ceritakan tentang diri Anda?",
-      type: "behavioral"
-    }]
+    const questions = [
+      this.pickOpeningQuestion(interviewId, dto)
+    ]
 
     const insertData = questions.map((q, index) => ({
       interview_id: interviewId,
@@ -150,5 +146,41 @@ export class QuestionService {
     ]
 
     return behavioralQuestions.slice(0, dto.questionCount)
+  }
+
+  private static pickOpeningQuestion(
+    interviewId: string,
+    dto: GenerateQuestionsDTO
+  ): { text: string; type: string } {
+    const isEn = dto.language === 'en'
+    const role = dto.jobTitle || (isEn ? 'this role' : 'ini')
+    const openings = isEn
+      ? [
+          `To start, which part of your background is most relevant to ${role}?`,
+          `Could you walk me through the experience you would most like to highlight for ${role}?`,
+          `What should I know first about your skills or experience for ${role}?`,
+          `Tell me about the work, project, or learning experience that best represents you for ${role}.`,
+          `How would you summarize your journey so far, especially in relation to ${role}?`,
+        ]
+      : [
+          `Untuk membuka sesi ini, bagian mana dari latar belakang Anda yang paling relevan dengan posisi ${role}?`,
+          `Ceritakan pengalaman yang paling ingin Anda tonjolkan untuk posisi ${role}.`,
+          `Hal apa yang pertama kali perlu saya tahu tentang skill atau pengalaman Anda untuk posisi ${role}?`,
+          `Ceritakan pekerjaan, proyek, atau pengalaman belajar yang paling mewakili diri Anda untuk posisi ${role}.`,
+          `Bagaimana Anda merangkum perjalanan Anda sejauh ini, terutama terkait posisi ${role}?`,
+        ]
+
+    return {
+      text: openings[this.hash(`${interviewId}:${role}`) % openings.length],
+      type: 'behavioral',
+    }
+  }
+
+  private static hash(value: string) {
+    let hash = 0
+    for (let i = 0; i < value.length; i += 1) {
+      hash = (hash * 31 + value.charCodeAt(i)) >>> 0
+    }
+    return hash
   }
 }

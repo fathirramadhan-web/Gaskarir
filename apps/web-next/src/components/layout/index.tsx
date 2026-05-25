@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { useAuth } from '@/context/auth-context'
 import styles from './layout.module.css'
 
 interface NavItem {
@@ -25,10 +24,12 @@ export function Sidebar() {
     <aside className={styles.sidebar}>
       <div className={styles.brand}>
         <h1 className={styles.brandName} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Image src="/latview-logo.png" alt="Latview Logo" width={32} height={32} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
-          LATVIEW
+          <span className={styles.brandLogoFrame}>
+            <Image src="/gaskarir-logo.png" alt="GasKarir Logo" width={56} height={56} className={styles.brandLogo} />
+          </span>
+          GasKarir
         </h1>
-        <span className={styles.brandTag}>AI Interview — Semua Bidang</span>
+        <span className={styles.brandTag}>AI Career Prep Suite</span>
       </div>
       <nav className={styles.nav}>
         {navItems.map((item) => (
@@ -56,9 +57,11 @@ export function Sidebar() {
 export function TopBar() {
   return (
     <header className={styles.topBar}>
-      <Link href="/dashboard" className={styles.topBarBrand} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Image src="/latview-logo.png" alt="Latview Logo" width={28} height={28} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
-        LATVIEW
+      <Link href="/dashboard" className={styles.topBarBrand} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <span className={styles.topBarLogoFrame}>
+          <Image src="/gaskarir-logo.png" alt="GasKarir Logo" width={48} height={48} className={styles.brandLogo} />
+        </span>
+        GasKarir
       </Link>
     </header>
   )
@@ -67,9 +70,9 @@ export function TopBar() {
 export function BottomNav() {
   const pathname = usePathname()
   const items = [
-    { href: '/dashboard', icon: '🎙️', label: 'Beranda' },
-    { href: '/interview/history', icon: '🕒', label: 'Riwayat' },
-    { href: '/profile', icon: '👤', label: 'Profil' },
+    { href: '/dashboard', icon: 'home', label: 'Beranda' },
+    { href: '/interview/history', icon: 'history', label: 'Riwayat' },
+    { href: '/profile', icon: 'person', label: 'Profil' },
   ]
 
   return (
@@ -99,7 +102,7 @@ export function Ticker() {
   return (
     <div className={styles.ticker}>
       <div className={styles.tickerContent}>
-        ⚡️ JANGAN GUGUP! Latih mental interview-mu sekarang dengan Latview AI. &nbsp;&nbsp;&nbsp;&nbsp; 💥 Simulasi roleplay langsung sesuai bidang profesimu. &nbsp;&nbsp;&nbsp;&nbsp; 🏆 Evaluasi instan: Temukan kelemahanmu sebelum rekruter menyadarinya! &nbsp;&nbsp;&nbsp;&nbsp; 🚀 Berhenti overthinking, ayo mulai sesi interview barumu hari ini!
+        GAS KARIRMU! Rapikan CV, latihan interview, kerjakan assessment, cari job, dan track lamaranmu bareng GasKarir AI. &nbsp;&nbsp;&nbsp;&nbsp; Persiapan lebih rapi dari CV sampai offering. &nbsp;&nbsp;&nbsp;&nbsp; Berhenti overthinking, mulai susun langkah kariermu hari ini.
       </div>
     </div>
   )

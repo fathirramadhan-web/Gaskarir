@@ -24,8 +24,8 @@ export async function GET() {
     const interviews = await InterviewService.listInterviews(user.id)
     return NextResponse.json({ data: interviews })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to list interviews'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to list interviews:', error)
+    return NextResponse.json({ error: 'Waduh, sistemnya lagi capek buat ngambil daftar interview, refresh dikit abis itu coba lagi deh. 🚀' }, { status: 500 })
   }
 }
 
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to create interview'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to create interview:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal bikin sesi interview, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }

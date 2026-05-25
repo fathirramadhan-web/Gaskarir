@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { InterviewService } from '@/services/interview.service'
 import InterviewSessionClient from './client'
 
+
 export default async function InterviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   

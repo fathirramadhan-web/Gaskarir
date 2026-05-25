@@ -21,8 +21,8 @@ export async function GET(
     const result = await ResultService.getResult(id)
     return NextResponse.json({ data: result })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to get result'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to get result:', error)
+    return NextResponse.json({ error: 'Duh, servernya lagi ngambek nih pas nyiapin hasil evaluasi, coba bentar lagi ya! 🥺' }, { status: 500 })
   }
 }
 
@@ -69,6 +69,7 @@ export async function POST(
     return NextResponse.json({ data: result }, { status: 201 })
   } catch (error: any) {
     console.error('generateResult error:', error)
-    return NextResponse.json({ error: error.message || 'Failed to generate result', detail: error }, { status: 500 })
+    console.error('[API Error] Failed to generate result:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal bikin hasil evaluasi, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }

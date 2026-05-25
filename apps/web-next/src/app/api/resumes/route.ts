@@ -20,8 +20,8 @@ export async function GET() {
     const resumes = await ResumeService.listResumes(user.id)
     return NextResponse.json({ data: resumes })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to list resumes'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to list resumes:', error)
+    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngambil daftar CV kamu, coba tap lagi nanti ya. ✌️' }, { status: 500 })
   }
 }
 
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to upload resume'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to upload resume:', error)
+    return NextResponse.json({ error: 'Hmm, koneksinya lagi galau nih pas ngunggah CV kamu, give us a sec terus coba lagi ya! ✨' }, { status: 500 })
   }
 }

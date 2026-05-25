@@ -21,11 +21,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
   border: 2px solid #000;
-  padding: 4px;
   background: #fff;
   box-shadow: 2px 2px 0px 0px #000;
-  border-radius: 4px;
+  border-radius: 8px;
+}
+
+.brandLogoImage {
+  width: 125%;
+  height: 125%;
+  object-fit: cover;
+  transform: scale(1.18);
 }
 
 .brandName {

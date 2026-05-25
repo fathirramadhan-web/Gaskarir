@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
 import styles from './onboarding.module.css'
 
 const WORK_EXPERIENCES = [
@@ -191,6 +190,21 @@ export default function OnboardingPage() {
     }
   }
 
+  const handleSkip = async () => {
+    setSaving(true)
+    try {
+      await fetch('/api/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ skip: true }),
+      })
+    } catch (err) {
+      console.error('Failed to skip onboarding:', err)
+    }
+    setSaving(false)
+    router.push('/dashboard')
+  }
+
   const handleBack = () => {
     if (step > 1) {
       setStep(step - 1)
@@ -212,7 +226,7 @@ export default function OnboardingPage() {
         <div className={styles.topBar}>
           <div className={styles.progressContainer}>
             <span>Langkah {step} dari {totalSteps}</span>
-            <button className={styles.skipBtn} onClick={() => router.push('/dashboard')}>
+            <button className={styles.skipBtn} onClick={handleSkip} disabled={saving}>
               Lewati
             </button>
           </div>
@@ -250,7 +264,7 @@ export default function OnboardingPage() {
           </div>
 
           <div className={styles.introBottomNav}>
-            <button className={styles.btnNantiAja} onClick={() => router.push('/dashboard')}>
+            <button className={styles.btnNantiAja} onClick={handleSkip} disabled={saving}>
               Nanti Aja
             </button>
             <button className={styles.btnPersonalisasi} onClick={() => setStep(1)}>

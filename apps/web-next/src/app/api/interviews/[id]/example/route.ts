@@ -42,58 +42,43 @@ export async function POST(
     // Get interview context for job title and language
     const interview = await InterviewService.getInterview(id)
     
-    // Get User Profile for Personalization
-    let profileContext = ''
-    try {
-      const profile = await ProfileService.getProfile(user.id)
-      const profileParts = []
-      if (profile.full_name) profileParts.push(`Name: ${profile.full_name}`)
-      if (profile.experience_level) profileParts.push(`Experience Level: ${profile.experience_level}`)
-      if (profile.skills && Array.isArray(profile.skills) && profile.skills.length > 0) {
-        profileParts.push(`Skills: ${profile.skills.join(', ')}`)
-      }
-      if (profile.education && Array.isArray(profile.education) && profile.education.length > 0) {
-        const edu = profile.education.map((e: any) => `${e.degree} at ${e.institution}`).join(', ')
-        profileParts.push(`Education: ${edu}`)
-      }
-      if (profile.career_targets && typeof profile.career_targets === 'object') {
-        const targets = profile.career_targets as any
-        if (targets.industries) profileParts.push(`Target Industries: ${targets.industries.join(', ')}`)
-        if (targets.roles) profileParts.push(`Target Roles: ${targets.roles.join(', ')}`)
-      }
-      if (profileParts.length > 0) {
-        profileContext = "User Profile Information:\n" + profileParts.join('\n')
-      }
-    } catch (err) {
-      console.warn('Could not fetch profile for example answer', err)
-    }
-
-    let resumeText = undefined
+    let finalContext: string | undefined
     if (interview.resume_id) {
       try {
         const resume = await ResumeService.getResume(interview.resume_id)
         if (resume.extracted_text) {
-          resumeText = resume.extracted_text
+          finalContext = "Candidate CV:\n" + resume.extracted_text
         } else if (resume.extracted_skills) {
-          resumeText = "Skills: " + JSON.stringify(resume.extracted_skills)
+          finalContext = "Candidate CV skills:\n" + JSON.stringify(resume.extracted_skills)
         }
       } catch (err) {
         console.warn('Could not fetch resume for example answer', err)
       }
-    }
-    
-    // Combine profile and resume
-    let combinedContext = undefined
-    if (resumeText || profileContext) {
-      combinedContext = [profileContext, resumeText].filter(Boolean).join('\n\n---\n\n')
+    } else {
+      try {
+        const profile = await ProfileService.getProfile(user.id)
+        const profileParts = []
+        if (profile.full_name) profileParts.push(`Name: ${profile.full_name}`)
+        if (profile.experience_level) profileParts.push(`Experience Level: ${profile.experience_level}`)
+        if (profile.skills && profile.skills.length > 0) {
+          profileParts.push(`Skills: ${profile.skills.join(', ')}`)
+        }
+        if (profile.education) profileParts.push(`Education: ${profile.education}`)
+        if (profile.career_targets) profileParts.push(`Career Targets: ${profile.career_targets}`)
+        if (profileParts.length > 0) {
+          finalContext = "User Profile Information:\n" + profileParts.join('\n')
+        }
+      } catch (err) {
+        console.warn('Could not fetch profile for example answer', err)
+      }
     }
 
     const exampleAnswer = await generateExampleAnswer({
       jobTitle: interview.job_title,
       questionText,
       questionType,
-      language: (interview as any).language || 'id',
-      resumeText: combinedContext,
+      language: interview.language === 'en' ? 'en' : 'id',
+      resumeText: finalContext,
     })
 
     return NextResponse.json({ 
@@ -103,8 +88,7 @@ export async function POST(
     if (error instanceof ValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
-    const message = error instanceof Error ? error.message : 'Failed to generate example answer'
-    console.error('[Example API]', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to generate example answer:', error)
+    return NextResponse.json({ error: 'Yah, maaf banget kita gagal bikin contoh jawaban, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
   }
 }

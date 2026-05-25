@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useParams } from 'next/navigation'
+import { LoadingResult } from '@/components/loading-result'
 import { useResult, useInterview } from '@/hooks/use-api'
 import styles from './result.module.css'
 
@@ -43,26 +44,7 @@ export default function InterviewResultPage() {
 
   if (resultLoading) {
     return (
-      <div className={styles.page}>
-        <nav className={styles.topBar}>
-          <div className={styles.brand} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Image src="/latview-logo.png" alt="Latview Logo" width={32} height={32} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
-            LATVIEW
-          </div>
-          <Link href="/dashboard" className={styles.backBtn}>
-            <span className="material-symbols-outlined">arrow_back</span>
-            Dashboard
-          </Link>
-        </nav>
-        <div className={styles.container}>
-          <div className={styles.scoreHero}>
-            <div className={styles.heroContent}>
-              <h1 className={styles.heroTitle}>Memuat Hasil...</h1>
-              <p className={styles.heroSub}>Mohon tunggu sebentar.</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <LoadingResult actionHref="/dashboard" />
     )
   }
 
@@ -71,8 +53,8 @@ export default function InterviewResultPage() {
       <div className={styles.page}>
         <nav className={styles.topBar}>
           <div className={styles.brand} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Image src="/latview-logo.png" alt="Latview Logo" width={32} height={32} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
-            LATVIEW
+            <Image src="/gaskarir-logo.png" alt="GasKarir Logo" width={48} height={48} style={{ border: '2px solid #000', borderRadius: '8px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)', objectFit: 'cover' }} />
+            GasKarir
           </div>
           <Link href="/dashboard" className={styles.backBtn}>
             <span className="material-symbols-outlined">arrow_back</span>
@@ -111,7 +93,7 @@ export default function InterviewResultPage() {
   })
 
   // Menggabungkan data baru dari database relasi (jika ada) ++ data legacy
-  const questionReviews = [...(result.question_reviews || []), ...mappedLegacyReviews]
+  const questionReviews = [...((result as any).question_reviews || []), ...mappedLegacyReviews]
   const pureFeedback = result.feedback_items?.filter((f: any) => f.category !== 'example') || []
 
   const getScoreColor = (score: number) => {
@@ -125,14 +107,14 @@ export default function InterviewResultPage() {
   const star = [
     { letter: 'S', label: 'Situation', score: result.situation_score, bg: 'var(--color-primary-container)' },
     { letter: 'T', label: 'Task', score: result.task_score, bg: 'var(--color-secondary-container)' },
-    { letter: 'A', label: 'Action', score: result.action_score, bg: 'var(--color-tertiary-container)' },
+    { letter: 'A', label: 'Action', score: result.action_score, bg: 'var(--color-warning)' },
     { letter: 'R', label: 'Result', score: result.result_score, bg: 'var(--color-green)' },
   ]
 
   const skills = [
     { name: 'Komunikasi', score: result.communication_score, color: 'var(--color-primary-container)' },
     { name: 'Problem Solving', score: result.problem_solving_score, color: 'var(--color-secondary-container)' },
-    { name: 'Leadership', score: result.leadership_score, color: 'var(--color-tertiary-container)' },
+    { name: 'Leadership', score: result.leadership_score, color: 'var(--color-warning)' },
     { name: 'Adaptasi', score: result.adaptability_score, color: 'var(--color-green)' },
   ]
 
@@ -145,8 +127,8 @@ export default function InterviewResultPage() {
       {/* ─── Top Bar ─── */}
       <nav className={styles.topBar}>
         <div className={styles.brand} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Image src="/latview-logo.png" alt="Latview Logo" width={32} height={32} style={{ border: '2px solid #000', borderRadius: '4px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)' }} />
-          LATVIEW
+          <Image src="/gaskarir-logo.png" alt="GasKarir Logo" width={48} height={48} style={{ border: '2px solid #000', borderRadius: '8px', boxShadow: '2px 2px 0px 0px rgba(0,0,0,1)', objectFit: 'cover' }} />
+          GasKarir
         </div>
         <Link href="/dashboard" className={styles.backBtn}>
           <span className="material-symbols-outlined">arrow_back</span>

@@ -6,7 +6,7 @@ export async function GET() {
     const stats = await AnalyticsService.getGlobalStats()
     return NextResponse.json({ data: stats })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to get global stats'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to get global stats:', error)
+    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngambil data statistik, coba tap lagi nanti ya. ✌️' }, { status: 500 })
   }
 }

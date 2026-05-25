@@ -54,9 +54,10 @@ export default function SetupWizardPage() {
   
   // Data
   const { data: apiInterviews, refetch: refetchInterviews } = useInterviews()
+  type SavedInterview = NonNullable<typeof apiInterviews>[number]
   
   // Deduplicate saved jobs by job_title and company_name so repeated attempts don't multiply in the UI
-  const savedJobs = (apiInterviews || []).reduce((acc: any[], current) => {
+  const savedJobs = (apiInterviews || []).reduce<SavedInterview[]>((acc, current) => {
     const isDuplicate = acc.find(item => 
       item.job_title === current.job_title && 
       (item.company_name || '') === (current.company_name || '')
@@ -222,16 +223,12 @@ export default function SetupWizardPage() {
     try {
       // Upload to Supabase Storage
       const resume = await uploadResume(file)
+      await extractResumeText(resume.id)
       setUploadedResumeId(resume.id)
       setUploadedFileName(file.name)
-
-      // Trigger AI extraction in background (non-blocking)
-      extractResumeText(resume.id).catch(err => {
-        console.warn('Resume extraction failed (non-critical):', err)
-      })
     } catch (err: unknown) {
       console.error(err)
-      setErrorModal({ title: 'Upload Gagal', message: 'Gagal mengunggah CV. Periksa koneksi Anda dan coba lagi.' })
+      setErrorModal({ title: 'Upload Gagal', message: 'Gagal mengunggah atau membaca CV. Periksa file Anda dan coba lagi.' })
       setUploadedResumeId(null)
       setUploadedFileName(null)
     } finally {
@@ -546,7 +543,7 @@ export default function SetupWizardPage() {
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploadingCV}
                 >
-                  {uploadingCV ? 'Mengupload...' : 'Pilih File'}
+                  {uploadingCV ? 'Membaca CV...' : 'Pilih File'}
                 </button>
               </div>
             )}
@@ -557,7 +554,7 @@ export default function SetupWizardPage() {
                 <button className={styles.btnBack} onClick={() => router.push('/dashboard')}>Kembali</button>
                 <button
                   className={`${styles.btnNext} ${uploadedResumeId ? styles.btnNextActive : ''}`}
-                  disabled={!uploadedResumeId}
+                  disabled={!uploadedResumeId || uploadingCV}
                   onClick={handleNextStep}
                 >
                   Berikutnya

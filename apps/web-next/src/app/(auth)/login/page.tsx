@@ -87,14 +87,14 @@ export default function LoginPage() {
       <header className={styles.header}>
         <div className={styles.brandLogo}>
           <Image 
-            src="/latview-logo.png" 
-            alt="Latview Logo" 
-            width={40} 
-            height={40} 
-            style={{ borderRadius: '8px' }}
+            src="/gaskarir-logo.png" 
+            alt="GasKarir Logo" 
+            width={96} 
+            height={96} 
+            className={styles.brandLogoImage}
           />
         </div>
-        <h1 className={styles.brandName}>LATVIEW</h1>
+        <h1 className={styles.brandName}>GasKarir</h1>
       </header>
 
       {/* Main Form Card */}
@@ -202,7 +202,7 @@ export default function LoginPage() {
 
           <div className={styles.footer}>
             <p className={styles.footerText}>
-              {isLogin ? 'Baru di Latview?' : 'Sudah punya akun?'}
+              {isLogin ? 'Baru di GasKarir?' : 'Sudah punya akun?'}
             </p>
             <button
               type="button"

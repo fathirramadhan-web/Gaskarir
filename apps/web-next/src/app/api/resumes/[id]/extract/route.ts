@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { extractResumeTextFromFile } from '@/lib/resume-file-extraction'
 import { ResumeService } from '@/services/resume.service'
 import { extractResumeContent } from '@/services/ai.service'
+
+export const runtime = 'nodejs'
 
 /**
  * POST /api/resumes/[id]/extract
@@ -38,24 +41,10 @@ export async function POST(
       )
     }
 
-    // Detect if the file is an image for OCR
-    const isImage = fileData.type.startsWith('image/')
-    let imagePart = undefined
-    let fileText = ''
-
-    if (isImage) {
-      const buffer = await fileData.arrayBuffer()
-      const base64 = Buffer.from(buffer).toString('base64')
-      imagePart = {
-        inlineData: {
-          data: base64,
-          mimeType: fileData.type
-        }
-      }
-    } else {
-      // Convert file to text for AI processing (PDF/Doc/Text)
-      fileText = await fileData.text()
-    }
+    const file = new File([fileData], resume.file_name, {
+      type: fileData.type,
+    })
+    const fileText = await extractResumeTextFromFile(file)
 
     // Use AI to extract structured information
     let extractedText = fileText
@@ -63,10 +52,10 @@ export async function POST(
 
     if (process.env.GEMINI_API_KEY || process.env.OPENROUTER_API_KEY) {
       try {
-        const extraction = await extractResumeContent(fileText, imagePart)
+        const extraction = await extractResumeContent(fileText)
         extractedText = extraction.extractedText || extraction.summary || fileText
         extractedSkills = extraction.skills || []
-        console.log(`[AI] Extracted ${extractedSkills.length} skills from resume ${id} (OCR: ${isImage})`)
+        console.log(`[AI] Extracted ${extractedSkills.length} skills from resume ${id}`)
       } catch (err) {
         console.warn('[AI] Failed to extract resume content, using raw text:', err)
         // Fallback: use raw text and empty skills
@@ -82,7 +71,7 @@ export async function POST(
 
     return NextResponse.json({ data: updated })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to extract resume'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API Error] Failed to extract resume:', error)
+    return NextResponse.json({ error: 'Duh, servernya lagi ngambek nih pas ngebaca data CV kamu, coba bentar lagi ya! 🥺' }, { status: 500 })
   }
 }
