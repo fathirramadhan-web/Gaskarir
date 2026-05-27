@@ -6,17 +6,6 @@ import { useRouter } from 'next/navigation'
 import styles from './builder.module.css'
 import { SOFT_SKILLS, HARD_SKILLS, SOFTWARE_SKILLS } from './skills-data'
 
-const STEPS = [
-  { id: 1, title: 'Info Pribadi', icon: 'person' },
-  { id: 2, title: 'Pendidikan', icon: 'school' },
-  { id: 3, title: 'Pengalaman', icon: 'work' },
-  { id: 4, title: 'Organisasi', icon: 'group' },
-  { id: 5, title: 'Sertifikasi', icon: 'workspace_premium' },
-  { id: 6, title: 'Bahasa', icon: 'language' },
-  { id: 7, title: 'Lainnya', icon: 'star' },
-  { id: 8, title: 'Preview', icon: 'visibility' },
-]
-
 interface PersonalInfo {
   firstName: string
   lastName: string
@@ -120,8 +109,59 @@ export default function CVBuilderPage() {
   const previewRef = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState(1)
   const [saving, setSaving] = useState(false)
+  const [preparedPdf, setPreparedPdf] = useState<{ key: string; url: string; filename: string } | null>(null)
+  const [pdfStatus, setPdfStatus] = useState<'idle' | 'preparing' | 'ready' | 'error'>('idle')
+  const [pdfRetryToken, setPdfRetryToken] = useState(0)
+  const preparedPdfRef = useRef<{ key: string; url: string; filename: string } | null>(null)
+  const pdfRequestRef = useRef(0)
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null)
   const [generatingAI, setGeneratingAI] = useState<string | null>(null)
+  const [cvLanguage, setCvLanguage] = useState<'id' | 'en'>('id')
+  const t = (id: string, en: string) => (cvLanguage === 'id' ? id : en)
+
+  const STEPS = [
+    { id: 1, title: t('Info Pribadi', 'Personal Info'), icon: 'person' },
+    { id: 2, title: t('Pendidikan', 'Education'), icon: 'school' },
+    { id: 3, title: t('Pengalaman', 'Experience'), icon: 'work' },
+    { id: 4, title: t('Organisasi', 'Organizations'), icon: 'group' },
+    { id: 5, title: t('Sertifikasi', 'Certifications'), icon: 'workspace_premium' },
+    { id: 6, title: t('Bahasa', 'Languages'), icon: 'language' },
+    { id: 7, title: t('Lainnya', 'Others'), icon: 'star' },
+    { id: 8, title: 'Preview', icon: 'visibility' },
+  ]
+  const EDUCATION_LEVEL_OPTIONS = [
+    { value: 'sma-smk', id: 'SMA/SMK', en: 'High School' },
+    { value: 'd3', id: 'D3', en: 'Diploma 3' },
+    { value: 'd4', id: 'D4', en: 'Diploma 4' },
+    { value: 's1', id: 'S1', en: "Bachelor's Degree" },
+    { value: 's2', id: 'S2', en: "Master's Degree" },
+    { value: 's3', id: 'S3', en: 'Doctorate (Ph.D)' },
+  ]
+  const EMPLOYMENT_TYPE_OPTIONS = [
+    { value: 'Penuh Waktu', id: 'Penuh Waktu', en: 'Full-time' },
+    { value: 'Kontrak', id: 'Kontrak', en: 'Contract' },
+    { value: 'Pekerja Lepas', id: 'Pekerja Lepas', en: 'Freelance' },
+    { value: 'Magang', id: 'Magang', en: 'Internship' },
+  ]
+  const LANGUAGE_FLUENCY_OPTIONS = [
+    { value: 'beginner', id: 'Pemula', en: 'Beginner' },
+    { value: 'basic', id: 'Dasar', en: 'Basic' },
+    { value: 'intermediate', id: 'Menengah', en: 'Intermediate' },
+    { value: 'upper-intermediate', id: 'Menengah Atas', en: 'Upper Intermediate' },
+    { value: 'advanced', id: 'Mahir', en: 'Advanced' },
+    { value: 'fluent', id: 'Fasih', en: 'Fluent' },
+    { value: 'native', id: 'Penutur Asli', en: 'Native' },
+  ]
+  const ACHIEVEMENT_LEVEL_OPTIONS = [
+    { value: 'Internasional', id: 'Internasional', en: 'International' },
+    { value: 'Nasional', id: 'Nasional', en: 'National' },
+    { value: 'Regional', id: 'Regional', en: 'Regional' },
+    { value: 'Lokal', id: 'Lokal', en: 'Local' },
+    { value: 'Kampus', id: 'Kampus', en: 'Campus' },
+  ]
+  const LEVEL_LABELS = cvLanguage === 'id'
+    ? ['', 'Pemula', 'Dasar', 'Menengah', 'Mahir', 'Ahli']
+    : ['', 'Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert']
   const [profileData, setProfileData] = useState<{
     education: Education[],
     experience: Experience[],
@@ -202,6 +242,76 @@ export default function CVBuilderPage() {
     loadHistoricalData()
   }, [])
 
+  function normalizeDegreeLevel(value?: string) {
+    const normalized = (value || '').trim()
+    const map: Record<string, string> = {
+      'SMA/SMK': 'sma-smk',
+      'High School': 'sma-smk',
+      'D3': 'd3',
+      'Diploma 3': 'd3',
+      'D4': 'd4',
+      'Diploma 4': 'd4',
+      'S1': 's1',
+      "Bachelor's Degree": 's1',
+      'S2': 's2',
+      "Master's Degree": 's2',
+      'S3': 's3',
+      'Doctorate (Ph.D)': 's3',
+    }
+    return map[normalized] || normalized
+  }
+
+  function getDegreeLevelLabel(value?: string) {
+    const normalized = normalizeDegreeLevel(value)
+    const option = EDUCATION_LEVEL_OPTIONS.find(item => item.value === normalized)
+    return option ? t(option.id, option.en) : (value || '')
+  }
+
+  function normalizeEmploymentType(value?: string) {
+    const map: Record<string, string> = {
+      'Full-time': 'Penuh Waktu',
+      'Contract': 'Kontrak',
+      'Freelance': 'Pekerja Lepas',
+      'Internship': 'Magang',
+    }
+    return map[value || ''] || value || 'Penuh Waktu'
+  }
+
+  function getEmploymentTypeLabel(value?: string) {
+    const normalized = normalizeEmploymentType(value)
+    const option = EMPLOYMENT_TYPE_OPTIONS.find(item => item.value === normalized)
+    return option ? t(option.id, option.en) : normalized
+  }
+
+  function isInternshipExperience(exp: Experience) {
+    return normalizeEmploymentType(exp.type) === 'Magang'
+  }
+
+  function normalizeFluency(value?: string) {
+    const normalized = (value || '').trim()
+    const option = LANGUAGE_FLUENCY_OPTIONS.find(item =>
+      item.value === normalized || item.id === normalized || item.en === normalized
+    )
+    return option?.value || normalized
+  }
+
+  function getFluencyLabel(value?: string) {
+    const normalized = normalizeFluency(value)
+    const option = LANGUAGE_FLUENCY_OPTIONS.find(item => item.value === normalized)
+    return option ? t(option.id, option.en) : (value || '')
+  }
+
+  function getAchievementLevelLabel(value?: string) {
+    const option = ACHIEVEMENT_LEVEL_OPTIONS.find(item => item.value === value || item.id === value || item.en === value)
+    return option ? t(option.id, option.en) : (value || '')
+  }
+
+  function getSkillTypeLabel(type: string) {
+    if (type === 'Soft Skill') return t('Soft Skill', 'Soft Skills')
+    if (type === 'Hard Skill') return t('Hard Skill', 'Hard Skills')
+    return 'Software'
+  }
+
   function formatMonthYear(dateString: string) {
     if (!dateString) return ''
     const parts = dateString.split('-')
@@ -210,7 +320,7 @@ export default function CVBuilderPage() {
     const month = parts[1]
     if (!year || !month) return dateString
     const date = new Date(parseInt(year), parseInt(month) - 1)
-    return date.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+    return date.toLocaleDateString(cvLanguage === 'id' ? 'id-ID' : 'en-US', { month: 'long', year: 'numeric' })
   }
 
   async function handleGenerateAI(section: string, contextObj: any, setter: (val: string) => void) {
@@ -219,13 +329,13 @@ export default function CVBuilderPage() {
       const res = await fetch('/api/cv/generate-content', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ section, context: contextObj, language: 'id' })
+        body: JSON.stringify({ section, context: contextObj, language: cvLanguage })
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Gagal generate dengan AI')
+      if (!res.ok) throw new Error(json.error || t('Gagal membuat konten dengan AI', 'Failed to generate content with AI'))
       if (json.data?.content) setter(json.data.content)
     } catch (err: any) {
-      setErrorModal({ title: 'Gagal', message: err.message })
+      setErrorModal({ title: t('Gagal', 'Error'), message: err.message })
     } finally {
       setGeneratingAI(null)
     }
@@ -238,10 +348,10 @@ export default function CVBuilderPage() {
     const end = activeEl.selectionEnd
     const selectedText = currentValue.substring(start, end)
     let replacement = ''
-    if (type === 'bold') replacement = `**${selectedText || 'Teks Tebal'}**`
-    if (type === 'italic') replacement = `*${selectedText || 'Teks Miring'}*`
-    if (type === 'list') replacement = `\n• ${selectedText || 'Poin'}`
-    if (type === 'link') replacement = `[${selectedText || 'Teks Tautan'}](https://)`
+    if (type === 'bold') replacement = `**${selectedText || t('Teks Tebal', 'Bold Text')}**`
+    if (type === 'italic') replacement = `*${selectedText || t('Teks Miring', 'Italic Text')}*`
+    if (type === 'list') replacement = `\n• ${selectedText || t('Poin', 'Point')}`
+    if (type === 'link') replacement = `[${selectedText || t('Teks Tautan', 'Link Text')}](https://)`
     if (replacement) {
       const newValue = currentValue.substring(0, start) + replacement + currentValue.substring(end)
       setter(newValue)
@@ -281,8 +391,16 @@ export default function CVBuilderPage() {
   }
 
   function saveOrgForm() {
+    if (!isOrgFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!orgForm.organization || !orgForm.role) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama organisasi dan peran wajib diisi.', 'Organization name and role are required.') })
+      return
+    }
     if (!orgForm.role?.trim() && !orgForm.organization?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi setidaknya jabatan atau nama organisasi.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi setidaknya jabatan atau nama organisasi.', 'Please fill at least the role or organization name.') })
       return
     }
     const finalOrg = { ...orgForm, id: editingOrgId || crypto.randomUUID() } as Organization
@@ -324,8 +442,16 @@ export default function CVBuilderPage() {
     setCertModal('form')
   }
   function saveCertForm() {
+    if (!isCertFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!certForm.name || !certForm.issuer) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama sertifikasi dan penerbit wajib diisi.', 'Certification name and issuer are required.') })
+      return
+    }
     if (!certForm.name?.trim() && !certForm.issuer?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi setidaknya nama sertifikasi atau penerbit.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi setidaknya nama sertifikasi atau penerbit.', 'Please fill at least the certification name or issuer.') })
       return
     }
     const finalCert = { ...certForm, id: editingCertId || crypto.randomUUID() } as Certification
@@ -349,7 +475,7 @@ export default function CVBuilderPage() {
   function openLangForm(lang?: any) {
     if (lang) {
       setEditingLangId(lang.id || lang.name)
-      setLangForm(lang)
+      setLangForm({ ...lang, fluency: normalizeFluency(lang.fluency) })
     } else {
       setEditingLangId(null)
       setLangForm({ name: '', fluency: '' })
@@ -357,11 +483,19 @@ export default function CVBuilderPage() {
     setLangModal('form')
   }
   function saveLangForm() {
-    if (!langForm.name?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi nama bahasa.' })
+    if (!isLangFormValid()) {
+      showRequiredInputsError()
       return
     }
-    const finalLang = { ...langForm, id: editingLangId || crypto.randomUUID() } as any
+    if (!langForm.name) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama bahasa wajib diisi.', 'Language name is required.') })
+      return
+    }
+    if (!langForm.name?.trim()) {
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi nama bahasa.', 'Please fill the language name.') })
+      return
+    }
+    const finalLang = { ...langForm, fluency: getFluencyLabel(langForm.fluency), id: editingLangId || crypto.randomUUID() } as any
     if (editingLangId) {
       setLanguages(languages.map((l: any) => (l.id || l.name) === editingLangId ? finalLang : l))
     } else {
@@ -425,8 +559,16 @@ export default function CVBuilderPage() {
     setSkillEditModal(true)
   }
   function saveSkillEdit() {
+    if (!isSkillEditFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!skillEditForm.name || !skillEditForm.type) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama keahlian dan jenis keahlian wajib diisi.', 'Skill name and skill type are required.') })
+      return
+    }
     if (!skillEditForm.name?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi nama skill.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi nama keahlian.', 'Please fill the skill name.') })
       return
     }
     if (editingSkillIdx !== null) {
@@ -449,8 +591,6 @@ export default function CVBuilderPage() {
     setSkillEditForm({ type: 'Soft Skill', name: '', level: 3 })
     setSkillEditModal(true)
   }
-  const LEVEL_LABELS = ['', 'Pemula', 'Dasar', 'Menengah', 'Mahir', 'Ahli']
-
   // Courses
   const [courses, setCourses] = useState<Course[]>([])
   const [courseModal, setCourseModal] = useState<'select' | 'form' | null>(null)
@@ -462,8 +602,16 @@ export default function CVBuilderPage() {
     setCourseModal('form')
   }
   function saveCourseForm() {
+    if (!isCourseFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!courseForm.name || !courseForm.organizer) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama kursus dan penyelenggara wajib diisi.', 'Course name and organizer are required.') })
+      return
+    }
     if (!courseForm.name?.trim() && !courseForm.organizer?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi setidaknya nama kursus atau penyelenggara.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi setidaknya nama kursus atau penyelenggara.', 'Please fill at least the course name or organizer.') })
       return
     }
     const f = { ...courseForm, id: editingCourseId || crypto.randomUUID() } as Course
@@ -484,8 +632,16 @@ export default function CVBuilderPage() {
     setAchievementModal('form')
   }
   function saveAchForm() {
+    if (!isAchievementFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!achForm.name || !achForm.organizer) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama prestasi dan penyelenggara wajib diisi.', 'Achievement name and organizer are required.') })
+      return
+    }
     if (!achForm.name?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi nama prestasi.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi nama prestasi.', 'Please fill the achievement name.') })
       return
     }
     const f = { ...achForm, id: editingAchId || crypto.randomUUID() } as Achievement
@@ -531,8 +687,16 @@ export default function CVBuilderPage() {
     setSocialModal('form')
   }
   function saveSocialForm() {
+    if (!isSocialFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!socialForm.platform || !socialForm.username) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Platform dan username wajib diisi.', 'Platform and username are required.') })
+      return
+    }
     if (!socialForm.platform || !socialForm.username?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap pilih platform dan isi username.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap pilih platform dan isi username.', 'Please select a platform and fill the username.') })
       return
     }
     const f = { ...socialForm, id: editingSocialId || crypto.randomUUID() } as SocialMedia
@@ -553,8 +717,16 @@ export default function CVBuilderPage() {
     setHobbyModal('form')
   }
   function saveHobbyForm() {
+    if (!isHobbyFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!hobbyForm.name) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama hobi wajib diisi.', 'Hobby name is required.') })
+      return
+    }
     if (!hobbyForm.name?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi nama hobi.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi nama hobi.', 'Please fill the hobby name.') })
       return
     }
     const f = { ...hobbyForm, id: editingHobbyId || crypto.randomUUID() } as Hobby
@@ -575,8 +747,16 @@ export default function CVBuilderPage() {
     setExtModal('form')
   }
   function saveExtForm() {
+    if (!isExtracurricularFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!extForm.name || !extForm.role) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama ekstrakurikuler dan peran wajib diisi.', 'Extracurricular name and role are required.') })
+      return
+    }
     if (!extForm.name?.trim() && !extForm.role?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi setidaknya nama kegiatan atau peran.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi setidaknya nama kegiatan atau peran.', 'Please fill at least the activity name or role.') })
       return
     }
     const f = { ...extForm, id: editingExtId || crypto.randomUUID() } as Extracurricular
@@ -597,8 +777,16 @@ export default function CVBuilderPage() {
     setPortfolioModal('form')
   }
   function savePortForm() {
+    if (!isPortfolioFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!portForm.name) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama portofolio wajib diisi.', 'Portfolio name is required.') })
+      return
+    }
     if (!portForm.name?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi nama portofolio.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi nama portofolio.', 'Please fill the portfolio name.') })
       return
     }
     const f = { ...portForm, id: editingPortId || crypto.randomUUID() } as Portfolio
@@ -619,8 +807,16 @@ export default function CVBuilderPage() {
     setCustomModal('form')
   }
   function saveCustomForm() {
+    if (!isCustomFormValid()) {
+      showRequiredInputsError()
+      return
+    }
+    if (!customForm.sectionTitle || !customForm.content) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Judul bagian dan isi konten wajib diisi.', 'Section title and content are required.') })
+      return
+    }
     if (!customForm.sectionTitle?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi judul bagian custom.' })
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi judul bagian kustom.', 'Please fill the custom section title.') })
       return
     }
     const f = { ...customForm, id: editingCustomId || crypto.randomUUID() } as CustomSectionItem
@@ -655,7 +851,7 @@ export default function CVBuilderPage() {
   function openExpForm(exp?: Experience) {
     if (exp) {
       setEditingExpId(exp.id)
-      setExpForm(exp)
+      setExpForm({ ...exp, type: normalizeEmploymentType(exp.type) })
     } else {
       setEditingExpId(null)
       setExpForm({
@@ -666,11 +862,19 @@ export default function CVBuilderPage() {
   }
 
   function saveExpForm() {
-    if (!expForm.title?.trim() && !expForm.company?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi setidaknya posisi atau nama perusahaan.' })
+    if (!isExpFormValid()) {
+      showRequiredInputsError()
       return
     }
-    const finalExp = { ...expForm, id: editingExpId || crypto.randomUUID() } as Experience
+    if (!expForm.company || !expForm.title) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama perusahaan dan posisi wajib diisi.', 'Company name and title are required.') })
+      return
+    }
+    if (!expForm.title?.trim() && !expForm.company?.trim()) {
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi setidaknya posisi atau nama perusahaan.', 'Please fill at least the title or company name.') })
+      return
+    }
+    const finalExp = { ...expForm, type: normalizeEmploymentType(expForm.type), id: editingExpId || crypto.randomUUID() } as Experience
     if (editingExpId) {
       setExperience(experience.map(e => e.id === editingExpId ? finalExp : e))
     } else {
@@ -700,7 +904,7 @@ export default function CVBuilderPage() {
   function openEduForm(edu?: Education) {
     if (edu) {
       setEditingEduId(edu.id)
-      setEduForm(edu)
+      setEduForm({ ...edu, degreeLevel: normalizeDegreeLevel(edu.degreeLevel) })
     } else {
       setEditingEduId(null)
       setEduForm({
@@ -711,11 +915,19 @@ export default function CVBuilderPage() {
   }
 
   function saveEduForm() {
-    if (!eduForm.institution?.trim() && !eduForm.degreeLevel && !eduForm.fieldOfStudy?.trim()) {
-      setErrorModal({ title: 'Data Tidak Lengkap', message: 'Harap isi setidaknya nama institusi atau jenjang pendidikan.' })
+    if (!isEduFormValid()) {
+      showRequiredInputsError()
       return
     }
-    const finalDegree = [eduForm.degreeLevel, eduForm.fieldOfStudy].filter(Boolean).join(' - ')
+    if (!eduForm.institution || !eduForm.degreeLevel) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: t('Nama institusi dan jenjang pendidikan wajib diisi.', 'Institution name and education level are required.') })
+      return
+    }
+    if (!eduForm.institution?.trim() && !eduForm.degreeLevel && !eduForm.fieldOfStudy?.trim()) {
+      setErrorModal({ title: t('Data Tidak Lengkap', 'Incomplete Data'), message: t('Harap isi setidaknya nama institusi atau jenjang pendidikan.', 'Please fill at least the institution name or education level.') })
+      return
+    }
+    const finalDegree = [getDegreeLevelLabel(eduForm.degreeLevel), eduForm.fieldOfStudy].filter(Boolean).join(' - ')
     const finalEdu = { ...eduForm, degree: finalDegree, id: editingEduId || crypto.randomUUID() } as Education
     if (editingEduId) {
       setEducation(education.map(e => e.id === editingEduId ? finalEdu : e))
@@ -757,7 +969,186 @@ export default function CVBuilderPage() {
     setSkills(skills.filter(s => s !== skill))
   }
 
+  function validateRequiredFields() {
+    if (!isPersonalInfoValid()) {
+      showRequiredInputsError()
+      return false
+    }
+    return true
+  }
+
+  function getLocalizedLanguagesPayload() {
+    return languages.map(lang => ({ ...lang, fluency: getFluencyLabel(lang.fluency) }))
+  }
+
+  function getLocalizedAchievementsPayload() {
+    return achievements.map(item => ({ ...item, level: getAchievementLevelLabel(item.level) }))
+  }
+
+  function getNormalizedExperiencePayload() {
+    return experience.map(exp => ({ ...exp, type: normalizeEmploymentType(exp.type) }))
+  }
+
+  function getCvExportPayload() {
+    return {
+      template,
+      personalInfo,
+      summary,
+      experience: getNormalizedExperiencePayload(),
+      education,
+      skills,
+      showSkillLevel,
+      certifications,
+      custom_sections: { languages: getLocalizedLanguagesPayload(), organizations, courses, achievements: getLocalizedAchievementsPayload(), socialMedias, extracurriculars, hobbies, portfolios, customItems },
+      language: cvLanguage,
+    }
+  }
+
+  function getPdfCacheKey() {
+    return JSON.stringify(getCvExportPayload())
+  }
+
+  function getPdfFileName() {
+    return `${personalInfo.fullName?.trim() || 'CV'}.pdf`
+  }
+
+  function downloadBlobUrl(url: string, filename: string) {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+  }
+
+  function clearPreparedPdf() {
+    if (preparedPdfRef.current) {
+      window.URL.revokeObjectURL(preparedPdfRef.current.url)
+      preparedPdfRef.current = null
+    }
+    setPreparedPdf(null)
+  }
+
+  function hasRequiredValue(value: unknown) {
+    return String(value ?? '').trim().length > 0
+  }
+
+  function showRequiredInputsError() {
+    setErrorModal({
+      title: t('Data Tidak Lengkap', 'Incomplete Data'),
+      message: t('Semua input wajib diisi.', 'All inputs are required.'),
+    })
+  }
+
+  function isEndDateValid(current: boolean | undefined, endDate: unknown) {
+    return !!current || hasRequiredValue(endDate)
+  }
+
+  function isPersonalInfoValid() {
+    return hasRequiredValue(personalInfo.firstName) &&
+      hasRequiredValue(personalInfo.lastName) &&
+      hasRequiredValue(personalInfo.location) &&
+      hasRequiredValue(personalInfo.email) &&
+      hasRequiredValue(personalInfo.phone) &&
+      hasRequiredValue(personalInfo.linkedin) &&
+      hasRequiredValue(summary)
+  }
+
+  function isEduFormValid() {
+    return hasRequiredValue(eduForm.degreeLevel) &&
+      hasRequiredValue(eduForm.fieldOfStudy) &&
+      hasRequiredValue(eduForm.institution) &&
+      hasRequiredValue(eduForm.city) &&
+      hasRequiredValue(eduForm.startDate) &&
+      isEndDateValid(eduForm.current, eduForm.endDate) &&
+      hasRequiredValue(eduForm.gpa) &&
+      hasRequiredValue(eduForm.maxGpa) &&
+      hasRequiredValue(eduForm.description)
+  }
+
+  function isExpFormValid() {
+    return hasRequiredValue(expForm.title) &&
+      hasRequiredValue(expForm.company) &&
+      hasRequiredValue(expForm.location) &&
+      hasRequiredValue(expForm.type) &&
+      hasRequiredValue(expForm.startDate) &&
+      isEndDateValid(expForm.current, expForm.endDate) &&
+      hasRequiredValue(expForm.description)
+  }
+
+  function isOrgFormValid() {
+    return hasRequiredValue(orgForm.role) &&
+      hasRequiredValue(orgForm.organization) &&
+      hasRequiredValue(orgForm.startDate) &&
+      isEndDateValid(orgForm.current, orgForm.endDate) &&
+      hasRequiredValue(orgForm.city) &&
+      hasRequiredValue(orgForm.description)
+  }
+
+  function isCertFormValid() {
+    return hasRequiredValue(certForm.name) &&
+      hasRequiredValue(certForm.issuer) &&
+      hasRequiredValue(certForm.date) &&
+      hasRequiredValue(certForm.credentialId) &&
+      hasRequiredValue(certForm.url)
+  }
+
+  function isLangFormValid() {
+    return hasRequiredValue(langForm.name) && hasRequiredValue(langForm.fluency)
+  }
+
+  function isSkillEditFormValid() {
+    return hasRequiredValue(skillEditForm.name) && hasRequiredValue(skillEditForm.type)
+  }
+
+  function isCourseFormValid() {
+    return hasRequiredValue(courseForm.name) &&
+      hasRequiredValue(courseForm.organizer) &&
+      hasRequiredValue(courseForm.startDate) &&
+      isEndDateValid(courseForm.current, courseForm.endDate) &&
+      hasRequiredValue(courseForm.location) &&
+      hasRequiredValue(courseForm.url) &&
+      hasRequiredValue(courseForm.description)
+  }
+
+  function isAchievementFormValid() {
+    return hasRequiredValue(achForm.name) &&
+      hasRequiredValue(achForm.organizer) &&
+      hasRequiredValue(achForm.level) &&
+      hasRequiredValue(achForm.year) &&
+      hasRequiredValue(achForm.description)
+  }
+
+  function isSocialFormValid() {
+    return hasRequiredValue(socialForm.platform) &&
+      hasRequiredValue(socialForm.username) &&
+      hasRequiredValue(socialForm.url)
+  }
+
+  function isHobbyFormValid() {
+    return hasRequiredValue(hobbyForm.name)
+  }
+
+  function isExtracurricularFormValid() {
+    return hasRequiredValue(extForm.name) &&
+      hasRequiredValue(extForm.role) &&
+      hasRequiredValue(extForm.startDate) &&
+      isEndDateValid(extForm.current, extForm.endDate) &&
+      hasRequiredValue(extForm.description)
+  }
+
+  function isPortfolioFormValid() {
+    return hasRequiredValue(portForm.name) &&
+      hasRequiredValue(portForm.url) &&
+      hasRequiredValue(portForm.description)
+  }
+
+  function isCustomFormValid() {
+    return hasRequiredValue(customForm.sectionTitle) && hasRequiredValue(customForm.content)
+  }
+
   async function handleSave() {
+    if (!validateRequiredFields()) return
     setSaving(true)
     try {
       const res = await fetch('/api/cv/builds', {
@@ -768,327 +1159,127 @@ export default function CVBuilderPage() {
           template,
           personalInfo,
           summary,
-          experience,
+          experience: getNormalizedExperiencePayload(),
           education,
           skills,
           showSkillLevel,
           certifications,
-          custom_sections: { languages, organizations, courses, achievements, socialMedias, extracurriculars, hobbies, portfolios, customItems },
+          custom_sections: { languages: getLocalizedLanguagesPayload(), organizations, courses, achievements: getLocalizedAchievementsPayload(), socialMedias, extracurriculars, hobbies, portfolios, customItems },
         }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Gagal menyimpan')
+      if (!res.ok) throw new Error(json.error || t('Gagal menyimpan', 'Failed to save'))
     } catch (err: any) {
-      setErrorModal({ title: 'Gagal', message: err.message })
+      setErrorModal({ title: t('Gagal', 'Error'), message: err.message })
     } finally {
       setSaving(false)
     }
   }
 
   async function handleDownloadPDF() {
-    try {
-      const { jsPDF } = await import('jspdf')
+    if (!validateRequiredFields()) return
 
-      const pdf = new jsPDF('p', 'mm', 'a4')
-      const pageW = pdf.internal.pageSize.getWidth()
-      const pageH = pdf.internal.pageSize.getHeight()
-      const marginL = 20
-      const marginR = 20
-      const contentW = pageW - marginL - marginR
-      let y = 20
-
-      function checkPage(need: number) {
-        if (y + need > pageH - 15) {
-          pdf.addPage()
-          y = 20
-        }
-      }
-
-      // --- Header: Name ---
-      pdf.setFont('times', 'bold')
-      pdf.setFontSize(22)
-      const name = (personalInfo.fullName || 'NAMA ANDA').toUpperCase()
-      pdf.text(name, pageW / 2, y, { align: 'center' })
-      y += 8
-
-      // --- Contact row ---
-      pdf.setFont('times', 'normal')
-      pdf.setFontSize(9)
-      const contacts = [personalInfo.phone, personalInfo.email, personalInfo.linkedin, personalInfo.website].filter(Boolean)
-      if (contacts.length > 0) {
-        const contactStr = contacts.join('  |  ')
-        // Render with blue links
-        const parts = contactStr.split('  |  ')
-        const fullW = pdf.getTextWidth(parts.join('  |  '))
-        let cx = (pageW - fullW) / 2
-        parts.forEach((part, i) => {
-          if (i > 0) {
-            pdf.setTextColor(0, 0, 0)
-            pdf.text('  |  ', cx, y)
-            cx += pdf.getTextWidth('  |  ')
-          }
-          // email, linkedin, website in blue
-          if (part === personalInfo.email || part === personalInfo.linkedin || part === personalInfo.website) {
-            pdf.setTextColor(29, 78, 216)
-          } else {
-            pdf.setTextColor(0, 0, 0)
-          }
-          pdf.text(part, cx, y)
-          cx += pdf.getTextWidth(part)
-        })
-        pdf.setTextColor(0, 0, 0)
-        y += 4.5
-      }
-
-      // --- Address ---
-      if (personalInfo.location) {
-        pdf.setFontSize(9)
-        pdf.text(personalInfo.location, pageW / 2, y, { align: 'center' })
-        y += 5
-      }
-
-      // --- Summary ---
-      if (summary) {
-        y += 2
-        pdf.setFont('times', 'normal')
-        pdf.setFontSize(9.5)
-        const sumLines = pdf.splitTextToSize(summary, contentW)
-        checkPage(sumLines.length * 4)
-        pdf.text(sumLines, marginL, y)
-        y += sumLines.length * 4 + 3
-      }
-
-      // Helper: draw section title with underline
-      function drawSectionTitle(title: string) {
-        y += 2
-        checkPage(10)
-        pdf.setFont('times', 'bold')
-        pdf.setFontSize(11)
-        pdf.text(title, marginL, y)
-        y += 1
-        pdf.setLineWidth(0.5)
-        pdf.line(marginL, y, pageW - marginR, y)
-        y += 5
-      }
-
-      // Helper: draw a row with left text and right text
-      function drawRow(left: string, right: string, fontStyle: 'bold' | 'italic' | 'normal' = 'normal', fontSize = 9.5) {
-        checkPage(6)
-        pdf.setFont('times', fontStyle)
-        pdf.setFontSize(fontSize)
-        if (right) {
-          pdf.text(left, marginL, y)
-          pdf.setFont('times', 'normal')
-          pdf.text(right, pageW - marginR, y, { align: 'right' })
-        } else {
-          pdf.text(left, marginL, y)
-        }
-        y += 4.5
-      }
-
-      // Helper: draw bullet points
-      function drawBullets(text: string) {
-        pdf.setFont('times', 'normal')
-        pdf.setFontSize(9)
-        const lines = text.split('\n').filter(Boolean)
-        for (const line of lines) {
-          const clean = line.replace(/^[-•]\s*/, '')
-          const wrapped = pdf.splitTextToSize(clean, contentW - 8)
-          checkPage(wrapped.length * 4)
-          pdf.text('•', marginL + 2, y)
-          pdf.text(wrapped, marginL + 6, y)
-          y += wrapped.length * 4
-        }
-      }
-
-      // --- PENDIDIKAN ---
-      if (education.length > 0) {
-        drawSectionTitle('PENDIDIKAN')
-        for (const edu of education) {
-          drawRow(edu.institution, edu.city || '', 'bold')
-          const degreeStr = edu.degree + (edu.gpa ? ` | IPK: ${edu.gpa}${edu.maxGpa ? '/' + edu.maxGpa : ''}` : '')
-          drawRow(degreeStr, `${formatMonthYear(edu.startDate)} — ${edu.current ? 'Sekarang' : formatMonthYear(edu.endDate)}`, 'italic')
-          if (edu.description) {
-            drawBullets(edu.description)
-          }
-          y += 1
-        }
-      }
-
-      // --- PENGALAMAN KERJA ---
-      const workExp = experience.filter(e => e.type !== 'Magang')
-      if (workExp.length > 0) {
-        drawSectionTitle('PENGALAMAN KERJA')
-        for (const exp of workExp) {
-          drawRow(exp.company, exp.location || '', 'bold')
-          drawRow(exp.title, `${formatMonthYear(exp.startDate)} — ${exp.current ? 'Sekarang' : formatMonthYear(exp.endDate)}`, 'italic')
-          if (exp.description) {
-            drawBullets(exp.description)
-          }
-          y += 2
-        }
-      }
-
-      // --- PENGALAMAN MAGANG ---
-      const internExp = experience.filter(e => e.type === 'Magang')
-      if (internExp.length > 0) {
-        drawSectionTitle('PENGALAMAN MAGANG')
-        for (const exp of internExp) {
-          drawRow(exp.company, exp.location || '', 'bold')
-          drawRow(exp.title, `${formatMonthYear(exp.startDate)} — ${exp.current ? 'Sekarang' : formatMonthYear(exp.endDate)}`, 'italic')
-          if (exp.description) {
-            drawBullets(exp.description)
-          }
-          y += 2
-        }
-      }
-
-      // --- ORGANISASI ---
-      if (organizations.length > 0) {
-        drawSectionTitle('ORGANISASI')
-        for (const org of organizations) {
-          drawRow(org.role, org.city || '', 'bold')
-          drawRow(org.organization, `${formatMonthYear(org.startDate)} — ${org.current ? 'Sekarang' : formatMonthYear(org.endDate)}`, 'italic')
-          if (org.description) {
-            drawBullets(org.description)
-          }
-          y += 2
-        }
-      }
-
-
-      // --- SERTIFIKASI ---
-      if (certifications.length > 0) {
-        drawSectionTitle('SERTIFIKASI')
-        for (const cert of certifications) {
-          drawRow(cert.name, formatMonthYear(cert.date), 'bold')
-          drawRow(`${cert.issuer} ${cert.credentialId ? '| ID: ' + cert.credentialId : ''}`, '', 'italic')
-          y += 2
-        }
-      }
-      // --- SKILL ---
-      if (skills.length > 0) {
-        drawSectionTitle('SKILL')
-        for (const type of ['Soft Skill', 'Hard Skill', 'Software']) {
-          const items = skills.filter((s: any) => s.type === type)
-          if (items.length === 0) continue
-          checkPage(6)
-          pdf.setFont('times', 'bold')
-          pdf.setFontSize(9.5)
-          pdf.text(type, marginL, y)
-          const labelW = pdf.getTextWidth(type + '    ')
-          pdf.setFont('times', 'normal')
-          const skillStr = items.map((s: any) => showSkillLevel ? `${s.name} (${s.level}/5)` : s.name).join(', ')
-          const wrappedSkill = pdf.splitTextToSize(skillStr, contentW - labelW)
-          pdf.text(wrappedSkill, marginL + labelW, y)
-          y += wrappedSkill.length * 4 + 1
-        }
-        y += 2
-      }
-
-      // --- KURSUS ---
-      if (courses.length > 0) {
-        drawSectionTitle('KURSUS & PELATIHAN')
-        for (const c of courses) {
-          drawRow(c.name, c.location || '', 'bold')
-          drawRow(c.organizer, `${formatMonthYear(c.startDate)} — ${c.current ? 'Sekarang' : formatMonthYear(c.endDate)}`, 'italic')
-          if (c.description) drawBullets(c.description)
-          y += 2
-        }
-      }
-
-      // --- PRESTASI ---
-      if (achievements.length > 0) {
-        drawSectionTitle('PRESTASI')
-        for (const a of achievements) {
-          drawRow(a.name, a.year, 'bold')
-          drawRow(`${a.organizer} — ${a.level}`, '', 'italic')
-          if (a.description) drawBullets(a.description)
-          y += 2
-        }
-      }
-
-      // --- EKSKUL ---
-      if (extracurriculars.length > 0) {
-        drawSectionTitle('EKSTRAKURIKULER')
-        for (const e of extracurriculars) {
-          drawRow(e.name, '', 'bold')
-          drawRow(e.role, `${formatMonthYear(e.startDate)} — ${e.current ? 'Sekarang' : formatMonthYear(e.endDate)}`, 'italic')
-          if (e.description) drawBullets(e.description)
-          y += 2
-        }
-      }
-
-      // --- HOBI ---
-      if (hobbies.length > 0) {
-        drawSectionTitle('HOBI')
-        pdf.setFont('times', 'normal')
-        pdf.setFontSize(9.5)
-        const hobbyText = hobbies.map(h => h.name).join(', ')
-        const hobbyLines = pdf.splitTextToSize(hobbyText, contentW)
-        checkPage(hobbyLines.length * 4)
-        pdf.text(hobbyLines, marginL, y)
-        y += hobbyLines.length * 4 + 2
-      }
-
-      // --- MEDIA SOSIAL ---
-      if (socialMedias.length > 0) {
-        drawSectionTitle('MEDIA SOSIAL')
-        for (const s of socialMedias) {
-          checkPage(6)
-          pdf.setFont('times', 'bold')
-          pdf.setFontSize(9.5)
-          pdf.text(s.platform, marginL, y)
-          const labelW = pdf.getTextWidth(s.platform + '    ')
-          pdf.setFont('times', 'normal')
-          pdf.text(s.url || `@${s.username}`, marginL + labelW, y)
-          y += 4
-        }
-        y += 2
-      }
-
-      // --- PORTOFOLIO ---
-      if (portfolios.length > 0) {
-        drawSectionTitle('PORTOFOLIO')
-        for (const p of portfolios) {
-          drawRow(p.name, '', 'bold')
-          drawRow(p.url, '', 'italic')
-          if (p.description) drawBullets(p.description)
-          y += 2
-        }
-      }
-
-      // --- CUSTOM ---
-      for (const c of customItems) {
-        drawSectionTitle((c.sectionTitle || '').toUpperCase())
-        pdf.setFont('times', 'normal')
-        pdf.setFontSize(9.5)
-        const cLines = pdf.splitTextToSize(c.content, contentW)
-        checkPage(cLines.length * 4)
-        pdf.text(cLines, marginL, y)
-        y += cLines.length * 4 + 2
-      }
-
-      // --- BAHASA ---
-      if (languages.length > 0) {
-        drawSectionTitle('BAHASA')
-        pdf.setFont('times', 'normal')
-        pdf.setFontSize(9.5)
-        const langText = languages.map(l => `${l.name} (${l.fluency})`).join(', ')
-        const langLines = pdf.splitTextToSize(langText, contentW)
-        checkPage(langLines.length * 4)
-        pdf.text(langLines, marginL, y)
-        y += langLines.length * 4 + 2
-      }
-
-      pdf.save(`${personalInfo.fullName || 'CV'}.pdf`)
-    } catch (err: any) {
-      console.error('PDF generation failed:', err)
-      setErrorModal({ title: 'Gagal', message: 'Gagal membuat PDF. Coba lagi.' })
+    const cacheKey = getPdfCacheKey()
+    const currentPdf = preparedPdfRef.current
+    if (currentPdf?.key === cacheKey) {
+      downloadBlobUrl(currentPdf.url, currentPdf.filename)
+      return
     }
+
+    if (pdfStatus === 'error') {
+      setPdfStatus('preparing')
+      setPdfRetryToken(token => token + 1)
+      return
+    }
+
+    setErrorModal({
+      title: t('PDF Belum Siap', 'PDF Not Ready'),
+      message: t('PDF sedang disiapkan otomatis. Tunggu beberapa detik lalu klik lagi.', 'Your PDF is being prepared automatically. Wait a few seconds, then click again.'),
+    })
   }
 
+  React.useEffect(() => {
+    if (step !== 8) return
+
+    if (!isPersonalInfoValid()) {
+      clearPreparedPdf()
+      setPdfStatus('idle')
+      return
+    }
+
+    const cacheKey = getPdfCacheKey()
+    if (preparedPdfRef.current?.key === cacheKey) {
+      setPreparedPdf(preparedPdfRef.current)
+      setPdfStatus('ready')
+      return
+    }
+
+    clearPreparedPdf()
+    setPdfStatus('preparing')
+
+    const requestId = pdfRequestRef.current + 1
+    pdfRequestRef.current = requestId
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const res = await fetch('/api/cv/export/pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(getCvExportPayload()),
+          signal: controller.signal,
+        })
+
+        if (!res.ok) throw new Error('PDF generation failed')
+
+        const blob = await res.blob()
+        if (controller.signal.aborted || requestId !== pdfRequestRef.current) return
+
+        const nextPdf = {
+          key: cacheKey,
+          url: window.URL.createObjectURL(blob),
+          filename: getPdfFileName(),
+        }
+
+        if (preparedPdfRef.current) {
+          window.URL.revokeObjectURL(preparedPdfRef.current.url)
+        }
+        preparedPdfRef.current = nextPdf
+        setPreparedPdf(nextPdf)
+        setPdfStatus('ready')
+      } catch {
+        if (controller.signal.aborted || requestId !== pdfRequestRef.current) return
+        clearPreparedPdf()
+        setPdfStatus('error')
+      }
+    }, 600)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+      controller.abort()
+    }
+  // PDF preparation is keyed by the explicit CV state dependencies below.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, template, personalInfo, summary, experience, education, skills, showSkillLevel, certifications, languages, organizations, courses, achievements, socialMedias, extracurriculars, hobbies, portfolios, customItems, cvLanguage, pdfRetryToken])
+
+  React.useEffect(() => {
+    return () => {
+      if (preparedPdfRef.current) {
+        window.URL.revokeObjectURL(preparedPdfRef.current.url)
+      }
+    }
+  }, [])
+
+  const currentPdfKey = step === 8 && isPersonalInfoValid() ? getPdfCacheKey() : ''
+  const isPdfReady = !!preparedPdf && preparedPdf.key === currentPdfKey && pdfStatus === 'ready'
+  const isPdfPreparing = step === 8 && isPersonalInfoValid() && !isPdfReady && pdfStatus !== 'error'
+  const pdfButtonLabel = isPdfReady
+    ? 'Download PDF'
+    : pdfStatus === 'error'
+      ? t('Siapkan Ulang PDF', 'Prepare PDF Again')
+      : t('Menyiapkan PDF...', 'Preparing PDF...')
+
   async function handleDownloadDOCX() {
+    if (!validateRequiredFields()) return
     try {
       const res = await fetch('/api/cv/export/docx', {
         method: 'POST',
@@ -1097,18 +1288,19 @@ export default function CVBuilderPage() {
           template,
           personalInfo,
           summary,
-          experience,
+          experience: getNormalizedExperiencePayload(),
           education,
           skills,
           showSkillLevel,
           certifications,
-          custom_sections: { languages, organizations, courses, achievements, socialMedias, extracurriculars, hobbies, portfolios, customItems },
+          custom_sections: { languages: getLocalizedLanguagesPayload(), organizations, courses, achievements: getLocalizedAchievementsPayload(), socialMedias, extracurriculars, hobbies, portfolios, customItems },
+          language: cvLanguage,
         }),
       })
 
       if (!res.ok) {
         const json = await res.json()
-        throw new Error(json.error || 'Gagal membuat DOCX')
+        throw new Error(json.error || t('Gagal membuat DOCX', 'Failed to create DOCX'))
       }
 
       const blob = await res.blob()
@@ -1122,7 +1314,10 @@ export default function CVBuilderPage() {
       document.body.removeChild(a)
     } catch (err: any) {
       console.error('DOCX generation failed:', err)
-      setErrorModal({ title: 'Gagal', message: err.message || 'Gagal membuat DOCX. Pastikan file template sudah ada.' })
+      setErrorModal({
+        title: t('Gagal', 'Error'),
+        message: err.message || t('Gagal membuat DOCX. Pastikan file template sudah ada.', 'Failed to create DOCX. Make sure the template file exists.'),
+      })
     }
   }
 
@@ -1135,7 +1330,7 @@ export default function CVBuilderPage() {
             <span className={`material-symbols-outlined ${styles.modalIcon}`}>error</span>
             <h2 className={styles.modalTitle}>{errorModal.title}</h2>
             <p className={styles.modalDesc}>{errorModal.message}</p>
-            <button className={styles.modalBtn} onClick={() => setErrorModal(null)}>Mengerti</button>
+            <button className={styles.modalBtn} onClick={() => setErrorModal(null)}>{t('Mengerti', 'Got it')}</button>
           </div>
         </div>
       )}
@@ -1143,6 +1338,17 @@ export default function CVBuilderPage() {
       {/* Top Bar */}
       <nav className={styles.topBar}>
         <div className={styles.title}>CV Builder</div>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginLeft: 'auto', marginRight: '2rem' }}>
+          <select
+            value={cvLanguage}
+            onChange={(e) => setCvLanguage(e.target.value as 'id' | 'en')}
+            className={styles.formInput}
+            style={{ width: 'auto', padding: '0.4rem', background: '#333', color: '#fff', border: 'none', borderRadius: '4px' }}
+          >
+            <option value="id">Indonesia</option>
+            <option value="en">English</option>
+          </select>
+        </div>
         <Link href="/dashboard" className={styles.closeBtn}>
           <span className="material-symbols-outlined" style={{ fontSize: '1.5rem' }}>close</span>
         </Link>
@@ -1150,46 +1356,48 @@ export default function CVBuilderPage() {
 
       <div className={styles.container}>
         {/* Timeline */}
-        <div className={styles.timeline}>
-          <div className={styles.timelineLine} />
-          <div
-            className={styles.timelineActiveLine}
-            style={{ width: `calc((${step - 1} / ${STEPS.length - 1}) * (100% - 80px))` }}
-          />
-          {STEPS.map((s) => {
-            const isPast = step > s.id
-            const isCurrent = step === s.id
-            return (
-              <div key={s.id} className={styles.stepItem}>
-                <div
-                  className={`${styles.stepCircle} ${isCurrent ? styles.stepCircleActive : ''} ${isPast ? styles.stepCircleDone : ''}`}
-                  onClick={() => setStep(s.id)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  {isPast ? (
-                    <span className="material-symbols-outlined" style={{ color: '#000' }}>check</span>
-                  ) : (
-                    <span className="material-symbols-outlined">{s.icon}</span>
-                  )}
+        <div className={styles.timelineViewport}>
+          <div className={styles.timeline}>
+            <div className={styles.timelineLine} />
+            <div
+              className={styles.timelineActiveLine}
+              style={{ width: `calc((${step - 1} / ${STEPS.length - 1}) * (100% - 80px))` }}
+            />
+            {STEPS.map((s) => {
+              const isPast = step > s.id
+              const isCurrent = step === s.id
+              return (
+                <div key={s.id} className={styles.stepItem}>
+                  <div
+                    className={`${styles.stepCircle} ${isCurrent ? styles.stepCircleActive : ''} ${isPast ? styles.stepCircleDone : ''}`}
+                    onClick={() => setStep(s.id)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    {isPast ? (
+                      <span className="material-symbols-outlined" style={{ color: '#000' }}>check</span>
+                    ) : (
+                      <span className="material-symbols-outlined">{s.icon}</span>
+                    )}
+                  </div>
+                  <div className={`${styles.stepLabel} ${isCurrent ? styles.stepLabelActive : ''}`}>
+                    <div>{s.title}</div>
+                  </div>
                 </div>
-                <div className={`${styles.stepLabel} ${isCurrent ? styles.stepLabelActive : ''}`}>
-                  <div>{s.title}</div>
-                </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
 
         {/* Step 1: Personal Info */}
         {step === 1 && (
           <div>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Informasi Pribadi</h2>
-              <p className={styles.stepHeaderDesc}>Isi data dasar yang akan tampil di header CV.</p>
+              <h2 className={styles.stepHeaderTitle}>{t('Informasi Pribadi', 'Personal Information')}</h2>
+              <p className={styles.stepHeaderDesc}>{t('Isi data dasar yang akan tampil di header CV.', 'Fill in the basic details that will appear in the CV header.')}</p>
             </div>
             <div className={styles.formGrid}>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Nama Depan</label>
+                <label className={styles.formLabel}>{cvLanguage === 'id' ? 'Nama Depan' : "First Name"}</label>
                 <input
                   className={styles.formInput}
                   placeholder="John"
@@ -1201,7 +1409,7 @@ export default function CVBuilderPage() {
                 />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Nama Belakang</label>
+                <label className={styles.formLabel}>{cvLanguage === 'id' ? 'Nama Belakang' : "Last Name"}</label>
                 <input
                   className={styles.formInput}
                   placeholder="Doe"
@@ -1215,7 +1423,7 @@ export default function CVBuilderPage() {
             </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.formLabel}>Alamat</label>
+              <label className={styles.formLabel}>{t('Alamat', 'Address')}</label>
               <textarea
                 className={styles.formTextarea}
                 placeholder="Jl. Contoh No. 123, Jakarta"
@@ -1237,7 +1445,7 @@ export default function CVBuilderPage() {
                 />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Nomor Telepon</label>
+                <label className={styles.formLabel}>{t('Nomor Telepon', 'Phone Number')}</label>
                 <input
                   className={styles.formInput}
                   type="tel"
@@ -1253,26 +1461,26 @@ export default function CVBuilderPage() {
                 <label className={styles.formLabel}>LinkedIn URL</label>
                 <input
                   className={styles.formInput}
-                  placeholder="linkedin.com/in/username atau https://..."
+                  placeholder={t('linkedin.com/in/username atau https://...', 'linkedin.com/in/username or https://...')}
                   value={personalInfo.linkedin}
                   onChange={(e) => setPersonalInfo({ ...personalInfo, linkedin: e.target.value })}
                 />
                 <div className={styles.formHelper}>https://linkedin.com/in/username</div>
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Website URL</label>
+                <label className={styles.formLabel}>{t('Website URL (Opsional)', 'Website URL (Optional)')}</label>
                 <input
                   className={styles.formInput}
-                  placeholder="yourwebsite.com atau https://your..."
+                  placeholder={t('yourwebsite.com atau https://your...', 'yourwebsite.com or https://your...')}
                   value={personalInfo.website}
                   onChange={(e) => setPersonalInfo({ ...personalInfo, website: e.target.value })}
                 />
-                <div className={styles.formHelper}>Ketik tanpa https:// juga bisa, akan otomatis ditambahkan</div>
+                <div className={styles.formHelper}>{t('Ketik tanpa https:// juga bisa, akan otomatis ditambahkan', 'You can type it without https://; it will be added automatically')}</div>
               </div>
             </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.formLabel}>Profil/Objektif</label>
+              <label className={styles.formLabel}>{t('Profil/Objektif', 'Profile/Objective')}</label>
               <div className={styles.richTextContainer}>
                 <div className={styles.richTextToolbar}>
                   <div className={styles.richTextTools}>
@@ -1282,12 +1490,12 @@ export default function CVBuilderPage() {
                     <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('link', setSummary, summary)}><span className="material-symbols-outlined">link</span></button>
                   </div>
                   <button className={styles.aiBtn} type="button" onClick={() => handleGenerateAI('summary', { role: personalInfo.role || 'Professional', experience: experience }, setSummary)} disabled={generatingAI === 'summary'}>
-                    <span className="material-symbols-outlined">{generatingAI === 'summary' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'summary' ? 'Membuat...' : 'Buat dengan AI'}
+                    <span className="material-symbols-outlined">{generatingAI === 'summary' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'summary' ? t('Membuat...', 'Generating...') : t('Buat dengan AI', 'Generate with AI')}
                   </button>
                 </div>
                 <textarea
                   className={styles.richTextarea}
-                  placeholder="Ceritakan tentang diri Anda dan tujuan karir..."
+                  placeholder={t('Ceritakan tentang diri Anda dan tujuan karier...', 'Tell us about yourself and your career goals...')}
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   rows={4}
@@ -1297,8 +1505,8 @@ export default function CVBuilderPage() {
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem' }}>
-                <button className={styles.btnBack} onClick={() => router.push('/dashboard')}>Kembali</button>
-                <button className={`${styles.btnNext} ${personalInfo.fullName ? styles.btnNextActive : ''}`} disabled={!personalInfo.fullName} onClick={() => setStep(2)}>Berikutnya</button>
+                <button className={styles.btnBack} onClick={() => router.push('/dashboard')}>{cvLanguage === 'id' ? 'Kembali' : 'Back'}</button>
+                <button className={`${styles.btnNext} ${isPersonalInfoValid() ? styles.btnNextActive : ''}`} disabled={!isPersonalInfoValid()} onClick={() => setStep(2)}>{cvLanguage === 'id' ? 'Berikutnya' : 'Next'}</button>
               </div>
             </div>
           </div>
@@ -1309,14 +1517,14 @@ export default function CVBuilderPage() {
         {step === 2 && (
           <div>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Pendidikan</h2>
-              <p className={styles.stepHeaderDesc}>Tambahkan riwayat pendidikan Anda.</p>
+              <h2 className={styles.stepHeaderTitle}>{t('Pendidikan', 'Education')}</h2>
+              <p className={styles.stepHeaderDesc}>{t('Tambahkan riwayat pendidikan Anda.', 'Add your education history.')}</p>
             </div>
 
             {education.length === 0 ? (
               <div className={styles.emptyStateContainer}>
-                <p className={styles.emptyStateText}>Belum ada data pendidikan</p>
-                <button className={styles.btnBlue} onClick={openEduSelect}>+ Tambah Pendidikan</button>
+                <p className={styles.emptyStateText}>{t('Belum ada data pendidikan', 'No education data yet')}</p>
+                <button className={styles.btnBlue} onClick={openEduSelect}>{t('+ Tambah Pendidikan', '+ Add Education')}</button>
               </div>
             ) : (
               <div className={styles.sectionBlock}>
@@ -1327,18 +1535,18 @@ export default function CVBuilderPage() {
                         <div style={{ fontWeight: 'bold' }}>{edu.institution}</div>
                         <div>{edu.degree}</div>
                       </div>
-                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteEducation(edu.id); }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteEducation(edu.id); }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={openEduSelect}>+ Tambah Pendidikan</button>
+                <button className={styles.btnDashedBlue} onClick={openEduSelect}>{t('+ Tambah Pendidikan', '+ Add Education')}</button>
               </div>
             )}
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem' }}>
-                <button className={styles.btnBack} onClick={() => setStep(1)}>Kembali</button>
-                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(3)}>Berikutnya</button>
+                <button className={styles.btnBack} onClick={() => setStep(1)}>{cvLanguage === 'id' ? 'Kembali' : 'Back'}</button>
+                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(3)}>{cvLanguage === 'id' ? 'Berikutnya' : 'Next'}</button>
               </div>
             </div>
           </div>
@@ -1348,14 +1556,14 @@ export default function CVBuilderPage() {
         {step === 3 && (
           <div>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Pengalaman Kerja</h2>
-              <p className={styles.stepHeaderDesc}>Tambahkan riwayat pengalaman kerja Anda.</p>
+              <h2 className={styles.stepHeaderTitle}>{t('Pengalaman Kerja', 'Work Experience')}</h2>
+              <p className={styles.stepHeaderDesc}>{t('Tambahkan riwayat pengalaman kerja Anda.', 'Add your work experience history.')}</p>
             </div>
 
             {experience.length === 0 ? (
               <div className={styles.emptyStateContainer}>
-                <p className={styles.emptyStateText}>Belum ada data riwayat pekerjaan</p>
-                <button className={styles.btnBlue} onClick={openExpSelect}>+ Tambah Riwayat Pekerjaan</button>
+                <p className={styles.emptyStateText}>{t('Belum ada data riwayat pekerjaan', 'No work experience data yet')}</p>
+                <button className={styles.btnBlue} onClick={openExpSelect}>{t('+ Tambah Riwayat Pekerjaan', '+ Add Work Experience')}</button>
               </div>
             ) : (
               <div className={styles.sectionBlock}>
@@ -1363,21 +1571,21 @@ export default function CVBuilderPage() {
                   <div key={exp.id} className={styles.entryCard} onClick={() => openExpForm(exp)} style={{ cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div>
-                        <div style={{ fontWeight: 'bold' }}>{exp.title} {exp.type === 'Magang' ? '(Magang)' : ''}</div>
+                        <div style={{ fontWeight: 'bold' }}>{exp.title} {isInternshipExperience(exp) ? `(${getEmploymentTypeLabel(exp.type)})` : ''}</div>
                         <div>{exp.company} {exp.location ? ` - ${exp.location}` : ''}</div>
                       </div>
-                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteExperience(exp.id); }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteExperience(exp.id); }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={openExpSelect}>+ Tambah Pengalaman</button>
+                <button className={styles.btnDashedBlue} onClick={openExpSelect}>{t('+ Tambah Pengalaman', '+ Add Experience')}</button>
               </div>
             )}
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem' }}>
-                <button className={styles.btnBack} onClick={() => setStep(2)}>Kembali</button>
-                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(4)}>Berikutnya</button>
+                <button className={styles.btnBack} onClick={() => setStep(2)}>{cvLanguage === 'id' ? 'Kembali' : 'Back'}</button>
+                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(4)}>{cvLanguage === 'id' ? 'Berikutnya' : 'Next'}</button>
               </div>
             </div>
           </div>
@@ -1387,14 +1595,14 @@ export default function CVBuilderPage() {
         {step === 4 && (
           <div>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Pengalaman Organisasi</h2>
-              <p className={styles.stepHeaderDesc}>Tambahkan riwayat organisasi yang relevan.</p>
+              <h2 className={styles.stepHeaderTitle}>{t('Pengalaman Organisasi', 'Organization Experience')}</h2>
+              <p className={styles.stepHeaderDesc}>{t('Tambahkan riwayat organisasi yang relevan.', 'Add relevant organization experience.')}</p>
             </div>
 
             {organizations.length === 0 ? (
               <div className={styles.emptyStateContainer}>
-                <p className={styles.emptyStateText}>Belum ada data organisasi</p>
-                <button className={styles.btnBlue} onClick={openOrgSelect}>+ Tambah Organisasi</button>
+                <p className={styles.emptyStateText}>{t('Belum ada data organisasi', 'No organization data yet')}</p>
+                <button className={styles.btnBlue} onClick={openOrgSelect}>{t('+ Tambah Organisasi', '+ Add Organization')}</button>
               </div>
             ) : (
               <div className={styles.sectionBlock}>
@@ -1405,18 +1613,18 @@ export default function CVBuilderPage() {
                         <div style={{ fontWeight: 'bold' }}>{org.role}</div>
                         <div>{org.organization} {org.city ? ` - ${org.city}` : ''}</div>
                       </div>
-                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteOrganization(org.id); }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteOrganization(org.id); }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={openOrgSelect}>+ Tambah Organisasi</button>
+                <button className={styles.btnDashedBlue} onClick={openOrgSelect}>{t('+ Tambah Organisasi', '+ Add Organization')}</button>
               </div>
             )}
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem' }}>
-                <button className={styles.btnBack} onClick={() => setStep(3)}>Kembali</button>
-                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(5)}>Berikutnya</button>
+                <button className={styles.btnBack} onClick={() => setStep(3)}>{cvLanguage === 'id' ? 'Kembali' : 'Back'}</button>
+                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(5)}>{cvLanguage === 'id' ? 'Berikutnya' : 'Next'}</button>
               </div>
             </div>
           </div>
@@ -1426,14 +1634,14 @@ export default function CVBuilderPage() {
         {step === 5 && (
           <div>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Sertifikasi</h2>
-              <p className={styles.stepHeaderDesc}>Tambahkan sertifikasi profesional yang relevan.</p>
+              <h2 className={styles.stepHeaderTitle}>{t('Sertifikasi', 'Certifications')}</h2>
+              <p className={styles.stepHeaderDesc}>{t('Tambahkan sertifikasi profesional yang relevan.', 'Add relevant professional certifications.')}</p>
             </div>
 
             {certifications.length === 0 ? (
               <div className={styles.emptyStateContainer}>
-                <p className={styles.emptyStateText}>Belum ada data sertifikasi</p>
-                <button className={styles.btnBlue} onClick={openCertSelect}>+ Tambah Sertifikasi</button>
+                <p className={styles.emptyStateText}>{t('Belum ada data sertifikasi', 'No certification data yet')}</p>
+                <button className={styles.btnBlue} onClick={openCertSelect}>{t('+ Tambah Sertifikasi', '+ Add Certification')}</button>
               </div>
             ) : (
               <div className={styles.sectionBlock}>
@@ -1444,18 +1652,18 @@ export default function CVBuilderPage() {
                         <div style={{ fontWeight: 'bold' }}>{cert.name}</div>
                         <div>{cert.issuer}</div>
                       </div>
-                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteCertification(cert.id); }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteCertification(cert.id); }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={openCertSelect}>+ Tambah Sertifikasi</button>
+                <button className={styles.btnDashedBlue} onClick={openCertSelect}>{t('+ Tambah Sertifikasi', '+ Add Certification')}</button>
               </div>
             )}
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem' }}>
-                <button className={styles.btnBack} onClick={() => setStep(4)}>Kembali</button>
-                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(6)}>Berikutnya</button>
+                <button className={styles.btnBack} onClick={() => setStep(4)}>{cvLanguage === 'id' ? 'Kembali' : 'Back'}</button>
+                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(6)}>{cvLanguage === 'id' ? 'Berikutnya' : 'Next'}</button>
               </div>
             </div>
           </div>
@@ -1465,14 +1673,14 @@ export default function CVBuilderPage() {
         {step === 6 && (
           <div>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Bahasa</h2>
-              <p className={styles.stepHeaderDesc}>Tambahkan bahasa yang Anda kuasai.</p>
+              <h2 className={styles.stepHeaderTitle}>{t('Bahasa', 'Languages')}</h2>
+              <p className={styles.stepHeaderDesc}>{t('Tambahkan bahasa yang Anda kuasai.', 'Add the languages you speak.')}</p>
             </div>
 
             {languages.length === 0 ? (
               <div className={styles.emptyStateContainer}>
-                <p className={styles.emptyStateText}>Belum ada data bahasa</p>
-                <button className={styles.btnBlue} onClick={openLangSelect}>+ Tambah Bahasa</button>
+                <p className={styles.emptyStateText}>{t('Belum ada data bahasa', 'No language data yet')}</p>
+                <button className={styles.btnBlue} onClick={openLangSelect}>{t('+ Tambah Bahasa', '+ Add Language')}</button>
               </div>
             ) : (
               <div className={styles.sectionBlock}>
@@ -1481,20 +1689,20 @@ export default function CVBuilderPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div>
                         <div style={{ fontWeight: 'bold' }}>{lang.name}</div>
-                        <div>{lang.fluency}</div>
+                        <div>{getFluencyLabel(lang.fluency)}</div>
                       </div>
-                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteLanguage(lang.id || lang.name); }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={(e) => { e.stopPropagation(); deleteLanguage(lang.id || lang.name); }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={openLangSelect}>+ Tambah Bahasa</button>
+                <button className={styles.btnDashedBlue} onClick={openLangSelect}>{t('+ Tambah Bahasa', '+ Add Language')}</button>
               </div>
             )}
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem' }}>
-                <button className={styles.btnBack} onClick={() => setStep(5)}>Kembali</button>
-                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(7)}>Berikutnya</button>
+                <button className={styles.btnBack} onClick={() => setStep(5)}>{cvLanguage === 'id' ? 'Kembali' : 'Back'}</button>
+                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(7)}>{cvLanguage === 'id' ? 'Berikutnya' : 'Next'}</button>
               </div>
             </div>
           </div>
@@ -1505,26 +1713,26 @@ export default function CVBuilderPage() {
         {step === 7 && (
           <div>
             <div className={styles.stepHeader}>
-              <h2 className={styles.stepHeaderTitle}>Lainnya</h2>
-              <p className={styles.stepHeaderDesc}>Tambahkan bagian tambahan untuk melengkapi CV Anda.</p>
+              <h2 className={styles.stepHeaderTitle}>{t('Lainnya', 'Others')}</h2>
+              <p className={styles.stepHeaderDesc}>{t('Tambahkan bagian tambahan untuk melengkapi CV Anda.', 'Add extra sections to complete your CV.')}</p>
             </div>
 
             {/* Active sections */}
             {activeSections.includes('skills') && (
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className={styles.sectionLabel}>⚡ Skills</div>
+                  <div className={styles.sectionLabel}>{t('Keahlian', 'Skills')}</div>
                   <button className={styles.deleteBtn} onClick={() => removeSection('skills')}>✕</button>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem', background: '#eff6ff', borderRadius: '8px', marginBottom: '1rem', border: '1.5px solid #bfdbfe' }}>
                   <input type="checkbox" id="showSkillLevel" checked={showSkillLevel} onChange={e => setShowSkillLevel(e.target.checked)} />
-                  <label htmlFor="showSkillLevel" style={{ fontWeight: 600, fontSize: '0.9rem' }}>Tampilkan level skill di preview</label>
+                  <label htmlFor="showSkillLevel" style={{ fontWeight: 600, fontSize: '0.9rem' }}>{t('Tampilkan level keahlian di preview', 'Show skill levels in preview')}</label>
                 </div>
 
                 {/* Soft Skills */}
                 {skills.filter((s: any) => s.type === 'Soft Skill').length > 0 && (
                   <div style={{ marginBottom: '1rem' }}>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>🧠 SOFT SKILLS</div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>{getSkillTypeLabel('Soft Skill').toUpperCase()}</div>
                     <div className={styles.skillGrid}>
                       {skills.map((s: any, i: number) => s.type === 'Soft Skill' ? (
                         <div key={i} className={styles.skillPill} onClick={() => openSkillEdit(i)} style={{ cursor: 'pointer' }}>{s.name}<button className={styles.skillRemove} onClick={e => { e.stopPropagation(); setSkills(skills.filter((_: any, idx: number) => idx !== i)) }}>✕</button></div>
@@ -1536,7 +1744,7 @@ export default function CVBuilderPage() {
                 {/* Hard Skills */}
                 {skills.filter((s: any) => s.type === 'Hard Skill').length > 0 && (
                   <div style={{ marginBottom: '1rem' }}>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>💻 HARD SKILLS</div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>{getSkillTypeLabel('Hard Skill').toUpperCase()}</div>
                     <div className={styles.skillGrid}>
                       {skills.map((s: any, i: number) => s.type === 'Hard Skill' ? (
                         <div key={i} className={styles.skillPill} onClick={() => openSkillEdit(i)} style={{ cursor: 'pointer' }}>{s.name}<button className={styles.skillRemove} onClick={e => { e.stopPropagation(); setSkills(skills.filter((_: any, idx: number) => idx !== i)) }}>✕</button></div>
@@ -1548,7 +1756,7 @@ export default function CVBuilderPage() {
                 {/* Software */}
                 {skills.filter((s: any) => s.type === 'Software').length > 0 && (
                   <div style={{ marginBottom: '1rem' }}>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>🖥️ SOFTWARE SKILLS</div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b7280', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>{getSkillTypeLabel('Software').toUpperCase()}</div>
                     <div className={styles.skillGrid}>
                       {skills.map((s: any, i: number) => s.type === 'Software' ? (
                         <div key={i} className={styles.skillPill} onClick={() => openSkillEdit(i)} style={{ cursor: 'pointer' }}>{s.name}<button className={styles.skillRemove} onClick={e => { e.stopPropagation(); setSkills(skills.filter((_: any, idx: number) => idx !== i)) }}>✕</button></div>
@@ -1557,145 +1765,145 @@ export default function CVBuilderPage() {
                   </div>
                 )}
 
-                <button className={styles.btnDashedBlue} onClick={openSkillModal}>+ Tambah Banyak Skill</button>
+                <button className={styles.btnDashedBlue} onClick={openSkillModal}>{t('+ Tambah Banyak Keahlian', '+ Add Multiple Skills')}</button>
               </div>
             )}
 
             {activeSections.includes('courses') && (
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className={styles.sectionLabel}>📚 Kursus</div>
+                  <div className={styles.sectionLabel}>{t('Kursus', 'Courses')}</div>
                   <button className={styles.deleteBtn} onClick={() => removeSection('courses')}>✕</button>
                 </div>
                 {courses.map(c => (
                   <div key={c.id} className={styles.entryCard} onClick={() => openCourseForm(c)} style={{ cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div><div style={{ fontWeight: 'bold' }}>{c.name}</div><div>{c.organizer}</div></div>
-                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteCourse(c.id) }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteCourse(c.id) }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={() => openCourseForm()}>+ Tambah Kursus</button>
+                <button className={styles.btnDashedBlue} onClick={() => openCourseForm()}>{t('+ Tambah Kursus', '+ Add Course')}</button>
               </div>
             )}
 
             {activeSections.includes('achievements') && (
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className={styles.sectionLabel}>🏆 Prestasi</div>
+                  <div className={styles.sectionLabel}>{t('Prestasi', 'Achievements')}</div>
                   <button className={styles.deleteBtn} onClick={() => removeSection('achievements')}>✕</button>
                 </div>
                 {achievements.map(a => (
                   <div key={a.id} className={styles.entryCard} onClick={() => openAchForm(a)} style={{ cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <div><div style={{ fontWeight: 'bold' }}>{a.name}</div><div>{a.organizer} — {a.level}</div></div>
-                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteAchievement(a.id) }}>✕ Hapus</button>
+                      <div><div style={{ fontWeight: 'bold' }}>{a.name}</div><div>{a.organizer} - {getAchievementLevelLabel(a.level)}</div></div>
+                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteAchievement(a.id) }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={() => openAchForm()}>+ Tambah Prestasi</button>
+                <button className={styles.btnDashedBlue} onClick={() => openAchForm()}>{t('+ Tambah Prestasi', '+ Add Achievement')}</button>
               </div>
             )}
 
             {activeSections.includes('socialMedia') && (
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className={styles.sectionLabel}>📱 Media Sosial</div>
+                  <div className={styles.sectionLabel}>{t('Media Sosial', 'Social Media')}</div>
                   <button className={styles.deleteBtn} onClick={() => removeSection('socialMedia')}>✕</button>
                 </div>
                 {socialMedias.map(s => (
                   <div key={s.id} className={styles.entryCard} onClick={() => openSocialForm(s)} style={{ cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div><div style={{ fontWeight: 'bold' }}>{s.platform}</div><div>@{s.username}</div></div>
-                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteSocialMedia(s.id) }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteSocialMedia(s.id) }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={() => openSocialForm()}>+ Tambah Media Sosial</button>
+                <button className={styles.btnDashedBlue} onClick={() => openSocialForm()}>{t('+ Tambah Media Sosial', '+ Add Social Media')}</button>
               </div>
             )}
 
             {activeSections.includes('extracurriculars') && (
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className={styles.sectionLabel}>🎯 Ekskul</div>
+                  <div className={styles.sectionLabel}>{t('Ekstrakurikuler', 'Extracurriculars')}</div>
                   <button className={styles.deleteBtn} onClick={() => removeSection('extracurriculars')}>✕</button>
                 </div>
                 {extracurriculars.map(e => (
                   <div key={e.id} className={styles.entryCard} onClick={() => openExtForm(e)} style={{ cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div><div style={{ fontWeight: 'bold' }}>{e.name}</div><div>{e.role}</div></div>
-                      <button className={styles.deleteBtn} onClick={ev => { ev.stopPropagation(); deleteExtracurricular(e.id) }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={ev => { ev.stopPropagation(); deleteExtracurricular(e.id) }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={() => openExtForm()}>+ Tambah Ekskul</button>
+                <button className={styles.btnDashedBlue} onClick={() => openExtForm()}>{t('+ Tambah Ekstrakurikuler', '+ Add Extracurricular')}</button>
               </div>
             )}
 
             {activeSections.includes('hobbies') && (
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className={styles.sectionLabel}>❤️ Hobi</div>
+                  <div className={styles.sectionLabel}>{t('Hobi', 'Hobbies')}</div>
                   <button className={styles.deleteBtn} onClick={() => removeSection('hobbies')}>✕</button>
                 </div>
                 {hobbies.map(h => (
                   <div key={h.id} className={styles.entryCard} onClick={() => openHobbyForm(h)} style={{ cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div><div style={{ fontWeight: 'bold' }}>{h.name}</div></div>
-                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteHobby(h.id) }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteHobby(h.id) }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={() => openHobbyForm()}>+ Tambah Hobi</button>
+                <button className={styles.btnDashedBlue} onClick={() => openHobbyForm()}>{t('+ Tambah Hobi', '+ Add Hobby')}</button>
               </div>
             )}
 
             {activeSections.includes('portfolios') && (
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className={styles.sectionLabel}>💼 Portofolio</div>
+                  <div className={styles.sectionLabel}>{t('Portofolio', 'Portfolio')}</div>
                   <button className={styles.deleteBtn} onClick={() => removeSection('portfolios')}>✕</button>
                 </div>
                 {portfolios.map(p => (
                   <div key={p.id} className={styles.entryCard} onClick={() => openPortForm(p)} style={{ cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div><div style={{ fontWeight: 'bold' }}>{p.name}</div><div>{p.url}</div></div>
-                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deletePortfolio(p.id) }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deletePortfolio(p.id) }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={() => openPortForm()}>+ Tambah Portofolio</button>
+                <button className={styles.btnDashedBlue} onClick={() => openPortForm()}>{t('+ Tambah Portofolio', '+ Add Portfolio')}</button>
               </div>
             )}
 
             {activeSections.includes('custom') && (
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className={styles.sectionLabel}>⚙️ Custom</div>
+                  <div className={styles.sectionLabel}>{t('Kustom', 'Custom')}</div>
                   <button className={styles.deleteBtn} onClick={() => removeSection('custom')}>✕</button>
                 </div>
                 {customItems.map(c => (
                   <div key={c.id} className={styles.entryCard} onClick={() => openCustomForm(c)} style={{ cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div><div style={{ fontWeight: 'bold' }}>{c.sectionTitle}</div><div>{c.content?.substring(0, 50)}...</div></div>
-                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteCustomItem(c.id) }}>✕ Hapus</button>
+                      <button className={styles.deleteBtn} onClick={e => { e.stopPropagation(); deleteCustomItem(c.id) }}>× {t('Hapus', 'Delete')}</button>
                     </div>
                   </div>
                 ))}
-                <button className={styles.btnDashedBlue} onClick={() => openCustomForm()}>+ Tambah Custom</button>
+                <button className={styles.btnDashedBlue} onClick={() => openCustomForm()}>{t('+ Tambah Kustom', '+ Add Custom')}</button>
               </div>
             )}
 
             {/* Add Section Button */}
             <div style={{ marginTop: '1.5rem' }}>
-              <button className={styles.btnBlue} onClick={() => setSectionPickerOpen(true)} style={{ width: '100%' }}>+ Tambah Bagian</button>
+              <button className={styles.btnBlue} onClick={() => setSectionPickerOpen(true)} style={{ width: '100%' }}>{t('+ Tambah Bagian', '+ Add Section')}</button>
             </div>
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem' }}>
-                <button className={styles.btnBack} onClick={() => setStep(6)}>Kembali</button>
-                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(8)}>Preview →</button>
+                <button className={styles.btnBack} onClick={() => setStep(6)}>{cvLanguage === 'id' ? 'Kembali' : 'Back'}</button>
+                <button className={`${styles.btnNext} ${styles.btnNextActive}`} onClick={() => setStep(8)}>{cvLanguage === 'id' ? 'Preview →' : 'Preview →'}</button>
               </div>
             </div>
           </div>
@@ -1706,63 +1914,63 @@ export default function CVBuilderPage() {
           <div>
             <div className={styles.stepHeader}>
               <h2 className={styles.stepHeaderTitle}>Preview CV</h2>
-              <p className={styles.stepHeaderDesc}>Review dan download CV Anda sebagai PDF.</p>
+              <p className={styles.stepHeaderDesc}>{t('Review dan unduh CV Anda sebagai PDF atau DOCX.', 'Review and download your CV as PDF or DOCX.')}</p>
             </div>
 
-            <div ref={previewRef} className={styles.cvPreview}>
+            <div ref={previewRef} className={styles.latexPreview}>
               {/* Header */}
-              <div className={styles.cvHeader}>
-                <h1 className={styles.cvName}>{personalInfo.fullName ? personalInfo.fullName.toUpperCase() : 'NAMA ANDA'}</h1>
-                <div className={styles.cvContactRow}>
+              <div className={styles.latexHeader}>
+                <h1 className={styles.latexName}>{personalInfo.fullName ? personalInfo.fullName : t('Nama Anda', 'Your Name')}</h1>
+                <div className={styles.latexContactRow}>
                   {[
                     personalInfo.phone && <span key="phone">{personalInfo.phone}</span>,
-                    personalInfo.email && <a key="email" href={`mailto:${personalInfo.email}`} className={styles.cvLink}>{personalInfo.email}</a>,
+                    personalInfo.email && <a key="email" href={`mailto:${personalInfo.email}`} className={styles.latexLink}>{personalInfo.email}</a>,
                     personalInfo.linkedin && (
-                      <a key="linkedin" href={personalInfo.linkedin.startsWith('http') ? personalInfo.linkedin : `https://${personalInfo.linkedin}`} className={styles.cvLink} target="_blank" rel="noopener noreferrer">
-                        {personalInfo.linkedin}
+                      <a key="linkedin" href={personalInfo.linkedin.startsWith('http') ? personalInfo.linkedin : `https://${personalInfo.linkedin}`} className={styles.latexLink} target="_blank" rel="noopener noreferrer">
+                        {personalInfo.linkedin.replace('https://', '').replace('http://', '').replace('www.', '')}
                       </a>
                     ),
                     personalInfo.website && (
-                      <a key="website" href={personalInfo.website.startsWith('http') ? personalInfo.website : `https://${personalInfo.website}`} className={styles.cvLink} target="_blank" rel="noopener noreferrer">
-                        {personalInfo.website}
+                      <a key="website" href={personalInfo.website.startsWith('http') ? personalInfo.website : `https://${personalInfo.website}`} className={styles.latexLink} target="_blank" rel="noopener noreferrer">
+                        {personalInfo.website.replace('https://', '').replace('http://', '').replace('www.', '')}
                       </a>
                     ),
                   ].filter(Boolean).reduce((prev: React.ReactNode[], curr, i) => {
-                    if (i > 0) prev.push(<span key={`sep-${i}`} className={styles.cvSep}> | </span>);
+                    if (i > 0) prev.push(<span key={`sep-${i}`} className={styles.latexSep}> | </span>);
                     prev.push(curr);
                     return prev;
                   }, [] as React.ReactNode[])}
                 </div>
                 {personalInfo.location && (
-                  <div className={styles.cvAddress}>{personalInfo.location}</div>
+                  <div className={styles.latexAddress}>{personalInfo.location}</div>
                 )}
               </div>
 
               {/* Summary */}
               {summary && (
-                <div className={styles.cvSection}>
-                  <p className={styles.cvSummaryText}>{summary}</p>
+                <div className={styles.latexSection}>
+                  <p className={styles.latexSummaryText}>{summary}</p>
                 </div>
               )}
 
               {/* Pendidikan */}
               {education.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>PENDIDIKAN</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENDIDIKAN' : 'EDUCATION'}</div>
                   {education.map(edu => (
-                    <div key={edu.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{edu.institution}</span>
-                        <span className={styles.cvEntryRight}>{edu.city || ''}</span>
+                    <div key={edu.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{edu.institution}</span>
+                        <span className={styles.latexItalic}>{edu.city || ''}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryItalic}>
-                          {edu.degree}{edu.gpa ? ` | IPK: ${edu.gpa}${edu.maxGpa ? '/' + edu.maxGpa : ''}` : ''}
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>
+                          {edu.degree}{edu.gpa ? ` | ${t('IPK', 'GPA')}: ${edu.gpa}${edu.maxGpa ? '/' + edu.maxGpa : ''}` : ''}
                         </span>
-                        <span className={styles.cvEntryRight}>{formatMonthYear(edu.startDate)} — {edu.current ? 'Sekarang' : formatMonthYear(edu.endDate)}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(edu.startDate)} — {edu.current ? t('Sekarang', 'Present') : formatMonthYear(edu.endDate)}</span>
                       </div>
                       {edu.description && (
-                        <ul className={styles.cvBulletList}>
+                        <ul className={styles.latexList}>
                           {edu.description.split('\n').filter(Boolean).map((line, i) => (
                             <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
                           ))}
@@ -1774,21 +1982,21 @@ export default function CVBuilderPage() {
               )}
 
               {/* Pengalaman Kerja */}
-              {experience.filter(e => e.type !== 'Magang').length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>PENGALAMAN KERJA</h2>
-                  {experience.filter(e => e.type !== 'Magang').map(exp => (
-                    <div key={exp.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{exp.company}</span>
-                        <span className={styles.cvEntryRight}>{exp.location || ''}</span>
+              {experience.filter(e => !isInternshipExperience(e)).length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENGALAMAN KERJA' : 'WORK EXPERIENCE'}</div>
+                  {experience.filter(e => !isInternshipExperience(e)).map(exp => (
+                    <div key={exp.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{exp.company}</span>
+                        <span className={styles.latexItalic}>{exp.location || ''}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryItalic}>{exp.title}</span>
-                        <span className={styles.cvEntryRight}>{formatMonthYear(exp.startDate)} — {exp.current ? 'Sekarang' : formatMonthYear(exp.endDate)}</span>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{exp.title}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(exp.startDate)} — {exp.current ? t('Sekarang', 'Present') : formatMonthYear(exp.endDate)}</span>
                       </div>
                       {exp.description && (
-                        <ul className={styles.cvBulletList}>
+                        <ul className={styles.latexList}>
                           {exp.description.split('\n').filter(Boolean).map((line, i) => (
                             <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
                           ))}
@@ -1800,21 +2008,21 @@ export default function CVBuilderPage() {
               )}
               
               {/* Pengalaman Magang */}
-              {experience.filter(e => e.type === 'Magang').length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>PENGALAMAN MAGANG</h2>
-                  {experience.filter(e => e.type === 'Magang').map(exp => (
-                    <div key={exp.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{exp.company}</span>
-                        <span className={styles.cvEntryRight}>{exp.location || ''}</span>
+              {experience.filter(e => isInternshipExperience(e)).length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENGALAMAN MAGANG' : 'INTERNSHIP EXPERIENCE'}</div>
+                  {experience.filter(e => isInternshipExperience(e)).map(exp => (
+                    <div key={exp.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{exp.company}</span>
+                        <span className={styles.latexItalic}>{exp.location || ''}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryItalic}>{exp.title}</span>
-                        <span className={styles.cvEntryRight}>{formatMonthYear(exp.startDate)} — {exp.current ? 'Sekarang' : formatMonthYear(exp.endDate)}</span>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{exp.title}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(exp.startDate)} — {exp.current ? t('Sekarang', 'Present') : formatMonthYear(exp.endDate)}</span>
                       </div>
                       {exp.description && (
-                        <ul className={styles.cvBulletList}>
+                        <ul className={styles.latexList}>
                           {exp.description.split('\n').filter(Boolean).map((line, i) => (
                             <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
                           ))}
@@ -1827,20 +2035,20 @@ export default function CVBuilderPage() {
 
               {/* Organisasi */}
               {organizations.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>ORGANISASI</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'ORGANISASI' : 'ORGANIZATIONS'}</div>
                   {organizations.map(org => (
-                    <div key={org.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{org.role}</span>
-                        <span className={styles.cvEntryRight}>{org.city || ''}</span>
+                    <div key={org.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{org.role}</span>
+                        <span className={styles.latexItalic}>{org.city || ''}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryItalic}>{org.organization}</span>
-                        <span className={styles.cvEntryRight}>{formatMonthYear(org.startDate)} — {org.current ? 'Sekarang' : formatMonthYear(org.endDate)}</span>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{org.organization}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(org.startDate)} — {org.current ? t('Sekarang', 'Present') : formatMonthYear(org.endDate)}</span>
                       </div>
                       {org.description && (
-                        <ul className={styles.cvBulletList}>
+                        <ul className={styles.latexList}>
                           {org.description.split('\n').filter(Boolean).map((line, i) => (
                             <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
                           ))}
@@ -1854,22 +2062,22 @@ export default function CVBuilderPage() {
 
               {/* Sertifikasi */}
               {certifications.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>SERTIFIKASI</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'SERTIFIKASI' : 'CERTIFICATIONS'}</div>
                   {certifications.map(cert => (
-                    <div key={cert.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{cert.name}</span>
-                        <span className={styles.cvEntryRight}>{formatMonthYear(cert.date)}</span>
+                    <div key={cert.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{cert.name}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(cert.date)}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryItalic}>{cert.issuer} {cert.credentialId ? ` | ID: ${cert.credentialId}` : ''}</span>
-                        <span className={styles.cvEntryRight}></span>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{cert.issuer} {cert.credentialId ? ` | ID: ${cert.credentialId}` : ''}</span>
+                        <span className={styles.latexItalic}></span>
                       </div>
                       {cert.url && (
-                        <div className={styles.cvEntryRow} style={{ marginTop: '2px' }}>
+                        <div className={styles.latexRow} style={{ marginTop: '2px' }}>
                           <a href={cert.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic', textDecoration: 'none' }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span> Certificate
+                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span> {t('Sertifikat', 'Certificate')}
                           </a>
                         </div>
                       )}
@@ -1879,15 +2087,15 @@ export default function CVBuilderPage() {
               )}
               {/* Skills */}
               {skills.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>SKILL</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'KEAHLIAN TEKNIS' : 'TECHNICAL SKILLS'}</div>
                   {(['Soft Skill', 'Hard Skill', 'Software'] as const).map(type => {
                     const items = skills.filter((s: any) => s.type === type)
                     if (items.length === 0) return null
                     return (
-                      <div key={type} className={styles.cvEntryRow} style={{ marginBottom: '2px' }}>
-                        <span className={styles.cvEntryBold} style={{ minWidth: '90px' }}>{type}</span>
-                        <span className={styles.cvText} style={{ flex: 1 }}>
+                      <div key={type} className={styles.latexRow} style={{ marginBottom: '2px' }}>
+                        <span className={styles.latexBold} style={{ minWidth: '90px' }}>{getSkillTypeLabel(type)}</span>
+                        <span className={styles.latexText} style={{ flex: 1 }}>
                           {items.map((s: any) => showSkillLevel ? `${s.name} (${s.level}/5)` : s.name).join(', ')}
                         </span>
                       </div>
@@ -1898,23 +2106,23 @@ export default function CVBuilderPage() {
 
               {/* Kursus */}
               {courses.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>KURSUS & PELATIHAN</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'KURSUS & PELATIHAN' : 'COURSES & TRAINING'}</div>
                   {courses.map(c => (
-                    <div key={c.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{c.name}</span>
-                        <span className={styles.cvEntryRight} style={{ fontWeight: 700 }}>{c.location || ''}</span>
+                    <div key={c.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{c.name}</span>
+                        <span className={styles.latexItalic} style={{ fontWeight: 700 }}>{c.location || ''}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryItalic}>{c.organizer}</span>
-                        <span className={styles.cvEntryRight}>{formatMonthYear(c.startDate)} — {c.current ? 'Sekarang' : formatMonthYear(c.endDate)}</span>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{c.organizer}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(c.startDate)} — {c.current ? t('Sekarang', 'Present') : formatMonthYear(c.endDate)}</span>
                       </div>
-                      {c.description && <div className={styles.cvText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{c.description}</div>}
+                      {c.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{c.description}</div>}
                       {c.url && (
-                        <div className={styles.cvEntryRow} style={{ marginTop: '2px' }}>
+                        <div className={styles.latexRow} style={{ marginTop: '2px' }}>
                           <a href={c.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic', textDecoration: 'none' }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span> Certificate
+                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span> {t('Sertifikat', 'Certificate')}
                           </a>
                         </div>
                       )}
@@ -1925,18 +2133,18 @@ export default function CVBuilderPage() {
 
               {/* Prestasi */}
               {achievements.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>PRESTASI</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PRESTASI' : 'ACHIEVEMENTS'}</div>
                   {achievements.map(a => (
-                    <div key={a.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{a.name}</span>
-                        <span className={styles.cvEntryRight}>{a.year}</span>
+                    <div key={a.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{a.name}</span>
+                        <span className={styles.latexItalic}>{a.year}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryItalic}>{a.organizer} — {a.level}</span>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{a.organizer} — {getAchievementLevelLabel(a.level)}</span>
                       </div>
-                      {a.description && <div className={styles.cvText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{a.description}</div>}
+                      {a.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{a.description}</div>}
                     </div>
                   ))}
                 </div>
@@ -1944,18 +2152,18 @@ export default function CVBuilderPage() {
 
               {/* Ekskul */}
               {extracurriculars.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>EKSTRAKURIKULER</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'EKSTRAKURIKULER' : 'EXTRACURRICULARS'}</div>
                   {extracurriculars.map(e => (
-                    <div key={e.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{e.name}</span>
+                    <div key={e.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{e.name}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryItalic}>{e.role}</span>
-                        <span className={styles.cvEntryRight}>{formatMonthYear(e.startDate)} — {e.current ? 'Sekarang' : formatMonthYear(e.endDate)}</span>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{e.role}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(e.startDate)} — {e.current ? t('Sekarang', 'Present') : formatMonthYear(e.endDate)}</span>
                       </div>
-                      {e.description && <div className={styles.cvText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{e.description}</div>}
+                      {e.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{e.description}</div>}
                     </div>
                   ))}
                 </div>
@@ -1963,16 +2171,16 @@ export default function CVBuilderPage() {
 
               {/* Hobi */}
               {hobbies.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>HOBI</h2>
-                  <div className={styles.cvText}>{hobbies.map(h => h.name).join(', ')}</div>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'HOBI' : 'HOBBIES'}</div>
+                  <div className={styles.latexText}>{hobbies.map(h => h.name).join(', ')}</div>
                 </div>
               )}
 
               {/* Media Sosial */}
               {socialMedias.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>MEDIA SOSIAL</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'MEDIA SOSIAL' : 'SOCIAL MEDIA'}</div>
                   {socialMedias.map(s => {
                     const icons: Record<string, string> = {
                       'LinkedIn': 'link',
@@ -2006,19 +2214,19 @@ export default function CVBuilderPage() {
 
               {/* Portofolio */}
               {portfolios.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>PORTOFOLIO</h2>
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PORTOFOLIO' : 'PORTFOLIO'}</div>
                   {portfolios.map(p => (
-                    <div key={p.id} className={styles.cvEntry}>
-                      <div className={styles.cvEntryRow}>
-                        <span className={styles.cvEntryBold}>{p.name}</span>
+                    <div key={p.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{p.name}</span>
                       </div>
-                      <div className={styles.cvEntryRow}>
+                      <div className={styles.latexRow}>
                         <a href={p.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic' }}>
                           {p.url} <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span>
                         </a>
                       </div>
-                      {p.description && <div className={styles.cvText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{p.description}</div>}
+                      {p.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{p.description}</div>}
                     </div>
                   ))}
                 </div>
@@ -2026,16 +2234,16 @@ export default function CVBuilderPage() {
 
               {/* Custom */}
               {customItems.map(c => (
-                <div key={c.id} className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>{(c.sectionTitle || '').toUpperCase()}</h2>
-                  <div className={styles.cvText}>{c.content}</div>
+                <div key={c.id} className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{(c.sectionTitle || '').toUpperCase()}</div>
+                  <div className={styles.latexText}>{c.content}</div>
                 </div>
               ))}
               {languages.length > 0 && (
-                <div className={styles.cvSection}>
-                  <h2 className={styles.cvSectionTitle}>BAHASA</h2>
-                  <div className={styles.cvText}>
-                    {languages.map(l => `${l.name} (${l.fluency})`).join(', ')}
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'BAHASA' : 'LANGUAGES'}</div>
+                  <div className={styles.latexText}>
+                    {languages.map(l => `${l.name} (${getFluencyLabel(l.fluency)})`).join(', ')}
                   </div>
                 </div>
               )}
@@ -2044,15 +2252,18 @@ export default function CVBuilderPage() {
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem', flexWrap: 'wrap' }}>
-                <button className={styles.btnBack} onClick={() => setStep(7)}>Kembali</button>
+                <button className={styles.btnBack} onClick={() => setStep(7)}>{cvLanguage === 'id' ? 'Kembali' : 'Back'}</button>
                 <button className={styles.btnSave} onClick={handleSave} disabled={saving}>
-                  {saving ? '⏳ Menyimpan...' : '💾 Simpan CV'}
+                  {saving ? (cvLanguage === 'id' ? 'Menyimpan...' : 'Saving...') : (cvLanguage === 'id' ? 'Simpan CV' : 'Save CV')}
                 </button>
                 <button className={styles.btnDownload} onClick={handleDownloadDOCX}>
-                  📝 Download DOCX
+                  Download DOCX
                 </button>
-                <button className={styles.btnDownload} onClick={handleDownloadPDF}>
-                  📥 Download PDF
+                <button className={styles.btnDownload} onClick={handleDownloadPDF} disabled={!isPdfReady && pdfStatus !== 'error'} aria-busy={isPdfPreparing}>
+                  <span>{pdfButtonLabel}</span>
+                  <span hidden>
+                  {cvLanguage === 'id' ? 'Download PDF' : 'Download PDF'}
+                  </span>
                 </button>
               </div>
             </div>
@@ -2064,10 +2275,10 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Pilih Pendidikan</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Pilih Pendidikan', 'Select Education')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
-                <h3 className={styles.modalSectionTitle}>Gunakan Data Sebelumnya</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Gunakan Data Sebelumnya', 'Use Previous Data')}</h3>
                 {profileData.education.length > 0 ? (
                   <div style={{ display: 'grid', gap: '0.75rem', marginBottom: '1.5rem' }}>
                     {profileData.education.map((edu, idx) => (
@@ -2079,17 +2290,17 @@ export default function CVBuilderPage() {
                   </div>
                 ) : (
                   <p className={styles.helperTextSoft}>
-                    Belum ada riwayat data pendidikan yang Anda buat.
+                    {t('Belum ada riwayat data pendidikan yang Anda buat.', 'No education history has been created yet.')}
                   </p>
                 )}
-                <h3 className={styles.modalSectionTitle}>Buat Baru</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Buat Baru', 'Create New')}</h3>
                 <button className={styles.btnDashedBlue} onClick={() => openEduForm()}>
-                  + Buat Pendidikan Baru
+                  {t('+ Buat Pendidikan Baru', '+ Create New Education')}
                 </button>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setEduModal(null)}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={() => setEduModal(null)}>Konfirmasi</button>
+                <button className={styles.btnCancelSoft} onClick={() => setEduModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={() => setEduModal(null)}>{t('Konfirmasi', 'Confirm')}</button>
               </div>
             </div>
           </div>
@@ -2099,66 +2310,63 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Buat Pendidikan Baru</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Buat Pendidikan Baru', 'Create New Education')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Jenjang Pendidikan</label>
+                  <label className={styles.formLabelSoft}>{t('Jenjang Pendidikan', 'Education Level')}</label>
                   <select className={styles.formInputSoft} value={eduForm.degreeLevel} onChange={e => setEduForm({...eduForm, degreeLevel: e.target.value})}>
-                    <option value="">Pilih Jenjang</option>
-                    <option value="SMA/SMK">SMA/SMK</option>
-                    <option value="D3">D3</option>
-                    <option value="D4">D4</option>
-                    <option value="S1">S1</option>
-                    <option value="S2">S2</option>
-                    <option value="S3">S3</option>
+                    <option value="">{t('Pilih Jenjang', 'Select Level')}</option>
+                    {EDUCATION_LEVEL_OPTIONS.map(option => (
+                      <option key={option.value} value={option.value}>{t(option.id, option.en)}</option>
+                    ))}
                   </select>
                 </div>
                 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Program Studi</label>
+                  <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Program Studi' : "Field of Study"}</label>
                   <input className={styles.formInputSoft} placeholder="Teknik Informatika" value={eduForm.fieldOfStudy} onChange={e => setEduForm({...eduForm, fieldOfStudy: e.target.value})} />
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Institusi</label>
+                  <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Institusi' : "Institution"}</label>
                   <input className={styles.formInputSoft} placeholder="Universitas Indonesia" value={eduForm.institution} onChange={e => setEduForm({...eduForm, institution: e.target.value})} />
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Kota</label>
+                  <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Kota' : "City"}</label>
                   <input className={styles.formInputSoft} placeholder="Jakarta" value={eduForm.city} onChange={e => setEduForm({...eduForm, city: e.target.value})} />
                 </div>
 
                 <div className={styles.formGrid}>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Tanggal Mulai</label>
+                    <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Tanggal Mulai' : "Start Date"}</label>
                     <input type="month" className={styles.formInputSoft} value={eduForm.startDate} onChange={e => setEduForm({...eduForm, startDate: e.target.value})} />
                   </div>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Tanggal Selesai</label>
+                    <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Tanggal Selesai' : "End Date"}</label>
                     <input type="month" className={styles.formInputSoft} value={eduForm.endDate} disabled={eduForm.current} onChange={e => setEduForm({...eduForm, endDate: e.target.value})} />
                   </div>
                 </div>
 
                 <div className={styles.checkboxContainer}>
                   <input type="checkbox" id="eduCurrent" checked={eduForm.current} onChange={e => setEduForm({...eduForm, current: e.target.checked})} />
-                  <label htmlFor="eduCurrent">Masih bersekolah/kuliah di sini</label>
+                  <label htmlFor="eduCurrent">{cvLanguage === 'id' ? 'Masih bersekolah/kuliah di sini' : "Currently study here"}</label>
                 </div>
 
                 <div className={styles.formGrid}>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>IPK/Nilai</label>
+                    <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'IPK/Nilai' : "GPA/Score"}</label>
                     <input className={styles.formInputSoft} placeholder="3.75" value={eduForm.gpa} onChange={e => setEduForm({...eduForm, gpa: e.target.value})} />
                   </div>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Skala Maksimal</label>
+                    <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Skala Maksimal' : "Max Score"}</label>
                     <input className={styles.formInputSoft} placeholder="4.00" value={eduForm.maxGpa} onChange={e => setEduForm({...eduForm, maxGpa: e.target.value})} />
                   </div>
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Deskripsi</label>
+                  <label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
                   <div className={styles.richTextContainer} style={{ border: '1px solid #e5e7eb', boxShadow: 'none' }}>
                     <div className={styles.richTextToolbar} style={{ borderBottom: '1px solid #e5e7eb', background: '#f9fafb' }}>
                       <div className={styles.richTextTools}>
@@ -2168,12 +2376,12 @@ export default function CVBuilderPage() {
                         <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('link', val => setEduForm({...eduForm, description: val}), eduForm.description || '')}><span className="material-symbols-outlined">link</span></button>
                       </div>
                       <button className={styles.aiBtn} type="button" onClick={() => handleGenerateAI('education_description', { degree: eduForm.degree, institution: eduForm.institution, gpa: eduForm.gpa }, val => setEduForm({...eduForm, description: val}))} disabled={generatingAI === 'education_description'}>
-                        <span className="material-symbols-outlined">{generatingAI === 'education_description' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'education_description' ? 'Membuat...' : 'Buat dengan AI'}
+                        <span className="material-symbols-outlined">{generatingAI === 'education_description' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'education_description' ? t('Membuat...', 'Generating...') : t('Buat dengan AI', 'Generate with AI')}
                       </button>
                     </div>
                     <textarea
                       className={styles.richTextarea}
-                      placeholder="IPK, prestasi, atau informasi tambahan..."
+                      placeholder={t('IPK, prestasi, atau informasi tambahan...', 'GPA, achievements, or additional information...')}
                       value={eduForm.description}
                       onChange={e => setEduForm({...eduForm, description: e.target.value})}
                       rows={3}
@@ -2183,8 +2391,8 @@ export default function CVBuilderPage() {
                 </div>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setEduModal('select')}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={saveEduForm}>Simpan</button>
+                <button className={styles.btnCancelSoft} onClick={() => setEduModal('select')}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={saveEduForm} disabled={!isEduFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button>
               </div>
             </div>
           </div>
@@ -2194,10 +2402,10 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Pilih Riwayat Pekerjaan</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Pilih Riwayat Pekerjaan', 'Select Work Experience')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
-                <h3 className={styles.modalSectionTitle}>Gunakan Data Sebelumnya</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Gunakan Data Sebelumnya', 'Use Previous Data')}</h3>
                 {profileData.experience.length > 0 ? (
                   <div style={{ display: 'grid', gap: '0.75rem', marginBottom: '1.5rem' }}>
                     {profileData.experience.map((exp, idx) => (
@@ -2209,17 +2417,17 @@ export default function CVBuilderPage() {
                   </div>
                 ) : (
                   <p className={styles.helperTextSoft}>
-                    Belum ada riwayat data pekerjaan yang Anda buat.
+                    {t('Belum ada riwayat data pekerjaan yang Anda buat.', 'No work history has been created yet.')}
                   </p>
                 )}
-                <h3 className={styles.modalSectionTitle}>Buat Baru</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Buat Baru', 'Create New')}</h3>
                 <button className={styles.btnDashedBlue} onClick={() => openExpForm()}>
-                  + Buat Riwayat Pekerjaan Baru
+                  {t('+ Buat Riwayat Pekerjaan Baru', '+ Create New Work Experience')}
                 </button>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setExpModal(null)}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={() => setExpModal(null)}>Konfirmasi</button>
+                <button className={styles.btnCancelSoft} onClick={() => setExpModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={() => setExpModal(null)}>{t('Konfirmasi', 'Confirm')}</button>
               </div>
             </div>
           </div>
@@ -2229,53 +2437,52 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Buat Riwayat Pekerjaan Baru</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Buat Riwayat Pekerjaan Baru', 'Create New Work Experience')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
                 <div className={styles.formGrid}>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Posisi</label>
-                    <input className={styles.formInputSoft} placeholder="Cari atau ketik posisi" value={expForm.title} onChange={e => setExpForm({...expForm, title: e.target.value})} />
+                    <label className={styles.formLabelSoft}>{t('Posisi', 'Job Title')}</label>
+                    <input className={styles.formInputSoft} placeholder={t('Cari atau ketik posisi', 'Search or type a job title')} value={expForm.title} onChange={e => setExpForm({...expForm, title: e.target.value})} />
                   </div>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Perusahaan</label>
+                    <label className={styles.formLabelSoft}>{t('Perusahaan', 'Company')}</label>
                     <input className={styles.formInputSoft} placeholder="Tech Corp" value={expForm.company} onChange={e => setExpForm({...expForm, company: e.target.value})} />
                   </div>
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Kota</label>
+                  <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Kota' : "City"}</label>
                   <input className={styles.formInputSoft} placeholder="Jakarta" value={expForm.location} onChange={e => setExpForm({...expForm, location: e.target.value})} />
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Status Karyawan</label>
+                  <label className={styles.formLabelSoft}>{t('Status Karyawan', 'Employment Type')}</label>
                   <select className={styles.formInputSoft} value={expForm.type} onChange={e => setExpForm({...expForm, type: e.target.value})}>
-                    <option value="Penuh Waktu">Penuh Waktu</option>
-                    <option value="Kontrak">Kontrak</option>
-                    <option value="Pekerja Lepas">Pekerja Lepas</option>
-                    <option value="Magang">Magang</option>
+                    {EMPLOYMENT_TYPE_OPTIONS.map(option => (
+                      <option key={option.value} value={option.value}>{t(option.id, option.en)}</option>
+                    ))}
                   </select>
                 </div>
 
                 <div className={styles.formGrid}>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Mulai</label>
+                    <label className={styles.formLabelSoft}>{t('Tanggal Mulai', 'Start Date')}</label>
                     <input type="month" className={styles.formInputSoft} value={expForm.startDate} onChange={e => setExpForm({...expForm, startDate: e.target.value})} />
                   </div>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Selesai</label>
+                    <label className={styles.formLabelSoft}>{t('Tanggal Selesai', 'End Date')}</label>
                     <input type="month" className={styles.formInputSoft} value={expForm.endDate} disabled={expForm.current} onChange={e => setExpForm({...expForm, endDate: e.target.value})} />
                   </div>
                 </div>
 
                 <div className={styles.checkboxContainer}>
                   <input type="checkbox" id="expCurrent" checked={expForm.current} onChange={e => setExpForm({...expForm, current: e.target.checked})} />
-                  <label htmlFor="expCurrent">Masih bekerja di sini</label>
+                  <label htmlFor="expCurrent">{cvLanguage === 'id' ? 'Masih bekerja di sini' : "Currently work here"}</label>
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Deskripsi</label>
+                  <label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
                   <div className={styles.richTextContainer}>
                     <div className={styles.richTextToolbar}>
                       <div className={styles.richTextTools}>
@@ -2285,12 +2492,12 @@ export default function CVBuilderPage() {
                         <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('link', val => setExpForm({...expForm, description: val}), expForm.description || '')}><span className="material-symbols-outlined">link</span></button>
                       </div>
                       <button className={styles.aiBtn} type="button" onClick={() => handleGenerateAI('experience_description', { title: expForm.title, company: expForm.company }, val => setExpForm({...expForm, description: val}))} disabled={generatingAI === 'experience_description'}>
-                        <span className="material-symbols-outlined">{generatingAI === 'experience_description' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'experience_description' ? 'Membuat...' : 'Buat dengan AI'}
+                        <span className="material-symbols-outlined">{generatingAI === 'experience_description' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'experience_description' ? t('Membuat...', 'Generating...') : t('Buat dengan AI', 'Generate with AI')}
                       </button>
                     </div>
                     <textarea
                       className={styles.richTextarea}
-                      placeholder="Jelaskan tanggung jawab dan pencapaian Anda..."
+                      placeholder={t('Jelaskan tanggung jawab dan pencapaian Anda...', 'Describe your responsibilities and achievements...')}
                       value={expForm.description || ''}
                       onChange={e => setExpForm({...expForm, description: e.target.value})}
                       rows={3}
@@ -2299,8 +2506,8 @@ export default function CVBuilderPage() {
                 </div>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setExpModal('select')}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={saveExpForm}>Simpan</button>
+                <button className={styles.btnCancelSoft} onClick={() => setExpModal('select')}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={saveExpForm} disabled={!isExpFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button>
               </div>
             </div>
           </div>
@@ -2311,10 +2518,10 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Pilih Organisasi</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Pilih Organisasi', 'Select Organization')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
-                <h3 className={styles.modalSectionTitle}>Gunakan Data Sebelumnya</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Gunakan Data Sebelumnya', 'Use Previous Data')}</h3>
                 {profileData.organizations.length > 0 ? (
                   <div style={{ display: 'grid', gap: '0.75rem', marginBottom: '1.5rem' }}>
                     {profileData.organizations.map((org, idx) => (
@@ -2326,17 +2533,17 @@ export default function CVBuilderPage() {
                   </div>
                 ) : (
                   <p className={styles.helperTextSoft}>
-                    Belum ada riwayat data organisasi yang Anda buat.
+                    {t('Belum ada riwayat data organisasi yang Anda buat.', 'No organization history has been created yet.')}
                   </p>
                 )}
-                <h3 className={styles.modalSectionTitle}>Buat Baru</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Buat Baru', 'Create New')}</h3>
                 <button className={styles.btnDashedBlue} onClick={() => openOrgForm()}>
-                  + Buat Organisasi Baru
+                  {t('+ Buat Organisasi Baru', '+ Create New Organization')}
                 </button>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setOrgModal(null)}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={() => setOrgModal(null)}>Konfirmasi</button>
+                <button className={styles.btnCancelSoft} onClick={() => setOrgModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={() => setOrgModal(null)}>{t('Konfirmasi', 'Confirm')}</button>
               </div>
             </div>
           </div>
@@ -2346,43 +2553,43 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Buat Organisasi Baru</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Buat Organisasi Baru', 'Create New Organization')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
                 <div className={styles.formGrid}>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Jabatan</label>
+                    <label className={styles.formLabelSoft}>{t('Jabatan', 'Role')}</label>
                     <input className={styles.formInputSoft} placeholder="Ketua" value={orgForm.role || ''} onChange={e => setOrgForm({...orgForm, role: e.target.value})} />
                   </div>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Nama Organisasi</label>
+                    <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Nama Organisasi' : "Organization Name"}</label>
                     <input className={styles.formInputSoft} placeholder="Himpunan Mahasiswa" value={orgForm.organization || ''} onChange={e => setOrgForm({...orgForm, organization: e.target.value})} />
                   </div>
                 </div>
 
                 <div className={styles.formGrid}>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Tanggal Mulai</label>
+                    <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Tanggal Mulai' : "Start Date"}</label>
                     <input type="month" className={styles.formInputSoft} value={orgForm.startDate || ''} onChange={e => setOrgForm({...orgForm, startDate: e.target.value})} />
                   </div>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Tanggal Selesai</label>
+                    <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Tanggal Selesai' : "End Date"}</label>
                     <input type="month" className={styles.formInputSoft} value={orgForm.endDate || ''} disabled={orgForm.current} onChange={e => setOrgForm({...orgForm, endDate: e.target.value})} />
                   </div>
                 </div>
 
                 <div className={styles.checkboxContainer}>
                   <input type="checkbox" id="orgCurrent" checked={!!orgForm.current} onChange={e => setOrgForm({...orgForm, current: e.target.checked})} />
-                  <label htmlFor="orgCurrent">Masih aktif di organisasi ini</label>
+                  <label htmlFor="orgCurrent">{t('Masih aktif di organisasi ini', 'Currently active in this organization')}</label>
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Kota</label>
+                  <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Kota' : "City"}</label>
                   <input className={styles.formInputSoft} placeholder="Bandung" value={orgForm.city || ''} onChange={e => setOrgForm({...orgForm, city: e.target.value})} />
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Deskripsi</label>
+                  <label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
                   <div className={styles.richTextContainer} style={{ border: '1px solid #e5e7eb', boxShadow: 'none' }}>
                     <div className={styles.richTextToolbar} style={{ borderBottom: '1px solid #e5e7eb', background: '#f9fafb' }}>
                       <div className={styles.richTextTools}>
@@ -2392,12 +2599,12 @@ export default function CVBuilderPage() {
                         <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('link', val => setOrgForm({...orgForm, description: val}), orgForm.description || '')}><span className="material-symbols-outlined">link</span></button>
                       </div>
                       <button className={styles.aiBtn} type="button" onClick={() => handleGenerateAI('organization_description', { role: orgForm.role, organization: orgForm.organization }, val => setOrgForm({...orgForm, description: val}))} disabled={generatingAI === 'organization_description'}>
-                        <span className="material-symbols-outlined">{generatingAI === 'organization_description' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'organization_description' ? 'Membuat...' : 'Buat dengan AI'}
+                        <span className="material-symbols-outlined">{generatingAI === 'organization_description' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'organization_description' ? t('Membuat...', 'Generating...') : t('Buat dengan AI', 'Generate with AI')}
                       </button>
                     </div>
                     <textarea
                       className={styles.richTextarea}
-                      placeholder="Deskripsi tanggung jawab dan prestasi dalam organisasi..."
+                      placeholder={t('Deskripsi tanggung jawab dan prestasi dalam organisasi...', 'Describe responsibilities and achievements in the organization...')}
                       value={orgForm.description || ''}
                       onChange={e => setOrgForm({...orgForm, description: e.target.value})}
                       rows={3}
@@ -2407,8 +2614,8 @@ export default function CVBuilderPage() {
                 </div>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setOrgModal('select')}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={saveOrgForm}>Simpan</button>
+                <button className={styles.btnCancelSoft} onClick={() => setOrgModal('select')}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={saveOrgForm} disabled={!isOrgFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button>
               </div>
             </div>
           </div>
@@ -2418,10 +2625,10 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Pilih Sertifikasi</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Pilih Sertifikasi', 'Select Certification')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
-                <h3 className={styles.modalSectionTitle}>Gunakan Data Sebelumnya</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Gunakan Data Sebelumnya', 'Use Previous Data')}</h3>
                 {profileData.certifications.length > 0 ? (
                   <div style={{ display: 'grid', gap: '0.75rem', marginBottom: '1.5rem' }}>
                     {profileData.certifications.map((cert, idx) => (
@@ -2433,17 +2640,17 @@ export default function CVBuilderPage() {
                   </div>
                 ) : (
                   <p className={styles.helperTextSoft}>
-                    Belum ada riwayat data sertifikasi yang Anda buat.
+                    {t('Belum ada riwayat data sertifikasi yang Anda buat.', 'No certification history has been created yet.')}
                   </p>
                 )}
-                <h3 className={styles.modalSectionTitle}>Buat Baru</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Buat Baru', 'Create New')}</h3>
                 <button className={styles.btnDashedBlue} onClick={() => openCertForm()}>
-                  + Buat Sertifikasi Baru
+                  {t('+ Buat Sertifikasi Baru', '+ Create New Certification')}
                 </button>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setCertModal(null)}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={() => setCertModal(null)}>Konfirmasi</button>
+                <button className={styles.btnCancelSoft} onClick={() => setCertModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={() => setCertModal(null)}>{t('Konfirmasi', 'Confirm')}</button>
               </div>
             </div>
           </div>
@@ -2453,38 +2660,38 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Buat Sertifikasi Baru</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Buat Sertifikasi Baru', 'Create New Certification')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Nama Sertifikasi</label>
+                  <label className={styles.formLabelSoft}>{t('Nama Sertifikasi', 'Certification Name')}</label>
                   <input className={styles.formInputSoft} placeholder="AWS Certified Solutions Architect" value={certForm.name || ''} onChange={e => setCertForm({...certForm, name: e.target.value})} />
                 </div>
                 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Penerbit</label>
+                  <label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Penerbit' : "Issuer"}</label>
                   <input className={styles.formInputSoft} placeholder="Amazon Web Services" value={certForm.issuer || ''} onChange={e => setCertForm({...certForm, issuer: e.target.value})} />
                 </div>
 
                 <div className={styles.formGrid}>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Tanggal Terbit</label>
+                    <label className={styles.formLabelSoft}>{t('Tanggal Terbit', 'Issue Date')}</label>
                     <input type="month" className={styles.formInputSoft} value={certForm.date || ''} onChange={e => setCertForm({...certForm, date: e.target.value})} />
                   </div>
                   <div className={styles.formGroup}>
-                    <label className={styles.formLabelSoft}>Nomor Sertifikat</label>
+                    <label className={styles.formLabelSoft}>{t('Nomor Sertifikat', 'Certificate Number')}</label>
                     <input className={styles.formInputSoft} placeholder="ABC123456" value={certForm.credentialId || ''} onChange={e => setCertForm({...certForm, credentialId: e.target.value})} />
                   </div>
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>URL Verifikasi</label>
+                  <label className={styles.formLabelSoft}>{t('URL Verifikasi', 'Verification URL')}</label>
                   <input className={styles.formInputSoft} placeholder="https://verify.example.com/cert/123" value={certForm.url || ''} onChange={e => setCertForm({...certForm, url: e.target.value})} />
                 </div>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setCertModal('select')}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={saveCertForm}>Simpan</button>
+                <button className={styles.btnCancelSoft} onClick={() => setCertModal('select')}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={saveCertForm} disabled={!isCertFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button>
               </div>
             </div>
           </div>
@@ -2494,32 +2701,32 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Pilih Bahasa</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Pilih Bahasa', 'Select Language')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
-                <h3 className={styles.modalSectionTitle}>Gunakan Data Sebelumnya</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Gunakan Data Sebelumnya', 'Use Previous Data')}</h3>
                 {profileData.languages.length > 0 ? (
                   <div style={{ display: 'grid', gap: '0.75rem', marginBottom: '1.5rem' }}>
                     {profileData.languages.map((lang, idx) => (
                       <div key={idx} className={styles.entryCard} onClick={() => { setLanguages([...languages, { ...lang, id: crypto.randomUUID() }]); setLangModal(null); }} style={{ cursor: 'pointer' }}>
                         <div style={{ fontWeight: 'bold' }}>{lang.name}</div>
-                        <div style={{ fontSize: '0.85rem' }}>{lang.fluency}</div>
+                        <div style={{ fontSize: '0.85rem' }}>{getFluencyLabel(lang.fluency)}</div>
                       </div>
                     ))}
                   </div>
                 ) : (
                   <p className={styles.helperTextSoft}>
-                    Belum ada riwayat data bahasa yang Anda buat.
+                    {t('Belum ada riwayat data bahasa yang Anda buat.', 'No language history has been created yet.')}
                   </p>
                 )}
-                <h3 className={styles.modalSectionTitle}>Buat Baru</h3>
+                <h3 className={styles.modalSectionTitle}>{t('Buat Baru', 'Create New')}</h3>
                 <button className={styles.btnDashedBlue} onClick={() => openLangForm()}>
-                  + Buat Bahasa Baru
+                  {t('+ Buat Bahasa Baru', '+ Create New Language')}
                 </button>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setLangModal(null)}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={() => setLangModal(null)}>Konfirmasi</button>
+                <button className={styles.btnCancelSoft} onClick={() => setLangModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={() => setLangModal(null)}>{t('Konfirmasi', 'Confirm')}</button>
               </div>
             </div>
           </div>
@@ -2529,31 +2736,27 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Buat Bahasa Baru</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Buat Bahasa Baru', 'Create New Language')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Nama Bahasa</label>
+                  <label className={styles.formLabelSoft}>{t('Nama Bahasa', 'Language Name')}</label>
                   <input className={styles.formInputSoft} placeholder="English" value={langForm.name || ''} onChange={e => setLangForm({...langForm, name: e.target.value})} />
                 </div>
                 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Tingkat Kemahiran</label>
+                  <label className={styles.formLabelSoft}>{t('Tingkat Kemahiran', 'Fluency')}</label>
                   <select className={styles.formInputSoft} value={langForm.fluency || ''} onChange={e => setLangForm({...langForm, fluency: e.target.value})}>
-                    <option value="">Pilih Tingkat</option>
-                    <option value="Pemula">Pemula</option>
-                    <option value="Dasar">Dasar</option>
-                    <option value="Menengah">Menengah</option>
-                    <option value="Menengah Atas">Menengah Atas</option>
-                    <option value="Mahir">Mahir</option>
-                    <option value="Fasih">Fasih</option>
-                    <option value="Penutur Asli">Penutur Asli</option>
+                    <option value="">{t('Pilih Tingkat', 'Select Level')}</option>
+                    {LANGUAGE_FLUENCY_OPTIONS.map(option => (
+                      <option key={option.value} value={option.value}>{t(option.id, option.en)}</option>
+                    ))}
                   </select>
                 </div>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setLangModal('select')}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={saveLangForm}>Simpan</button>
+                <button className={styles.btnCancelSoft} onClick={() => setLangModal('select')}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={saveLangForm} disabled={!isLangFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button>
               </div>
             </div>
           </div>
@@ -2564,23 +2767,23 @@ export default function CVBuilderPage() {
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
               <div className={styles.modalHeaderSoft}>
-                <h2 className={styles.modalHeaderTitleSoft}>Pilih Bagian untuk Ditambahkan</h2>
+                <h2 className={styles.modalHeaderTitleSoft}>{t('Pilih Bagian untuk Ditambahkan', 'Select Section to Add')}</h2>
               </div>
               <div className={styles.modalBodySoft}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   {[
-                    { key: 'skills', icon: '⚡', title: 'Skills', desc: 'Soft skill, hard skill, dan software' },
-                    { key: 'courses', icon: '📚', title: 'Kursus', desc: 'Sertakan kursus, bootcamp, atau pelatihan' },
-                    { key: 'achievements', icon: '🏆', title: 'Prestasi', desc: 'Prestasi atau penghargaan yang pernah diraih' },
-                    { key: 'socialMedia', icon: '📱', title: 'Media Sosial', desc: 'Akun media sosial profesional seperti LinkedIn, GitHub' },
-                    { key: 'extracurriculars', icon: '🎯', title: 'Ekskul', desc: 'Kegiatan ekstrakurikuler yang pernah diikuti' },
-                    { key: 'hobbies', icon: '❤️', title: 'Hobi', desc: 'Hobi atau minat pribadi yang relevan' },
-                    { key: 'portfolios', icon: '💼', title: 'Portofolio', desc: 'Link portofolio atau karya yang dapat diakses online' },
-                    { key: 'custom', icon: '⚙️', title: 'Custom', desc: 'Buat bagian khusus sesuai kebutuhan CV Anda' },
+                    { key: 'skills', icon: 'bolt', title: t('Keahlian', 'Skills'), desc: t('Soft skill, hard skill, dan software', 'Soft skills, hard skills, and software') },
+                    { key: 'courses', icon: 'menu_book', title: t('Kursus', 'Courses'), desc: t('Sertakan kursus, bootcamp, atau pelatihan', 'Include courses, bootcamps, or training') },
+                    { key: 'achievements', icon: 'trophy', title: t('Prestasi', 'Achievements'), desc: t('Prestasi atau penghargaan yang pernah diraih', 'Achievements or awards you have earned') },
+                    { key: 'socialMedia', icon: 'alternate_email', title: t('Media Sosial', 'Social Media'), desc: t('Akun media sosial profesional seperti LinkedIn atau GitHub', 'Professional social accounts such as LinkedIn or GitHub') },
+                    { key: 'extracurriculars', icon: 'track_changes', title: t('Ekstrakurikuler', 'Extracurriculars'), desc: t('Kegiatan ekstrakurikuler yang pernah diikuti', 'Extracurricular activities you have joined') },
+                    { key: 'hobbies', icon: 'interests', title: t('Hobi', 'Hobbies'), desc: t('Hobi atau minat pribadi yang relevan', 'Relevant hobbies or personal interests') },
+                    { key: 'portfolios', icon: 'work', title: t('Portofolio', 'Portfolio'), desc: t('Tautan portofolio atau karya yang dapat diakses online', 'Portfolio links or work that can be accessed online') },
+                    { key: 'custom', icon: 'tune', title: t('Kustom', 'Custom'), desc: t('Buat bagian khusus sesuai kebutuhan CV Anda', 'Create a custom section for your CV') },
                   ].map(item => (
                     <button key={item.key} onClick={() => addSection(item.key)} disabled={activeSections.includes(item.key)}
                       style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', border: '1.5px solid #e5e7eb', borderRadius: '12px', background: activeSections.includes(item.key) ? '#f3f4f6' : '#fff', cursor: activeSections.includes(item.key) ? 'not-allowed' : 'pointer', textAlign: 'left', opacity: activeSections.includes(item.key) ? 0.5 : 1 }}>
-                      <span style={{ fontSize: '1.5rem' }}>{item.icon}</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '1.5rem' }}>{item.icon}</span>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{item.title}</div>
                         <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '2px' }}>{item.desc}</div>
@@ -2591,7 +2794,7 @@ export default function CVBuilderPage() {
                 </div>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setSectionPickerOpen(false)}>Batal</button>
+                <button className={styles.btnCancelSoft} onClick={() => setSectionPickerOpen(false)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
               </div>
             </div>
           </div>
@@ -2603,26 +2806,28 @@ export default function CVBuilderPage() {
             <div className={styles.modalContentPanel} style={{ maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
               <div className={styles.modalHeaderSoft} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <h2 className={styles.modalHeaderTitleSoft}>Tambah Banyak Skill</h2>
-                  <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: 0 }}>Pilih dari daftar atau ketik skill sendiri</p>
+                  <h2 className={styles.modalHeaderTitleSoft}>{t('Tambah Banyak Keahlian', 'Add Multiple Skills')}</h2>
+                  <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: 0 }}>{t('Pilih dari daftar atau ketik keahlian sendiri', 'Choose from the list or type your own skill')}</p>
                 </div>
-                <button onClick={() => setSkillModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer' }}>✕</button>
+                <button onClick={() => setSkillModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer' }}>
+                  <span className="material-symbols-outlined">close</span>
+                </button>
               </div>
               <div className={styles.modalBodySoft} style={{ flex: 1, overflow: 'auto' }}>
-                <div style={{ fontSize: '0.85rem', color: '#3b82f6', fontWeight: 700, marginBottom: '0.5rem' }}>Pilih Jenis Skill</div>
+                <div style={{ fontSize: '0.85rem', color: '#3b82f6', fontWeight: 700, marginBottom: '0.5rem' }}>{t('Pilih Jenis Keahlian', 'Select Skill Type')}</div>
                 <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
                   {(['soft', 'hard', 'software'] as const).map(tab => (
                     <button key={tab} onClick={() => setSkillTab(tab)}
                       style={{ flex: 1, padding: '0.6rem', borderRadius: '8px', border: skillTab === tab ? '2px solid #3b82f6' : '1.5px solid #e5e7eb', background: skillTab === tab ? '#eff6ff' : '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', color: skillTab === tab ? '#3b82f6' : '#374151' }}>
-                      {tab === 'soft' ? '🧠 Soft Skill' : tab === 'hard' ? '💻 Hard Skill' : '🖥️ Software'}
+                      {tab === 'soft' ? getSkillTypeLabel('Soft Skill') : tab === 'hard' ? getSkillTypeLabel('Hard Skill') : getSkillTypeLabel('Software')}
                     </button>
                   ))}
                 </div>
                 <div style={{ position: 'relative', marginBottom: '1rem' }}>
-                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }}>🔍</span>
-                  <input className={styles.formInputSoft} placeholder="Ketik nama skill..." value={skillSearch} onChange={e => setSkillSearch(e.target.value)} style={{ paddingLeft: '2.5rem' }} />
+                  <span className="material-symbols-outlined" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', fontSize: '1.25rem' }}>search</span>
+                  <input className={styles.formInputSoft} placeholder={t('Ketik nama keahlian...', 'Type a skill name...')} value={skillSearch} onChange={e => setSkillSearch(e.target.value)} style={{ paddingLeft: '2.5rem' }} />
                 </div>
-                <div style={{ fontSize: '0.85rem', color: '#3b82f6', fontWeight: 700, marginBottom: '0.5rem' }}>Pilih dari Daftar ({getFilteredSkills().length} skill)</div>
+                <div style={{ fontSize: '0.85rem', color: '#3b82f6', fontWeight: 700, marginBottom: '0.5rem' }}>{t('Pilih dari Daftar', 'Choose from List')} ({getFilteredSkills().length} {t('skill', 'skills')})</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', maxHeight: '300px', overflow: 'auto' }}>
                   {getFilteredSkills().map(skill => (
                     <button key={skill} onClick={() => toggleSkillInModal(skill)}
@@ -2633,8 +2838,8 @@ export default function CVBuilderPage() {
                 </div>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setSkillModalOpen(false)}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={confirmSkillModal}>+ Tambah</button>
+                <button className={styles.btnCancelSoft} onClick={() => setSkillModalOpen(false)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={confirmSkillModal} disabled={selectedSkillsInModal.length === 0}>{t('+ Tambah', '+ Add')}</button>
               </div>
             </div>
           </div>
@@ -2644,18 +2849,18 @@ export default function CVBuilderPage() {
         {skillEditModal && (
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
-              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>Edit Skills</h2></div>
+              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>{t('Edit Keahlian', 'Edit Skills')}</h2></div>
               <div className={styles.modalBodySoft}>
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Jenis Skill <span style={{ color: '#ef4444' }}>*</span></label>
+                  <label className={styles.formLabelSoft}>{t('Jenis Keahlian', 'Skill Type')} <span style={{ color: '#ef4444' }}>*</span></label>
                   <select className={styles.formInputSoft} value={skillEditForm.type} onChange={e => setSkillEditForm({...skillEditForm, type: e.target.value})}>
-                    <option value="Soft Skill">Soft Skill</option>
-                    <option value="Hard Skill">Hard Skill</option>
-                    <option value="Software">Software</option>
+                    <option value="Soft Skill">{getSkillTypeLabel('Soft Skill')}</option>
+                    <option value="Hard Skill">{getSkillTypeLabel('Hard Skill')}</option>
+                    <option value="Software">{getSkillTypeLabel('Software')}</option>
                   </select>
                 </div>
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Nama Skill <span style={{ color: '#ef4444' }}>*</span></label>
+                  <label className={styles.formLabelSoft}>{t('Nama Keahlian', 'Skill Name')} <span style={{ color: '#ef4444' }}>*</span></label>
                   <input className={styles.formInputSoft} placeholder="Adaptasi" value={skillEditForm.name} onChange={e => setSkillEditForm({...skillEditForm, name: e.target.value})} list="skillSuggestions" />
                   <datalist id="skillSuggestions">
                     {(skillEditForm.type === 'Soft Skill' ? SOFT_SKILLS : skillEditForm.type === 'Hard Skill' ? HARD_SKILLS : SOFTWARE_SKILLS).map(s => (
@@ -2664,7 +2869,7 @@ export default function CVBuilderPage() {
                   </datalist>
                 </div>
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabelSoft}>Level Keahlian (1–5)</label>
+                  <label className={styles.formLabelSoft}>{t('Level Keahlian (1-5)', 'Skill Level (1-5)')}</label>
                   <div style={{ position: 'relative', padding: '0.5rem 0 2rem 0' }}>
                     <input type="range" min={1} max={5} step={1} value={skillEditForm.level} onChange={e => setSkillEditForm({...skillEditForm, level: parseInt(e.target.value)})}
                       style={{ width: '100%', height: '6px', accentColor: '#3b82f6', cursor: 'pointer' }} />
@@ -2677,8 +2882,8 @@ export default function CVBuilderPage() {
                 </div>
               </div>
               <div className={styles.modalFooterSoft}>
-                <button className={styles.btnCancelSoft} onClick={() => setSkillEditModal(false)}>Batal</button>
-                <button className={styles.btnConfirmSoft} onClick={saveSkillEdit}>{editingSkillIdx !== null ? 'Update' : 'Tambah'}</button>
+                <button className={styles.btnCancelSoft} onClick={() => setSkillEditModal(false)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button>
+                <button className={styles.btnConfirmSoft} onClick={saveSkillEdit} disabled={!isSkillEditFormValid()}>{editingSkillIdx !== null ? t('Perbarui', 'Update') : t('Tambah', 'Add')}</button>
               </div>
             </div>
           </div>
@@ -2688,29 +2893,29 @@ export default function CVBuilderPage() {
         {courseModal === 'form' && (
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
-              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>Buat Kursus Baru</h2></div>
+              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>{t('Buat Kursus Baru', 'Create New Course')}</h2></div>
               <div className={styles.modalBodySoft}>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Nama Kursus/Pelatihan</label><input className={styles.formInputSoft} placeholder="Full Stack Web Development" value={courseForm.name || ''} onChange={e => setCourseForm({...courseForm, name: e.target.value})} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Penyelenggara</label><input className={styles.formInputSoft} placeholder="Binar Academy" value={courseForm.organizer || ''} onChange={e => setCourseForm({...courseForm, organizer: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Nama Kursus/Pelatihan', 'Course/Training Name')}</label><input className={styles.formInputSoft} placeholder="Full Stack Web Development" value={courseForm.name || ''} onChange={e => setCourseForm({...courseForm, name: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Penyelenggara', 'Organizer')}</label><input className={styles.formInputSoft} placeholder="Binar Academy" value={courseForm.organizer || ''} onChange={e => setCourseForm({...courseForm, organizer: e.target.value})} /></div>
                 <div className={styles.formGrid}>
-                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>Tanggal Mulai</label><input type="month" className={styles.formInputSoft} value={courseForm.startDate || ''} onChange={e => setCourseForm({...courseForm, startDate: e.target.value})} /></div>
-                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>Tanggal Selesai</label><input type="month" className={styles.formInputSoft} value={courseForm.endDate || ''} disabled={!!courseForm.current} onChange={e => setCourseForm({...courseForm, endDate: e.target.value})} /></div>
+                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Tanggal Mulai' : "Start Date"}</label><input type="month" className={styles.formInputSoft} value={courseForm.startDate || ''} onChange={e => setCourseForm({...courseForm, startDate: e.target.value})} /></div>
+                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Tanggal Selesai' : "End Date"}</label><input type="month" className={styles.formInputSoft} value={courseForm.endDate || ''} disabled={!!courseForm.current} onChange={e => setCourseForm({...courseForm, endDate: e.target.value})} /></div>
                 </div>
-                <div className={styles.checkboxContainer}><input type="checkbox" id="courseCurrent" checked={!!courseForm.current} onChange={e => setCourseForm({...courseForm, current: e.target.checked})} /><label htmlFor="courseCurrent">Masih mengikuti kursus ini</label></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Lokasi</label><input className={styles.formInputSoft} placeholder="Jakarta / Online" value={courseForm.location || ''} onChange={e => setCourseForm({...courseForm, location: e.target.value})} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Link Kursus</label><input className={styles.formInputSoft} placeholder="https://example.com/course" value={courseForm.url || ''} onChange={e => setCourseForm({...courseForm, url: e.target.value})} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Deskripsi</label>
+                <div className={styles.checkboxContainer}><input type="checkbox" id="courseCurrent" checked={!!courseForm.current} onChange={e => setCourseForm({...courseForm, current: e.target.checked})} /><label htmlFor="courseCurrent">{t('Masih mengikuti kursus ini', 'Currently taking this course')}</label></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Lokasi', 'Location')}</label><input className={styles.formInputSoft} placeholder="Jakarta / Online" value={courseForm.location || ''} onChange={e => setCourseForm({...courseForm, location: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Link Kursus', 'Course Link')}</label><input className={styles.formInputSoft} placeholder="https://example.com/course" value={courseForm.url || ''} onChange={e => setCourseForm({...courseForm, url: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
                   <div className={styles.richTextContainer}>
                     <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_bold</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_italic</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
                     </div></div>
-                    <textarea className={styles.richTextarea} placeholder="Topik yang dipelajari, skill yang didapat..." value={courseForm.description || ''} onChange={e => setCourseForm({...courseForm, description: e.target.value})} rows={3} />
+                    <textarea className={styles.richTextarea} placeholder={t('Topik yang dipelajari, keahlian yang didapat...', 'Topics learned and skills gained...')} value={courseForm.description || ''} onChange={e => setCourseForm({...courseForm, description: e.target.value})} rows={3} />
                   </div>
                 </div>
               </div>
-              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setCourseModal(null)}>Batal</button><button className={styles.btnConfirmSoft} onClick={saveCourseForm}>Simpan</button></div>
+              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setCourseModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button><button className={styles.btnConfirmSoft} onClick={saveCourseForm} disabled={!isCourseFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button></div>
             </div>
           </div>
         )}
@@ -2719,30 +2924,33 @@ export default function CVBuilderPage() {
         {achievementModal === 'form' && (
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
-              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>Buat Prestasi Baru</h2></div>
+              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>{t('Buat Prestasi Baru', 'Create New Achievement')}</h2></div>
               <div className={styles.modalBodySoft}>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Nama Prestasi</label><input className={styles.formInputSoft} placeholder="Employee of the Year 2023" value={achForm.name || ''} onChange={e => setAchForm({...achForm, name: e.target.value})} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Penyelenggara</label><input className={styles.formInputSoft} placeholder="PT Teknologi Digital Indonesia" value={achForm.organizer || ''} onChange={e => setAchForm({...achForm, organizer: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Nama Prestasi', 'Achievement Name')}</label><input className={styles.formInputSoft} placeholder="Employee of the Year 2023" value={achForm.name || ''} onChange={e => setAchForm({...achForm, name: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Penyelenggara', 'Organizer')}</label><input className={styles.formInputSoft} placeholder="PT Teknologi Digital Indonesia" value={achForm.organizer || ''} onChange={e => setAchForm({...achForm, organizer: e.target.value})} /></div>
                 <div className={styles.formGrid}>
-                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>Tingkat</label>
+                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Tingkat', 'Level')}</label>
                     <select className={styles.formInputSoft} value={achForm.level || ''} onChange={e => setAchForm({...achForm, level: e.target.value})}>
-                      <option value="">Pilih Tingkat</option><option value="Internasional">Internasional</option><option value="Nasional">Nasional</option><option value="Regional">Regional</option><option value="Lokal">Lokal</option><option value="Kampus">Kampus</option>
+                      <option value="">{t('Pilih Tingkat', 'Select Level')}</option>
+                      {ACHIEVEMENT_LEVEL_OPTIONS.map(option => (
+                        <option key={option.value} value={option.value}>{t(option.id, option.en)}</option>
+                      ))}
                     </select>
                   </div>
-                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>Tahun</label><input className={styles.formInputSoft} placeholder="2023" value={achForm.year || ''} onChange={e => setAchForm({...achForm, year: e.target.value})} /></div>
+                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Tahun', 'Year')}</label><input className={styles.formInputSoft} placeholder="2023" value={achForm.year || ''} onChange={e => setAchForm({...achForm, year: e.target.value})} /></div>
                 </div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Deskripsi</label>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
                   <div className={styles.richTextContainer}>
                     <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_bold</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_italic</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
                     </div></div>
-                    <textarea className={styles.richTextarea} placeholder="Deskripsi prestasi dan pencapaian..." value={achForm.description || ''} onChange={e => setAchForm({...achForm, description: e.target.value})} rows={3} />
+                    <textarea className={styles.richTextarea} placeholder={t('Deskripsi prestasi dan pencapaian...', 'Describe the achievement and outcome...')} value={achForm.description || ''} onChange={e => setAchForm({...achForm, description: e.target.value})} rows={3} />
                   </div>
                 </div>
               </div>
-              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setAchievementModal(null)}>Batal</button><button className={styles.btnConfirmSoft} onClick={saveAchForm}>Simpan</button></div>
+              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setAchievementModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button><button className={styles.btnConfirmSoft} onClick={saveAchForm} disabled={!isAchievementFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button></div>
             </div>
           </div>
         )}
@@ -2751,17 +2959,17 @@ export default function CVBuilderPage() {
         {socialModal === 'form' && (
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
-              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>Buat Media Sosial Baru</h2></div>
+              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>{t('Buat Media Sosial Baru', 'Create New Social Media')}</h2></div>
               <div className={styles.modalBodySoft}>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Platform *</label>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Platform *', 'Platform *')}</label>
                   <select className={styles.formInputSoft} value={socialForm.platform || ''} onChange={e => updateSocialForm({ platform: e.target.value })}>
-                    <option value="">Pilih Platform</option><option>LinkedIn</option><option>GitHub</option><option>Instagram</option><option>Twitter/X</option><option>YouTube</option><option>Dribbble</option><option>Behance</option><option>Facebook</option><option>TikTok</option><option>Medium</option>
+                    <option value="">{t('Pilih Platform', 'Select Platform')}</option><option>LinkedIn</option><option>GitHub</option><option>Instagram</option><option>Twitter/X</option><option>YouTube</option><option>Dribbble</option><option>Behance</option><option>Facebook</option><option>TikTok</option><option>Medium</option>
                   </select>
                 </div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Username *</label><input className={styles.formInputSoft} placeholder="johndoe" value={socialForm.username || ''} onChange={e => updateSocialForm({ username: e.target.value })} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>URL (Otomatis)</label><input className={styles.formInputSoft} value={socialForm.url || ''} readOnly style={{ background: '#f9fafb', color: '#6b7280' }} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Username *', 'Username *')}</label><input className={styles.formInputSoft} placeholder="johndoe" value={socialForm.username || ''} onChange={e => updateSocialForm({ username: e.target.value })} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('URL (Otomatis)', 'URL (Automatic)')}</label><input className={styles.formInputSoft} value={socialForm.url || ''} readOnly style={{ background: '#f9fafb', color: '#6b7280' }} /></div>
               </div>
-              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setSocialModal(null)}>Batal</button><button className={styles.btnConfirmSoft} onClick={saveSocialForm}>Simpan</button></div>
+              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setSocialModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button><button className={styles.btnConfirmSoft} onClick={saveSocialForm} disabled={!isSocialFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button></div>
             </div>
           </div>
         )}
@@ -2770,11 +2978,11 @@ export default function CVBuilderPage() {
         {hobbyModal === 'form' && (
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
-              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>Buat Hobi Baru</h2></div>
+              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>{t('Buat Hobi Baru', 'Create New Hobby')}</h2></div>
               <div className={styles.modalBodySoft}>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Nama Hobi</label><input className={styles.formInputSoft} placeholder="Photography" value={hobbyForm.name || ''} onChange={e => setHobbyForm({...hobbyForm, name: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Nama Hobi', 'Hobby Name')}</label><input className={styles.formInputSoft} placeholder={t('Fotografi', 'Photography')} value={hobbyForm.name || ''} onChange={e => setHobbyForm({...hobbyForm, name: e.target.value})} /></div>
               </div>
-              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setHobbyModal(null)}>Batal</button><button className={styles.btnConfirmSoft} onClick={saveHobbyForm}>Simpan</button></div>
+              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setHobbyModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button><button className={styles.btnConfirmSoft} onClick={saveHobbyForm} disabled={!isHobbyFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button></div>
             </div>
           </div>
         )}
@@ -2783,27 +2991,27 @@ export default function CVBuilderPage() {
         {extModal === 'form' && (
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
-              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>Buat Ekskul Baru</h2></div>
+              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>{t('Buat Ekstrakurikuler Baru', 'Create New Extracurricular')}</h2></div>
               <div className={styles.modalBodySoft}>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Nama Kegiatan</label><input className={styles.formInputSoft} placeholder="Paduan Suara" value={extForm.name || ''} onChange={e => setExtForm({...extForm, name: e.target.value})} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Jabatan/Peran</label><input className={styles.formInputSoft} placeholder="Anggota" value={extForm.role || ''} onChange={e => setExtForm({...extForm, role: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Nama Kegiatan', 'Activity Name')}</label><input className={styles.formInputSoft} placeholder={t('Paduan Suara', 'Choir')} value={extForm.name || ''} onChange={e => setExtForm({...extForm, name: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Jabatan/Peran', 'Role')}</label><input className={styles.formInputSoft} placeholder={t('Anggota', 'Member')} value={extForm.role || ''} onChange={e => setExtForm({...extForm, role: e.target.value})} /></div>
                 <div className={styles.formGrid}>
-                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>Tanggal Mulai</label><input type="month" className={styles.formInputSoft} value={extForm.startDate || ''} onChange={e => setExtForm({...extForm, startDate: e.target.value})} /></div>
-                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>Tanggal Selesai</label><input type="month" className={styles.formInputSoft} value={extForm.endDate || ''} disabled={!!extForm.current} onChange={e => setExtForm({...extForm, endDate: e.target.value})} /></div>
+                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Tanggal Mulai' : "Start Date"}</label><input type="month" className={styles.formInputSoft} value={extForm.startDate || ''} onChange={e => setExtForm({...extForm, startDate: e.target.value})} /></div>
+                  <div className={styles.formGroup}><label className={styles.formLabelSoft}>{cvLanguage === 'id' ? 'Tanggal Selesai' : "End Date"}</label><input type="month" className={styles.formInputSoft} value={extForm.endDate || ''} disabled={!!extForm.current} onChange={e => setExtForm({...extForm, endDate: e.target.value})} /></div>
                 </div>
-                <div className={styles.checkboxContainer}><input type="checkbox" id="extCurrent" checked={!!extForm.current} onChange={e => setExtForm({...extForm, current: e.target.checked})} /><label htmlFor="extCurrent">Masih aktif</label></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Deskripsi</label>
+                <div className={styles.checkboxContainer}><input type="checkbox" id="extCurrent" checked={!!extForm.current} onChange={e => setExtForm({...extForm, current: e.target.checked})} /><label htmlFor="extCurrent">{cvLanguage === 'id' ? 'Masih aktif' : "Currently active"}</label></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
                   <div className={styles.richTextContainer}>
                     <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setExtForm({...extForm, description: v}), extForm.description || '')}><span className="material-symbols-outlined">format_bold</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setExtForm({...extForm, description: v}), extForm.description || '')}><span className="material-symbols-outlined">format_italic</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setExtForm({...extForm, description: v}), extForm.description || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
                     </div></div>
-                    <textarea className={styles.richTextarea} placeholder="Deskripsi kegiatan..." value={extForm.description || ''} onChange={e => setExtForm({...extForm, description: e.target.value})} rows={3} />
+                    <textarea className={styles.richTextarea} placeholder={t('Deskripsi kegiatan...', 'Describe the activity...')} value={extForm.description || ''} onChange={e => setExtForm({...extForm, description: e.target.value})} rows={3} />
                   </div>
                 </div>
               </div>
-              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setExtModal(null)}>Batal</button><button className={styles.btnConfirmSoft} onClick={saveExtForm}>Simpan</button></div>
+              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setExtModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button><button className={styles.btnConfirmSoft} onClick={saveExtForm} disabled={!isExtracurricularFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button></div>
             </div>
           </div>
         )}
@@ -2812,22 +3020,22 @@ export default function CVBuilderPage() {
         {portfolioModal === 'form' && (
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
-              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>Buat Portofolio Baru</h2></div>
+              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>{t('Buat Portofolio Baru', 'Create New Portfolio')}</h2></div>
               <div className={styles.modalBodySoft}>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Nama Karya</label><input className={styles.formInputSoft} placeholder="Website E-commerce" value={portForm.name || ''} onChange={e => setPortForm({...portForm, name: e.target.value})} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Link URL</label><input className={styles.formInputSoft} placeholder="https://github.com/user/project" value={portForm.url || ''} onChange={e => setPortForm({...portForm, url: e.target.value})} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Deskripsi</label>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Nama Karya', 'Work Name')}</label><input className={styles.formInputSoft} placeholder="Website E-commerce" value={portForm.name || ''} onChange={e => setPortForm({...portForm, name: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Link URL', 'URL Link')}</label><input className={styles.formInputSoft} placeholder="https://github.com/user/project" value={portForm.url || ''} onChange={e => setPortForm({...portForm, url: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
                   <div className={styles.richTextContainer}>
                     <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setPortForm({...portForm, description: v}), portForm.description || '')}><span className="material-symbols-outlined">format_bold</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setPortForm({...portForm, description: v}), portForm.description || '')}><span className="material-symbols-outlined">format_italic</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setPortForm({...portForm, description: v}), portForm.description || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
                     </div></div>
-                    <textarea className={styles.richTextarea} placeholder="Deskripsi karya..." value={portForm.description || ''} onChange={e => setPortForm({...portForm, description: e.target.value})} rows={3} />
+                    <textarea className={styles.richTextarea} placeholder={t('Deskripsi karya...', 'Describe the work...')} value={portForm.description || ''} onChange={e => setPortForm({...portForm, description: e.target.value})} rows={3} />
                   </div>
                 </div>
               </div>
-              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setPortfolioModal(null)}>Batal</button><button className={styles.btnConfirmSoft} onClick={savePortForm}>Simpan</button></div>
+              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setPortfolioModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button><button className={styles.btnConfirmSoft} onClick={savePortForm} disabled={!isPortfolioFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button></div>
             </div>
           </div>
         )}
@@ -2836,21 +3044,21 @@ export default function CVBuilderPage() {
         {customModal === 'form' && (
           <div className={styles.modalOverlaySoft}>
             <div className={styles.modalContentPanel}>
-              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>Buat Bagian Custom</h2></div>
+              <div className={styles.modalHeaderSoft}><h2 className={styles.modalHeaderTitleSoft}>{t('Buat Bagian Kustom', 'Create Custom Section')}</h2></div>
               <div className={styles.modalBodySoft}>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Judul Seksi</label><input className={styles.formInputSoft} placeholder="Proyek Riset" value={customForm.sectionTitle || ''} onChange={e => setCustomForm({...customForm, sectionTitle: e.target.value})} /></div>
-                <div className={styles.formGroup}><label className={styles.formLabelSoft}>Isi Konten</label>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Judul Bagian', 'Section Title')}</label><input className={styles.formInputSoft} placeholder={t('Proyek Riset', 'Research Project')} value={customForm.sectionTitle || ''} onChange={e => setCustomForm({...customForm, sectionTitle: e.target.value})} /></div>
+                <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Isi Konten', 'Content')}</label>
                   <div className={styles.richTextContainer}>
                     <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setCustomForm({...customForm, content: v}), customForm.content || '')}><span className="material-symbols-outlined">format_bold</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setCustomForm({...customForm, content: v}), customForm.content || '')}><span className="material-symbols-outlined">format_italic</span></button>
                       <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setCustomForm({...customForm, content: v}), customForm.content || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
                     </div></div>
-                    <textarea className={styles.richTextarea} placeholder="Isi konten untuk seksi ini..." value={customForm.content || ''} onChange={e => setCustomForm({...customForm, content: e.target.value})} rows={4} />
+                    <textarea className={styles.richTextarea} placeholder={t('Isi konten untuk bagian ini...', 'Write the content for this section...')} value={customForm.content || ''} onChange={e => setCustomForm({...customForm, content: e.target.value})} rows={4} />
                   </div>
                 </div>
               </div>
-              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setCustomModal(null)}>Batal</button><button className={styles.btnConfirmSoft} onClick={saveCustomForm}>Simpan</button></div>
+              <div className={styles.modalFooterSoft}><button className={styles.btnCancelSoft} onClick={() => setCustomModal(null)}>{cvLanguage === 'id' ? 'Batal' : "Cancel"}</button><button className={styles.btnConfirmSoft} onClick={saveCustomForm} disabled={!isCustomFormValid()}>{cvLanguage === 'id' ? 'Simpan' : "Save"}</button></div>
             </div>
           </div>
         )}

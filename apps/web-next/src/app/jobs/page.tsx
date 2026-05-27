@@ -25,6 +25,11 @@ export default function JobFinderPage() {
   const [results, setResults] = useState<any[]>([])
   const [searched, setSearched] = useState(false)
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null)
+  const [expandedJobs, setExpandedJobs] = useState<Record<string, boolean>>({})
+
+  function toggleExpandJob(id: string) {
+    setExpandedJobs(prev => ({ ...prev, [id]: !prev[id] }))
+  }
 
   function validateFile(file: File): string | null {
     const ext = '.' + file.name.split('.').pop()?.toLowerCase()
@@ -247,8 +252,45 @@ export default function JobFinderPage() {
           </div>
         </div>
 
+        {/* Loading State */}
+        {searching && (
+          <div
+            className={styles.jobSavedCard}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '3rem',
+              textAlign: 'center',
+              borderStyle: 'dashed',
+              cursor: 'default',
+              marginTop: '2rem'
+            }}
+          >
+            <div style={{
+              width: '2.5rem',
+              height: '2.5rem',
+              border: '4px solid #f3f4f6',
+              borderTop: '4px solid #000',
+              borderRadius: '50%',
+              animation: 'spin 1s linear infinite',
+              marginBottom: '1.25rem'
+            }} />
+            <style>{`
+              @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+              }
+            `}</style>
+            <div style={{ fontWeight: 800, fontSize: '1.1rem', color: '#000' }}>
+              Lagi otw nyari loker buat kamu, bentar ya...
+            </div>
+          </div>
+        )}
+
         {/* Results */}
-        {searched && (
+        {searched && !searching && (
           <div style={{ marginTop: '2rem' }}>
             <div className={styles.sectionLabel}>
               {results.length > 0
@@ -287,6 +329,15 @@ export default function JobFinderPage() {
                       {job.jobType}
                     </span>
                   )}
+                  {job.isRemote && (
+                    <span style={{
+                      padding: '0.2rem 0.6rem', background: '#fef2f2',
+                      border: '2px solid #000', borderRadius: '6px',
+                      fontWeight: 800, fontSize: '0.75rem', color: '#dc2626',
+                    }}>
+                      Remote
+                    </span>
+                  )}
                   {job.salaryRange && (
                     <span style={{
                       padding: '0.2rem 0.6rem', background: '#f0fdf4',
@@ -294,6 +345,15 @@ export default function JobFinderPage() {
                       fontWeight: 800, fontSize: '0.75rem', color: '#16a34a',
                     }}>
                       {job.salaryRange}
+                    </span>
+                  )}
+                  {job.datePosted && (
+                    <span style={{
+                      padding: '0.2rem 0.6rem', background: '#fef9c3',
+                      border: '2px solid #000', borderRadius: '6px',
+                      fontWeight: 800, fontSize: '0.75rem', color: '#854d0e',
+                    }}>
+                      Diposting: {job.datePosted}
                     </span>
                   )}
                   {job.source && (
@@ -307,9 +367,35 @@ export default function JobFinderPage() {
                   )}
                 </div>
 
+                {job.emails && (
+                  <div style={{ fontSize: '0.875rem', fontWeight: 800, color: '#4b5563', marginBottom: '0.75rem' }}>
+                    Email Kontak: <span style={{ fontFamily: 'monospace', background: '#f3f4f6', padding: '0.1rem 0.3rem', border: '1px solid #000', borderRadius: '4px' }}>{job.emails}</span>
+                  </div>
+                )}
+
                 {job.description && (
-                  <div style={{ fontSize: '0.875rem', color: '#4b5563', lineHeight: 1.5, marginBottom: '0.75rem' }}>
-                    {job.description.substring(0, 200)}...
+                  <div style={{ fontSize: '0.875rem', color: '#4b5563', lineHeight: 1.5, marginBottom: '0.75rem', whiteSpace: 'pre-wrap' }}>
+                    {expandedJobs[job.externalId]
+                      ? job.description
+                      : `${job.description.substring(0, 200)}${job.description.length > 200 ? '...' : ''}`}
+                    {job.description.length > 200 && (
+                      <button
+                        onClick={() => toggleExpandJob(job.externalId)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#2563eb',
+                          cursor: 'pointer',
+                          fontWeight: 800,
+                          marginLeft: '0.5rem',
+                          padding: 0,
+                          textDecoration: 'underline',
+                          fontSize: '0.875rem'
+                        }}
+                      >
+                        {expandedJobs[job.externalId] ? 'Sembunyikan' : 'Selengkapnya'}
+                      </button>
+                    )}
                   </div>
                 )}
 

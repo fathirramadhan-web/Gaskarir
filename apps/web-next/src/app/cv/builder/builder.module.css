@@ -69,19 +69,36 @@
 }
 
 /* Steps Timeline */
+.timelineViewport {
+  box-sizing: border-box;
+  width: 100%;
+  overflow-x: visible;
+  padding: 0.25rem 0.25rem 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
 .timeline {
   display: flex;
   align-items: center;
   justify-content: space-between;
   position: relative;
-  margin-bottom: 2rem;
-  width: 80%;
+  width: 100%;
+  min-width: 720px;
   margin: 0 auto;
+}
+
+@media (max-width: 760px) {
+  .timelineViewport {
+    overflow-x: auto;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    scrollbar-width: thin;
+  }
 }
 
 @media (max-width: 640px) {
   .timeline {
-    width: 100%;
+    min-width: 656px;
   }
 }
 
@@ -118,15 +135,17 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  flex: 0 0 90px;
   z-index: 2;
   position: relative;
-  gap: 0.5rem;
-  width: 80px;
+  gap: 0.6rem;
+  width: 90px;
 }
 
 @media (max-width: 640px) {
   .stepItem {
-    width: 70px;
+    flex-basis: 82px;
+    width: 82px;
   }
 }
 
@@ -180,9 +199,13 @@
 .stepLabel {
   font-size: 0.75rem;
   font-weight: 800;
+  line-height: 1.15;
+  max-width: 100%;
+  min-height: 1.75rem;
   text-align: center;
   color: #000;
   opacity: 0.7;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 640px) {
@@ -1414,15 +1437,15 @@
 
 .cvName {
   font-family: 'Times New Roman', 'Georgia', serif;
-  font-size: 2rem;
-  font-weight: 700;
+  font-size: 24pt;
+  font-weight: normal;
+  font-variant: small-caps;
   color: #000;
-  margin: 0 0 0.35rem 0;
-  letter-spacing: 0.05em;
+  margin: 0 0 0.2rem 0;
 }
 
 .cvContactRow {
-  font-size: 0.8rem;
+  font-size: 11pt;
   color: #000;
   margin-bottom: 0.15rem;
   display: flex;
@@ -1433,24 +1456,24 @@
 }
 
 .cvLink {
-  color: #1d4ed8;
+  color: #000;
   text-decoration: underline;
 }
 
 .cvSep {
   color: #000;
-  margin: 0 0.15rem;
+  margin: 0 0.3rem;
 }
 
 .cvAddress {
-  font-size: 0.8rem;
+  font-size: 11pt;
   color: #000;
   text-align: center;
   margin-bottom: 0.5rem;
 }
 
 .cvSummaryText {
-  font-size: 0.85rem;
+  font-size: 10.5pt;
   color: #000;
   line-height: 1.55;
   text-align: justify;
@@ -1463,14 +1486,13 @@
 
 .cvSectionTitle {
   font-family: 'Times New Roman', 'Georgia', serif;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 14pt;
+  font-weight: normal;
+  font-variant: small-caps;
   color: #000;
-  border-bottom: 2px solid #000;
-  padding-bottom: 0.2rem;
-  margin-bottom: 0.6rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  border-bottom: 1px solid #000;
+  padding-bottom: 0.1rem;
+  margin-bottom: 0.5rem;
 }
 
 .cvEntry {
@@ -1484,13 +1506,13 @@
 }
 
 .cvEntryBold {
-  font-weight: 700;
-  font-size: 0.9rem;
+  font-weight: bold;
+  font-size: 11pt;
   color: #000;
 }
 
 .cvEntryRight {
-  font-size: 0.85rem;
+  font-size: 10.5pt;
   color: #000;
   text-align: right;
   white-space: nowrap;
@@ -1498,17 +1520,18 @@
 
 .cvEntryItalic {
   font-style: italic;
-  font-size: 0.85rem;
+  font-size: 10.5pt;
   color: #000;
   margin-bottom: 0.2rem;
 }
 
 .cvBulletList {
-  margin: 0.2rem 0 0 1.25rem;
+  margin: 0.2rem 0 0 1.5rem;
   padding: 0;
-  font-size: 0.83rem;
+  font-size: 10.5pt;
   color: #000;
   line-height: 1.5;
+  list-style-type: disc;
 }
 
 .cvBulletList li {
@@ -1516,7 +1539,7 @@
 }
 
 .cvText {
-  font-size: 0.85rem;
+  font-size: 10.5pt;
   color: #000;
   line-height: 1.55;
 }
@@ -1558,10 +1581,18 @@
   transition: all 0.2s;
 }
 
-.btnDownload:hover {
+.btnDownload:hover:not(:disabled) {
   transform: translate(-2px, -2px);
   box-shadow: 6px 6px 0 0 #000;
   background: #1d4ed8;
+}
+
+.btnDownload:disabled {
+  background: #9ca3af;
+  color: #f9fafb;
+  cursor: not-allowed;
+  opacity: 0.7;
+  transform: none;
 }
 
 /* Rich Text Editor Mockup */
@@ -1836,10 +1867,19 @@
   box-shadow: 4px 4px 0 0 #000;
 }
 
-.btnConfirmSoft:hover {
+.btnConfirmSoft:hover:not(:disabled) {
   background: #15803d;
   transform: translate(-2px, -2px);
   box-shadow: 6px 6px 0 0 #000;
+}
+
+.btnConfirmSoft:disabled {
+  background: #9ca3af;
+  color: #f9fafb;
+  cursor: not-allowed;
+  opacity: 0.65;
+  transform: none;
+  box-shadow: 4px 4px 0 0 #000;
 }
 
 /* Soft Forms inside modal */
@@ -1890,4 +1930,87 @@
   font-size: 1rem;
   font-weight: 700;
   color: #000;
+}
+
+/* LaTeX Preview Styling */
+.latexPreview {
+  font-family: 'Times New Roman', Times, serif;
+  color: #000;
+  max-width: 800px;
+  margin: 0 auto;
+  background: #fff;
+  padding: 2rem;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  border: 1px solid #e5e7eb;
+}
+
+.latexHeader {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.latexName {
+  font-size: 24pt;
+  font-variant: small-caps;
+  font-weight: normal;
+  margin-bottom: 0.2rem;
+}
+
+.latexContact {
+  font-size: 11pt;
+  margin-bottom: 0.5rem;
+}
+
+.latexContact a {
+  color: #000;
+  text-decoration: underline;
+  margin: 0 0.3rem;
+}
+
+.latexSection {
+  margin-bottom: 1rem;
+}
+
+.latexSectionTitle {
+  font-size: 14pt;
+  font-variant: small-caps;
+  border-bottom: 1px solid #000;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.1rem;
+}
+
+.latexEntry {
+  margin-bottom: 0.8rem;
+}
+
+.latexRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.latexBold {
+  font-weight: bold;
+}
+
+.latexItalic {
+  font-style: italic;
+}
+
+.latexList {
+  list-style-type: disc;
+  margin-left: 1.5rem;
+  margin-top: 0.2rem;
+  margin-bottom: 0;
+  padding-left: 0;
+}
+
+.latexList li {
+  font-size: 10.5pt;
+  margin-bottom: 0.2rem;
+}
+
+.latexText {
+  font-size: 10.5pt;
+  margin-top: 0.2rem;
 }

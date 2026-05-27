@@ -10,17 +10,32 @@ export async function POST(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const { query, location, jobType, cvText } = await request.json()
-    if (!query) return NextResponse.json({ error: 'query is required' }, { status: 400 })
+    const body = await request.json().catch(() => ({}))
+    const { query, location, jobType, cvText } = body
 
-    // Search jobs
-    const jobs = await JobTrackerService.searchJobs(query, location, jobType)
+    // 1. Validasi tipe data dan sanitasi string dasar
+    if (!query || typeof query !== 'string' || !query.trim()) {
+      return NextResponse.json({ error: 'Kata kunci (query) wajib diisi.' }, { status: 400 })
+    }
+
+    // 2. Batasi panjang input untuk mencegah buffer overflow atau penyalahgunaan resource
+    const cleanQuery = query.trim().substring(0, 100) // Max 100 karakter
+    const cleanLocation = typeof location === 'string' ? location.trim().substring(0, 100) : undefined
+    const cleanJobType = typeof jobType === 'string' ? jobType.trim().substring(0, 50) : undefined
+
+    let cleanCvText = undefined
+    if (cvText && typeof cvText === 'string') {
+      cleanCvText = cvText.substring(0, 30000) // Max 30.000 karakter (~7.500 kata) untuk menghemat limit token Gemini
+    }
+
+    // Search jobs using sanitized inputs
+    const jobs = await JobTrackerService.searchJobs(cleanQuery, cleanLocation, cleanJobType)
 
     // Calculate match scores if CV text provided
-    if (cvText) {
+    if (cleanCvText) {
       for (const job of jobs) {
         try {
-          const match = await calculateJobMatchScore(cvText, `${job.title} at ${job.company}. ${job.description || ''}`)
+          const match = await calculateJobMatchScore(cleanCvText, `${job.title} at ${job.company}. ${job.description || ''}`)
           job.matchScore = match.overallMatch
           job.matchBreakdown = match
         } catch {

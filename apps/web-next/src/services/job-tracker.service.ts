@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { JobApplicationStatus } from '@/types'
+import { spawn } from 'child_process'
+import path from 'path'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -11,58 +13,56 @@ const JSEARCH_API_KEY = process.env.JSEARCH_API_KEY
 const JSEARCH_BASE_URL = 'https://jsearch.p.rapidapi.com'
 
 export const JobTrackerService = {
-  // ─── Job Search (JSearch API) ─────────────────────────────
   async searchJobs(query: string, location?: string, jobType?: string) {
-    if (!JSEARCH_API_KEY) {
-      // Return empty array if no API key
-      return []
-    }
+    return new Promise<any[]>((resolve) => {
+      try {
+        const scriptPath = path.join(process.cwd(), 'scripts', 'scrape.py')
+        const args = [scriptPath, query, location || '', jobType || '']
 
-    try {
-      // Force search location to Indonesia
-      const cleanLoc = location ? location.replace(/,\s*indonesia/i, '').replace(/indonesia/i, '').trim() : ''
-      const params = new URLSearchParams({
-        query: cleanLoc ? `${query} ${cleanLoc}` : query,
-        country: 'id',
-        page: '1',
-        num_pages: '1',
-      })
+        console.log(`[JobSearch] Spawning python process: python ${args.join(' ')}`)
+        const pythonProcess = spawn('python', args)
 
-      if (jobType) params.set('employment_types', jobType)
+        let stdoutData = ''
+        let stderrData = ''
 
-      const response = await fetch(`${JSEARCH_BASE_URL}/search?${params}`, {
-        headers: {
-          'X-RapidAPI-Key': JSEARCH_API_KEY,
-          'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
-        },
-      })
+        pythonProcess.stdout.on('data', (chunk) => {
+          stdoutData += chunk.toString()
+        })
 
-      if (!response.ok) {
-        console.error('[JobSearch] API error:', response.status)
-        return []
+        pythonProcess.stderr.on('data', (chunk) => {
+          stderrData += chunk.toString()
+        })
+
+        pythonProcess.on('close', (code) => {
+          if (code !== 0) {
+            console.error(`[JobSearch] Python process exited with code ${code}. Error: ${stderrData}`)
+            resolve([])
+            return
+          }
+
+          try {
+            const parsed = JSON.parse(stdoutData.trim())
+            if (parsed && parsed.error) {
+              console.error(`[JobSearch] Scraper returned error:`, parsed.error)
+              resolve([])
+            } else {
+              resolve(parsed)
+            }
+          } catch (e: any) {
+            console.error(`[JobSearch] Failed to parse Python stdout as JSON:`, e, 'Raw stdout:', stdoutData)
+            resolve([])
+          }
+        })
+
+        pythonProcess.on('error', (err) => {
+          console.error(`[JobSearch] Failed to start Python process:`, err)
+          resolve([])
+        })
+      } catch (err) {
+        console.error(`[JobSearch] Unexpected error running Python process:`, err)
+        resolve([])
       }
-
-      const result = await response.json()
-      const apiJobs = result.data || []
-
-      return apiJobs.map((job: any) => ({
-        externalId: job.job_id,
-        title: job.job_title,
-        company: job.employer_name,
-        location: job.job_city ? `${job.job_city}, ${job.job_country}` : job.job_country,
-        jobType: job.job_employment_type,
-        description: job.job_description,
-        requirements: job.job_highlights?.Qualifications || [],
-        salaryRange: job.job_min_salary && job.job_max_salary
-          ? `${job.job_min_salary} - ${job.job_max_salary} ${job.job_salary_currency || ''}`
-          : null,
-        applyUrl: job.job_apply_link,
-        source: 'JSearch',
-      }))
-    } catch (error) {
-      console.error('[JobSearch] Failed:', error)
-      return []
-    }
+    })
   },
 
   // ─── Save job listing ─────────────────────────────────────
