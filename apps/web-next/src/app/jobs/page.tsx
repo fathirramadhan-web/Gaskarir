@@ -4,6 +4,24 @@ import { useState, useRef } from 'react'
 import Link from 'next/link'
 import styles from './jobs-setup.module.css'
 
+interface JobListing {
+  id?: string
+  title?: string
+  company?: string
+  location?: string
+  jobType?: string
+  isRemote?: boolean
+  salaryRange?: string
+  description?: string
+  requirements?: string[]
+  applyUrl?: string
+  source?: string
+  matchScore?: number | null
+  matchBreakdown?: unknown
+}
+
+const JOB_RESULTS_PER_PAGE = 10
+
 const ALLOWED_TYPES = [
   'application/pdf',
   'application/msword',
@@ -22,7 +40,7 @@ export default function JobFinderPage() {
   const [query, setQuery] = useState('')
   const [location, setLocation] = useState('')
   const [searching, setSearching] = useState(false)
-  const [results, setResults] = useState<any[]>([])
+  const [results, setResults] = useState<JobListing[]>([])
   const [searched, setSearched] = useState(false)
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null)
   const [expandedJobs, setExpandedJobs] = useState<Record<string, boolean>>({})
@@ -98,9 +116,10 @@ export default function JobFinderPage() {
       })
       const json = await res.json()
       setResults(json.data || [])
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Job search failed:', err)
-      setErrorModal({ title: 'Gagal', message: err.message || 'Pencarian gagal.' })
+      const message = err instanceof Error ? err.message : 'Pencarian gagal.'
+      setErrorModal({ title: 'Gagal', message })
     } finally {
       setSearching(false)
     }
@@ -298,7 +317,7 @@ export default function JobFinderPage() {
                 : 'Tidak ada lowongan ditemukan'}
             </div>
 
-            {results.map((job: any, i: number) => (
+            {results.map((job: JobListing, i: number) => (
               <div key={i} className={styles.jobSavedCard}>
                 <div className={styles.jobTitleRow}>
                   <div className={styles.jobTitle}>{job.title}</div>

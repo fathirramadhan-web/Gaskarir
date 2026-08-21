@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
 import { LatexPdfService } from '@/services/latex-pdf.service'
 import { CVBuildData } from '@/types'
 
@@ -9,6 +10,10 @@ export async function POST(req: NextRequest) {
   let language: 'id' | 'en' = 'id'
 
   try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const data: CVBuildData & { language?: 'id' | 'en' } = await req.json()
     language = data.language === 'en' ? 'en' : 'id'
     
@@ -33,62 +38,3 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// Temporary GET method for easy testing via browser URL
-export async function GET(req: NextRequest) {
-  const mockData: CVBuildData = {
-    title: 'Resume',
-    template: 'professional',
-    personalInfo: {
-      fullName: 'Budi Santoso',
-      email: 'budi@example.com',
-      phone: '+62 812 3456 7890',
-      location: 'Jakarta, Indonesia',
-      linkedin: 'linkedin.com/in/budisantoso',
-      website: 'github.com/budisantoso'
-    },
-    summary: 'Experienced Software Engineer testing the ATS PDF generator.',
-    experience: [
-      {
-        id: '1',
-        title: 'Software Engineer',
-        company: 'Tech Corp & Co.',
-        location: 'Jakarta',
-        startDate: 'Jan 2021',
-        endDate: '',
-        current: true,
-        description: 'Developed scalable Next.js applications.',
-        highlights: [
-          'Increased performance by 40% using Server Components',
-          'Integrated with Stripe $ and Supabase %'
-        ]
-      }
-    ],
-    education: [
-      {
-        id: '1',
-        degree: 'Bachelor of Computer Science',
-        institution: 'Universitas Indonesia',
-        location: 'Depok',
-        startDate: '2016',
-        endDate: '2020'
-      }
-    ],
-    skills: ['React', 'Next.js', 'PostgreSQL', 'C#', 'C++'],
-    projects: [
-      {
-        id: '1',
-        name: 'CareerOps App',
-        description: 'An AI-powered ATS resume builder.',
-        technologies: ['Next.js', 'LaTeX']
-      }
-    ],
-    certifications: []
-  }
-
-  const mockReq = new NextRequest(req.url, {
-    method: 'POST',
-    body: JSON.stringify(mockData)
-  })
-
-  return POST(mockReq)
-}

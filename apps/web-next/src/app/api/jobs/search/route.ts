@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     if (cleanCvText) {
       for (const job of jobs) {
         try {
-          const match = await calculateJobMatchScore(cleanCvText, `${job.title} at ${job.company}. ${job.description || ''}`)
+          const match = await calculateJobMatchScore(cleanCvText, `${job.title} at ${job.company}. ${job.description || ''}`, user.id)
           job.matchScore = match.overallMatch
           job.matchBreakdown = match
         } catch {
@@ -45,8 +45,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ data: jobs })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya! 🫠' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }

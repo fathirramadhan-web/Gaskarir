@@ -49,7 +49,7 @@ export const generateDynamicPersona = (
   // Fallback for demo or missing ID
   const seed = id || 'demo-seed-123';
   const seedValue = seed.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
-  const getRand = (arr: any[]) => arr[seedValue % arr.length]
+  const getRand = <T>(arr: T[]): T => arr[seedValue % arr.length]
 
   // Named persons with gender tagging
   const persons = [

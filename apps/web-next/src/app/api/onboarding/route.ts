@@ -88,6 +88,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
     console.error('[API Error] Failed to save onboarding data:', error)
-    return NextResponse.json({ error: 'Waduh, sistemnya lagi capek buat nyimpen data profil kamu, refresh dikit abis itu coba lagi deh. 🚀' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal nyimpen data profil, coba lagi.' }, { status: 500 })
   }
 }

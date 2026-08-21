@@ -7,6 +7,6 @@ export async function GET() {
     return NextResponse.json({ data: stats })
   } catch (error: unknown) {
     console.error('[API Error] Failed to get global stats:', error)
-    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngambil data statistik, coba tap lagi nanti ya. ✌️' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal ngambil data statistik, coba lagi.' }, { status: 500 })
   }
 }

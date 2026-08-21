@@ -1,6 +1,10 @@
 import mammoth from 'mammoth'
 import { PDFParse } from 'pdf-parse'
 import { extractResumeContent } from '@/services/ai.service'
+import {
+  decodeCvBuilderTextFromPdfBuffer,
+  decodeCvBuilderTextFromPdfMetadata,
+} from '@/lib/cv-builder-pdf-metadata'
 
 const MIN_TEXT_LENGTH = 10
 const PDF_OCR_PAGE_LIMIT = 2
@@ -48,6 +52,44 @@ async function extractPdfText(buffer: Buffer) {
   }
 }
 
+async function extractPdfBuilderMetadataText(buffer: Buffer) {
+  const parser = new PDFParse({ data: buffer })
+
+  try {
+    const result = await parser.getInfo()
+    const info = (result.info ?? {}) as Record<string, unknown>
+    const metadata = result.metadata as {
+      get?: (name: string) => unknown
+      getAll?: () => Record<string, unknown>
+    } | undefined
+    const candidates = [
+      info.Subject,
+      info.subject,
+      info.Keywords,
+      info.keywords,
+      info.Title,
+      info.title,
+      metadata?.get?.('dc:description'),
+      metadata?.get?.('dc:subject'),
+      metadata?.get?.('pdf:Keywords'),
+      metadata?.get?.('xmp:Description'),
+      metadata?.getAll?.(),
+      info,
+    ]
+
+    for (const candidate of candidates) {
+      const text = decodeCvBuilderTextFromPdfMetadata(candidate)
+      if (hasEnoughText(text)) {
+        return text
+      }
+    }
+  } finally {
+    await parser.destroy()
+  }
+
+  return ''
+}
+
 async function renderPdfPreviewImages(buffer: Buffer): Promise<InlineImage[]> {
   const parser = new PDFParse({ data: buffer })
 
@@ -78,6 +120,20 @@ async function extractTextFromImage(image: InlineImage) {
 }
 
 async function extractPdfWithOcrFallback(buffer: Buffer) {
+  const rawBuilderText = decodeCvBuilderTextFromPdfBuffer(buffer)
+  if (hasEnoughText(rawBuilderText)) {
+    return rawBuilderText
+  }
+
+  try {
+    const text = await extractPdfBuilderMetadataText(buffer)
+    if (hasEnoughText(text)) {
+      return text
+    }
+  } catch {
+    // Continue to regular PDF text extraction.
+  }
+
   try {
     const text = await extractPdfText(buffer)
     if (hasEnoughText(text)) {

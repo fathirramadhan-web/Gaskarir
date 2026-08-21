@@ -1,9 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import type { Database } from '@/types'
 
-type ProfileRow = Database['public']['Tables']['profiles']['Row']
 type ResultRow = Database['public']['Tables']['results']['Row']
-type InterviewRow = Database['public']['Tables']['interviews']['Row']
+type ProfileRow = Database['public']['Tables']['profiles']['Row']
 
 export class AnalyticsService {
   /**
@@ -12,8 +11,7 @@ export class AnalyticsService {
   static async getUserStats(userId: string) {
     const supabase = await createClient()
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: profile, error: profileError } = await (supabase as any)
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('total_sessions, current_streak')
       .eq('id', userId)
@@ -87,8 +85,7 @@ export class AnalyticsService {
   static async getScoreHistory(userId: string, limit = 20) {
     const supabase = await createClient()
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase as any)
+    const { data, error } = await supabase
       .from('results')
       .select('overall_score, created_at')
       .eq('user_id', userId)
@@ -105,8 +102,7 @@ export class AnalyticsService {
   static async getRecentSessions(userId: string, limit = 10) {
     const supabase = await createClient()
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase as any)
+    const { data, error } = await supabase
       .from('interviews')
       .select('id, job_title, company_name, industry, status, created_at, results(overall_score)')
       .eq('user_id', userId)
@@ -115,7 +111,7 @@ export class AnalyticsService {
       .limit(limit)
 
     if (error) throw error
-    return (data || []).map((row: any) => ({
+    return (data || []).map((row) => ({
       id: row.id,
       job_title: row.job_title,
       company_name: row.company_name,
@@ -134,15 +130,13 @@ export class AnalyticsService {
     const supabase = createAdminClient()
 
     // Active Users (count of profiles with at least 1 session)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { count: userCount, error: userError } = await (supabase as any)
+    const { count: userCount, error: userError } = await supabase
       .from('profiles')
       .select('*', { count: 'exact', head: true })
       .gt('total_sessions', 0)
 
     // Average Rating/Score
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: results, error: resultsError } = await (supabase as any)
+    const { data: results, error: resultsError } = await supabase
       .from('results')
       .select('overall_score')
 
@@ -156,10 +150,10 @@ export class AnalyticsService {
     let successRate = 0
 
     if (results && results.length > 0) {
-      const totalScore = results.reduce((sum: number, r: any) => sum + (r.overall_score || 0), 0)
+      const totalScore = results.reduce((sum: number, r: Pick<ResultRow, 'overall_score'>) => sum + (r.overall_score || 0), 0)
       averageScore = Math.round(totalScore / results.length)
       
-      const passedCount = results.filter((r: any) => (r.overall_score || 0) >= 70).length
+      const passedCount = results.filter((r: Pick<ResultRow, 'overall_score'>) => (r.overall_score || 0) >= 70).length
       successRate = Math.round((passedCount / results.length) * 100)
     }
 

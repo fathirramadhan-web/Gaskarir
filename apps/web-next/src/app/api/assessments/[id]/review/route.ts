@@ -22,8 +22,8 @@ export async function GET(
 
     const review = await AssessmentService.getReview(id)
     return NextResponse.json({ data: { assessment, review } })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya! 🫠' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }

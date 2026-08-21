@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { CVBuildData, CVTemplate } from '@/types'
+import type { CVBuildData, Database } from '@/types'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -31,8 +31,8 @@ export const CVBuilderService = {
         ats_score: data.atsScore,
         keyword_score: data.keywordScore,
         format_score: data.formatScore,
-        section_feedback: data.sectionFeedback as any,
-        suggestions: data.suggestions as any,
+        section_feedback: data.sectionFeedback as Database['public']['Tables']['cv_analyses']['Insert']['section_feedback'],
+        suggestions: data.suggestions as Database['public']['Tables']['cv_analyses']['Insert']['suggestions'],
         matched_keywords: data.matchedKeywords,
         missing_keywords: data.missingKeywords,
       })
@@ -62,14 +62,14 @@ export const CVBuilderService = {
         user_id: userId,
         title: buildData.title || 'Untitled CV',
         template: buildData.template || 'professional',
-        personal_info: buildData.personalInfo as any || {},
+        personal_info: buildData.personalInfo as Database['public']['Tables']['cv_builds']['Insert']['personal_info'] || {},
         summary: buildData.summary || null,
-        experience: buildData.experience as any || [],
-        education: buildData.education as any || [],
-        skills: buildData.skills as any || [],
-        projects: buildData.projects as any || [],
-        certifications: buildData.certifications as any || [],
-        custom_sections: buildData.custom_sections as any || [],
+        experience: buildData.experience as Database['public']['Tables']['cv_builds']['Insert']['experience'] || [],
+        education: buildData.education as Database['public']['Tables']['cv_builds']['Insert']['education'] || [],
+        skills: buildData.skills as Database['public']['Tables']['cv_builds']['Insert']['skills'] || [],
+        projects: buildData.projects as Database['public']['Tables']['cv_builds']['Insert']['projects'] || [],
+        certifications: buildData.certifications as Database['public']['Tables']['cv_builds']['Insert']['certifications'] || [],
+        custom_sections: buildData.custom_sections as Database['public']['Tables']['cv_builds']['Insert']['custom_sections'] || [],
       })
       .select()
       .single()

@@ -9,19 +9,50 @@ const supabase = createClient(
 
 export const AssessmentService = {
   // ─── List assessments for a user ──────────────────────────
-  async listByUser(userId: string) {
-    const { data, error } = await supabase
+  async listByUser(userId: string, page = 1, limit = 20) {
+    const offset = (page - 1) * limit
+
+    const { data, error, count } = await supabase
       .from('assessments')
-      .select('*')
+      .select('id, user_id, session_type, language, status, total_score, percentage, iq_score, iq_category, duration_seconds, company_name, current_section, started_at, completed_at, created_at', { count: 'exact' })
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1)
 
     if (error) throw error
-    return data
+    return { data: data || [], total: count || 0 }
   },
 
-  // ─── Get assessment with questions ────────────────────────
+  // ─── Get assessment with questions (safe — no correct answers) ──
   async getById(assessmentId: string) {
+    const { data: assessment, error: aErr } = await supabase
+      .from('assessments')
+      .select('id, user_id, session_type, language, status, total_score, percentage, iq_score, iq_category, papi_categories, papi_dimensions, duration_seconds, max_score, company_name, current_section, started_at, completed_at, created_at')
+      .eq('id', assessmentId)
+      .single()
+
+    if (aErr) throw aErr
+
+    const { data: questions, error: qErr } = await supabase
+      .from('assessment_questions')
+      .select('id, assessment_id, question_order, question_text, question_type, options, category, pair_a, pair_b, papi_category_a, papi_category_b')
+      .eq('assessment_id', assessmentId)
+      .order('question_order', { ascending: true })
+
+    if (qErr) throw qErr
+
+    const { data: answers, error: ansErr } = await supabase
+      .from('assessment_answers')
+      .select('id, assessment_id, question_id, user_answer, selected_pair, score, is_correct, duration_seconds, created_at')
+      .eq('assessment_id', assessmentId)
+
+    if (ansErr) throw ansErr
+
+    return { ...assessment, questions: questions || [], answers: answers || [] }
+  },
+
+  // ─── Get assessment with correct answers (for review/scoring) ──
+  async getByIdWithAnswers(assessmentId: string) {
     const { data: assessment, error: aErr } = await supabase
       .from('assessments')
       .select('*')

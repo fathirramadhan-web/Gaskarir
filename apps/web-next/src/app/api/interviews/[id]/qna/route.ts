@@ -31,12 +31,15 @@ export async function POST(
 
     // Get interview context for job title and language
     const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
 
     const response = await answerCandidateQuestion({
       jobTitle: interview.job_title,
       companyName: interview.company_name,
       questionOrStatement,
-      language: (interview as any).language || 'id',
+      language: interview.language || 'id',
     })
 
     return NextResponse.json({ data: response })
@@ -45,6 +48,6 @@ export async function POST(
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
     console.error('[API Error] Failed to answer candidate question:', error)
-    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas jawab pertanyaan kamu, coba tap lagi nanti ya. ✌️' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal jawab pertanyaan, coba lagi.' }, { status: 500 })
   }
 }

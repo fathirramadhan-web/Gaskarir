@@ -9,12 +9,17 @@ const supabase = createClient(
   { auth: { autoRefreshToken: false, persistSession: false } }
 )
 
-const JSEARCH_API_KEY = process.env.JSEARCH_API_KEY
-const JSEARCH_BASE_URL = 'https://jsearch.p.rapidapi.com'
+type JobSearchResult = Record<string, unknown> & {
+  title?: string
+  company?: string
+  description?: string
+  matchScore?: number | null
+  matchBreakdown?: unknown
+}
 
 export const JobTrackerService = {
   async searchJobs(query: string, location?: string, jobType?: string) {
-    return new Promise<any[]>((resolve) => {
+    return new Promise<JobSearchResult[]>((resolve) => {
       try {
         const scriptPath = path.join(process.cwd(), 'scripts', 'scrape.py')
         const args = [scriptPath, query, location || '', jobType || '']
@@ -41,14 +46,16 @@ export const JobTrackerService = {
           }
 
           try {
-            const parsed = JSON.parse(stdoutData.trim())
-            if (parsed && parsed.error) {
+            const parsed = JSON.parse(stdoutData.trim()) as unknown
+            if (parsed && typeof parsed === 'object' && 'error' in parsed) {
               console.error(`[JobSearch] Scraper returned error:`, parsed.error)
               resolve([])
+            } else if (Array.isArray(parsed)) {
+              resolve(parsed as JobSearchResult[])
             } else {
-              resolve(parsed)
+              resolve([])
             }
-          } catch (e: any) {
+          } catch (e: unknown) {
             console.error(`[JobSearch] Failed to parse Python stdout as JSON:`, e, 'Raw stdout:', stdoutData)
             resolve([])
           }
@@ -79,6 +86,7 @@ export const JobTrackerService = {
     source?: string
     matchScore?: number
     matchBreakdown?: Record<string, unknown>
+    createApplication?: boolean
   }) {
     const { data: jobListing, error: listingError } = await supabase
       .from('job_listings')
@@ -95,7 +103,7 @@ export const JobTrackerService = {
         apply_url: listing.applyUrl || null,
         source: listing.source || null,
         match_score: listing.matchScore ?? null,
-        match_breakdown: listing.matchBreakdown as any || null,
+        match_breakdown: listing.matchBreakdown || null,
         is_saved: true,
       })
       .select()
@@ -103,19 +111,21 @@ export const JobTrackerService = {
 
     if (listingError) throw listingError
 
-    // Also auto-insert into job_applications so it shows up in the Job Tracker under "Disimpan"
-    const { error: appError } = await supabase
-      .from('job_applications')
-      .insert({
-        user_id: userId,
-        job_listing_id: jobListing.id,
-        title: listing.title,
-        company: listing.company || null,
-        status: 'saved',
-      })
+    if (listing.createApplication !== false) {
+      // Also auto-insert into job_applications so it shows up in the Job Tracker under "Disimpan"
+      const { error: appError } = await supabase
+        .from('job_applications')
+        .insert({
+          user_id: userId,
+          job_listing_id: jobListing.id,
+          title: listing.title,
+          company: listing.company || null,
+          status: 'saved',
+        })
 
-    if (appError) {
-      console.error('[saveListing] Failed to auto-create job application:', appError)
+      if (appError) {
+        console.error('[saveListing] Failed to auto-create job application:', appError)
+      }
     }
 
     return jobListing
@@ -190,6 +200,17 @@ export const JobTrackerService = {
       .select('*')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false })
+
+    if (error) throw error
+    return data
+  },
+
+  async getApplication(appId: string) {
+    const { data, error } = await supabase
+      .from('job_applications')
+      .select('*')
+      .eq('id', appId)
+      .single()
 
     if (error) throw error
     return data

@@ -1,24 +1,53 @@
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import type { CreateInterviewDTO, UpdateInterviewDTO, Database } from '@/types'
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase generated types do not cover the fallback query shapes used here. */
+
 type InterviewRow = Database['public']['Tables']['interviews']['Row']
+
+function isMissingRelationError(error: unknown) {
+  if (!error || typeof error !== 'object') return false
+
+  const dbError = error as { code?: unknown; message?: unknown }
+  return dbError.code === '42P01'
+    || (typeof dbError.message === 'string' && dbError.message.toLowerCase().includes('does not exist'))
+}
 
 export class InterviewService {
   /**
    * List all interviews for a user (with result scores)
    */
-  static async listInterviews(userId: string): Promise<InterviewRow[]> {
+  static async listInterviews(userId: string, page = 1, limit = 20): Promise<{ data: InterviewRow[]; total: number }> {
     const supabase = await createClient()
+    const offset = (page - 1) * limit
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase as any)
+    const selectColumns = 'id, user_id, job_title, company_name, industry, seniority_level, job_description, interview_type, question_count, status, current_question, duration_seconds, resume_id, language, started_at, completed_at, created_at'
+    const selectColumnsNoLang = 'id, user_id, job_title, company_name, industry, seniority_level, job_description, interview_type, question_count, status, current_question, duration_seconds, resume_id, started_at, completed_at, created_at'
+
+    let { data, error, count } = await (supabase as any)
       .from('interviews')
-      .select('*')
+      .select(selectColumns, { count: 'exact' })
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1)
+
+    // If error because of missing language column, retry without it
+    if (error && ((error as any).code === '42703' || error.message?.toLowerCase().includes('column "language"'))) {
+      console.warn('[DB] "language" column missing in listInterviews, retrying without it...')
+      const retry = await (supabase as any)
+        .from('interviews')
+        .select(selectColumnsNoLang, { count: 'exact' })
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .range(offset, offset + limit - 1)
+      data = retry.data
+      error = retry.error
+      count = retry.count
+    }
 
     if (error) throw error
-    return (data || []) as InterviewRow[]
+    return { data: (data || []) as InterviewRow[], total: count || 0 }
   }
 
   /**
@@ -27,12 +56,26 @@ export class InterviewService {
   static async getInterview(interviewId: string): Promise<InterviewRow> {
     const supabase = await createClient()
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase as any)
+    const selectColumns = 'id, user_id, job_title, company_name, industry, seniority_level, job_description, interview_type, question_count, status, current_question, duration_seconds, resume_id, language, started_at, completed_at, created_at'
+    const selectColumnsNoLang = 'id, user_id, job_title, company_name, industry, seniority_level, job_description, interview_type, question_count, status, current_question, duration_seconds, resume_id, started_at, completed_at, created_at'
+
+    let { data, error } = await (supabase as any)
       .from('interviews')
-      .select('*')
+      .select(selectColumns)
       .eq('id', interviewId)
       .single()
+
+    // If error because of missing language column, retry without it
+    if (error && ((error as any).code === '42703' || error.message?.toLowerCase().includes('column "language"'))) {
+      console.warn('[DB] "language" column missing in getInterview, retrying without it...')
+      const retry = await (supabase as any)
+        .from('interviews')
+        .select(selectColumnsNoLang)
+        .eq('id', interviewId)
+        .single()
+      data = retry.data
+      error = retry.error
+    }
 
     if (error) throw error
     if (!data) throw new Error('Interview not found')
@@ -63,8 +106,10 @@ export class InterviewService {
     if ((dto as any).language) {
       insertData.language = (dto as any).language
     }
+    if ((dto as any).interviewStyle) {
+      insertData.interview_style = (dto as any).interviewStyle
+    }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let { data, error } = await (supabase as any)
       .from('interviews')
       .insert(insertData)
@@ -72,9 +117,10 @@ export class InterviewService {
       .single()
 
     // If error because of missing column, retry without it
-    if (error && ((error as any).code === '42703' || error.message?.toLowerCase().includes('column "language"'))) {
-      console.warn('[DB] "language" column missing, retrying without it...')
+    if (error && ((error as any).code === '42703' || error.message?.toLowerCase().includes('column "language"') || error.message?.toLowerCase().includes('interview_style'))) {
+      console.warn('[DB] missing optional column on create, retrying without it...')
       delete insertData.language
+      delete insertData.interview_style
       const retry = await (supabase as any)
         .from('interviews')
         .insert(insertData)
@@ -120,7 +166,6 @@ export class InterviewService {
     if (dto.completedAt !== undefined)
       updateData.completed_at = dto.completedAt
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase as any)
       .from('interviews')
       .update(updateData)
@@ -137,9 +182,58 @@ export class InterviewService {
    * Delete (cancel) an interview
    */
   static async deleteInterview(interviewId: string) {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: results, error: resultsLookupError } = await (supabase as any)
+      .from('results')
+      .select('id')
+      .eq('interview_id', interviewId)
+
+    if (resultsLookupError) throw resultsLookupError
+
+    const resultIds = ((results || []) as Array<{ id: string }>).map(result => result.id)
+
+    if (resultIds.length > 0) {
+      // Delete result children explicitly for databases that were created
+      // before ON DELETE CASCADE migrations were applied.
+      const { error: questionReviewsError } = await (supabase as any)
+        .from('question_reviews')
+        .delete()
+        .in('result_id', resultIds)
+
+      if (questionReviewsError && !isMissingRelationError(questionReviewsError)) {
+        throw questionReviewsError
+      }
+
+      const { error: feedbackError } = await (supabase as any)
+        .from('feedback_items')
+        .delete()
+        .in('result_id', resultIds)
+
+      if (feedbackError) throw feedbackError
+    }
+
+    const { error: answersError } = await (supabase as any)
+      .from('answers')
+      .delete()
+      .eq('interview_id', interviewId)
+
+    if (answersError) throw answersError
+
+    const { error: questionsError } = await (supabase as any)
+      .from('questions')
+      .delete()
+      .eq('interview_id', interviewId)
+
+    if (questionsError) throw questionsError
+
+    const { error: resultsError } = await (supabase as any)
+      .from('results')
+      .delete()
+      .eq('interview_id', interviewId)
+
+    if (resultsError) throw resultsError
+
     const { error } = await (supabase as any)
       .from('interviews')
       .delete()

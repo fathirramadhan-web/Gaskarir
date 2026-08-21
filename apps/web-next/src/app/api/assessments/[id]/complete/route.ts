@@ -26,9 +26,9 @@ export async function POST(
 
     const completed = await completeAssessment(assessment)
     return NextResponse.json({ data: completed })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API] Complete assessment failed:', error)
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya!' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }

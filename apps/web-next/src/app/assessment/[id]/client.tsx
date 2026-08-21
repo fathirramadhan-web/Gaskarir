@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { LoadingResult } from '@/components/loading-result'
+import { fetchApi } from '@/lib/fetch-api'
 import {
   ASSESSMENT_SECTION_LIMIT_SECONDS,
   ASSESSMENT_SECTION_ORDER,
@@ -114,7 +115,9 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
   const [questionStartTime, setQuestionStartTime] = useState(Date.now())
   const timerRef = useRef<NodeJS.Timeout | null>(null)
   const completingRef = useRef(false)
+  const advancingRef = useRef(false)
   const syncedSectionRef = useRef<string | null>(null)
+  const sectionStartedAtRef = useRef<string | null>(null)
   const [currentSection, setCurrentSection] = useState<string>('working_principle')
   
   const [isRedirecting, setIsRedirecting] = useState(false)
@@ -142,7 +145,7 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
     const sectionStartedAt = startedAt || new Date().toISOString()
 
     try {
-      await fetch(`/api/assessments/${id}`, {
+      await fetchApi(`/api/assessments/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -181,31 +184,30 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch(`/api/assessments/${id}`)
-        const json = await res.json()
-        if (json.data) {
-          // If assessment is already completed, redirect to result page
-          if (json.data.status === 'completed') {
-            setIsRedirecting(true)
-            router.replace(`/assessment/${id}/result`)
-            return
-          }
-
-          setAssessment(json.data)
-
-          // Pre-fill already submitted answers
-          const existingAnswers: Record<string, SessionAnswer> = {}
-          for (const ans of (json.data.answers || [])) {
-            existingAnswers[ans.question_id] = {
-              userAnswer: ans.user_answer,
-              selectedPair: ans.selected_pair,
-              durationSeconds: ans.duration_seconds,
-              submitted: true,
-            }
-          }
-          setAnswers(existingAnswers)
-          setCurrentSection(getInitialSection(json.data))
+        const data = await fetchApi<AssessmentData>(`/api/assessments/${id}`)
+        // If assessment is already completed, redirect to result page
+        if (data.status === 'completed') {
+          setIsRedirecting(true)
+          router.replace(`/assessment/${id}/result`)
+          return
         }
+
+        setAssessment(data)
+
+        // Pre-fill already submitted answers
+        const existingAnswers: Record<string, SessionAnswer> = {}
+        for (const ans of (data.answers || [])) {
+          existingAnswers[ans.question_id] = {
+            userAnswer: ans.user_answer,
+            selectedPair: ans.selected_pair,
+            durationSeconds: ans.duration_seconds,
+            submitted: true,
+          }
+        }
+        setAnswers(existingAnswers)
+        const initialSection = getInitialSection(data)
+        setCurrentSection(initialSection)
+        sectionStartedAtRef.current = data.started_at || null
       } catch (err) {
         console.error('Failed to load assessment:', err)
       } finally {
@@ -216,6 +218,8 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
   }, [id, router])
 
   // Determine the active sub-test timer from the absolute server start time.
+  // Section navigation is controlled locally (user clicks Lanjut / timer expiry only),
+  // not by wall-clock drift — prevents flip-flop between section 0/1.
   useEffect(() => {
     if (!assessment?.started_at) {
       setTimeLeft(null)
@@ -224,35 +228,35 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
 
     const timing = getAssessmentTiming({
       sessionType: assessment.session_type,
-      currentSection: assessment.current_section,
-      startedAt: assessment.started_at,
+      currentSection: currentSection,
+      startedAt: sectionStartedAtRef.current,
     })
-
-    setCurrentSection(timing.currentSection)
     setTimeLeft(timing.sectionRemainingSeconds)
   }, [assessment])
 
-  // Timer based on wall-clock time, so it keeps moving while the tab/device is inactive.
+  // Timer based on local section start time; section changes only on user action or expiry
   useEffect(() => {
     if (!assessment?.started_at) return
 
     const tick = () => {
-      const timing = getAssessmentTiming({
-        sessionType: assessment.session_type,
-        currentSection: assessment.current_section,
-        startedAt: assessment.started_at,
-      })
+      const limit = ASSESSMENT_SECTION_LIMIT_SECONDS[currentSection] || 60 * 60
+      const startedAt = sectionStartedAtRef.current || assessment.started_at
+      const elapsed = startedAt
+        ? Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000))
+        : 0
+      const remaining = Math.max(0, limit - elapsed)
+      setTimeLeft(remaining)
 
-      setTimeLeft(timing.sectionRemainingSeconds)
-
-      if (timing.currentSection !== currentSection) {
-        setCurrentSection(timing.currentSection)
-        setCurrentIdx(0)
-        void syncSection(timing.currentSection, timing.currentSectionStartedAt)
-      }
-
-      if (timing.expired) {
-        void handleComplete()
+      if (remaining === 0 && !completingRef.current && !advancingRef.current) {
+        // Section time is up: unified sessions auto-advance to the next section;
+        // otherwise (or on the last section) finish the whole assessment.
+        const idx = SECTION_ORDER.indexOf(currentSection)
+        if (assessment.session_type === 'unified' && idx < SECTION_ORDER.length - 1) {
+          advancingRef.current = true
+          void handleSectionComplete().finally(() => { advancingRef.current = false })
+        } else {
+          void handleComplete()
+        }
       }
     }
 
@@ -262,7 +266,7 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
       if (timerRef.current) clearInterval(timerRef.current)
       timerRef.current = null
     }
-  }, [assessment?.current_section, assessment?.started_at, assessment?.session_type, currentSection, syncSection])
+  }, [assessment?.started_at, currentSection])
 
   // Reset question start time on navigation
   useEffect(() => {
@@ -307,28 +311,11 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
         payload.selectedPair = currentAnswer?.selectedPair || 'a'
       }
 
-      const res = await fetch(`/api/assessments/${id}/submit`, {
+      await fetchApi(`/api/assessments/${id}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      const json = await res.json()
-      if (!res.ok) {
-        if (res.status === 408) {
-          await handleComplete()
-        } else if (res.status === 409 && assessment?.started_at) {
-          const timing = getAssessmentTiming({
-            sessionType: assessment.session_type,
-            currentSection: assessment.current_section,
-            startedAt: assessment.started_at,
-          })
-          setCurrentSection(timing.currentSection)
-          setCurrentIdx(0)
-          setTimeLeft(timing.sectionRemainingSeconds)
-          void syncSection(timing.currentSection, timing.currentSectionStartedAt)
-        }
-        throw new Error(json.error || 'Failed to submit answer')
-      }
 
       setAnswer(currentQuestion.id, { durationSeconds, submitted: true })
 
@@ -358,6 +345,7 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
       setCurrentSection(nextSection)
       setCurrentIdx(0)
       setTimeLeft(ASSESSMENT_SECTION_LIMIT_SECONDS[nextSection] || null)
+      sectionStartedAtRef.current = nextStartedAt
       await syncSection(nextSection, nextStartedAt)
     } else {
       // All sections done
@@ -371,17 +359,12 @@ export default function AssessmentSessionClient({ id }: { id: string }) {
     setSubmitting(true)
     setIsFinishing(true)
     try {
-      const res = await fetch(`/api/assessments/${id}/complete`, {
+      await fetchApi(`/api/assessments/${id}/complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       })
-      const json = await res.json()
-      if (json.data) {
-        router.push(`/assessment/${id}/result`)
-      } else {
-        throw new Error(json.error || 'Failed to complete assessment')
-      }
+      router.push(`/assessment/${id}/result`)
     } catch (err) {
       console.error('Failed to complete assessment:', err)
       completingRef.current = false

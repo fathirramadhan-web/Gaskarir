@@ -11,11 +11,36 @@ export interface SpeechRecognitionHook {
   hasSupport: boolean
 }
 
+// Speech Recognition types
+interface SpeechRecognitionEvent {
+  results: SpeechRecognitionResultList
+}
+
+interface SpeechRecognitionErrorEvent {
+  error: string
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  onresult: ((event: SpeechRecognitionEvent) => void) | null
+  onstart: (() => void) | null
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+
+interface SpeechRecognitionConstructor {
+  new (): SpeechRecognitionInstance
+}
+
 // Ensure TypeScript knows about the Web Speech API
 declare global {
   interface Window {
-    SpeechRecognition: any;
-    webkitSpeechRecognition: any;
+    SpeechRecognition: SpeechRecognitionConstructor
+    webkitSpeechRecognition: SpeechRecognitionConstructor
   }
 }
 
@@ -24,7 +49,7 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
   const [isRecording, setIsRecording] = useState(false)
   const [hasSupport, setHasSupport] = useState(true)
 
-  const recognitionRef = useRef<any>(null)
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
   const accumulatedRef = useRef('')
   const transcriptRef = useRef('')
 
@@ -49,7 +74,7 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
     recognition.interimResults = true
     recognition.lang = lang
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechRecognitionEvent) => {
       let currentSessionTranscript = ''
       for (let i = 0; i < event.results.length; i++) {
         currentSessionTranscript += event.results[i][0].transcript
@@ -64,7 +89,7 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
       setIsRecording(true)
     }
 
-    recognition.onerror = (event: any) => {
+    recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
       const isCommonError = 
         event.error === 'not-allowed' || 
         event.error === 'no-speech' || 
@@ -97,8 +122,9 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
             try {
               recognition.start()
               internalIsActiveRef.current = true
-            } catch (e: any) {
-              if (e.name !== 'InvalidStateError') {
+            } catch (e: unknown) {
+              const error = e as { name?: string }
+              if (error.name !== 'InvalidStateError') {
                 console.warn("[Speech] Could not restart recognition automatically:", e)
                 setIsRecording(false)
               }
@@ -137,12 +163,13 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
       recognitionRef.current.start()
       // Note: we don't set setIsRecording(true) here, 
       // we wait for onstart to set it to ensure sync with engine
-    } catch (e: any) {
-      if (e.name === 'InvalidStateError') {
+    } catch (e: unknown) {
+      const error = e as { name?: string }
+      if (error.name === 'InvalidStateError') {
         // Already started, we can just sync the state
         setIsRecording(true)
         internalIsActiveRef.current = true
-      } else if (e.name !== 'NotAllowedError') {
+      } else if (error.name !== 'NotAllowedError') {
         console.error("Failed to start speech recognition:", e)
       }
     }

@@ -23,6 +23,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
     console.error('[API Error] Failed to reset password:', error)
-    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngereset password kamu, coba tap lagi nanti ya. ✌️' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal reset password, coba lagi.' }, { status: 500 })
   }
 }

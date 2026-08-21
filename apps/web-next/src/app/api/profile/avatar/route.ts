@@ -70,6 +70,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: profile })
   } catch (error: unknown) {
     console.error('[API Error] Failed to upload avatar:', error)
-    return NextResponse.json({ error: 'Yah, maaf banget kita gagal ngunggah foto profil kamu, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal upload foto profil, coba lagi.' }, { status: 500 })
   }
 }

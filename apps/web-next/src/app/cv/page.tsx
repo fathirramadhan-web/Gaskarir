@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { fetchApi } from '@/lib/fetch-api'
 import styles from './cv-setup.module.css'
 
 const ALLOWED_TYPES = [
@@ -17,21 +18,6 @@ const ALLOWED_TYPES = [
 const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg']
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
 const DEFAULT_ANALYZE_ERROR = 'Terjadi kesalahan saat menganalisis CV Anda.'
-
-async function getAnalyzeResponseMessage(res: Response) {
-  try {
-    const json = await res.json()
-    return {
-      message: json.error || DEFAULT_ANALYZE_ERROR,
-      data: json.data,
-    }
-  } catch {
-    return {
-      message: DEFAULT_ANALYZE_ERROR,
-      data: null,
-    }
-  }
-}
 
 export default function CVSetupPage() {
   const router = useRouter()
@@ -118,23 +104,13 @@ export default function CVSetupPage() {
         formData.append('jobDescription', jobDescription.trim())
       }
 
-      const res = await fetch('/api/cv/analyze', {
+      const data = await fetchApi<{ id: string }>('/api/cv/analyze', {
         method: 'POST',
         body: formData,
       })
 
-      const json = await getAnalyzeResponseMessage(res)
-      if (!res.ok) {
-        setErrorModal({
-          title: 'Belum Bisa Dianalisis',
-          message: json.message || 'Gagal menganalisis CV',
-        })
-        setAnalyzing(false)
-        return
-      }
-
-      if (json.data?.id) {
-        router.push(`/cv/analyze/${json.data.id}`)
+      if (data?.id) {
+        router.push(`/cv/analyze/${data.id}`)
       } else {
         setErrorModal({
           title: 'Belum Bisa Dianalisis',

@@ -7,6 +7,21 @@ import { LoadingResult } from '@/components/loading-result'
 import { useResult, useInterview } from '@/hooks/use-api'
 import styles from './result.module.css'
 
+interface FeedbackItem {
+  id?: string
+  title?: string | null
+  description?: string | null
+  category?: string | null
+  priority?: number | null
+}
+
+interface QuestionReview {
+  id?: string
+  question_text?: string | null
+  user_answer_summary?: string | null
+  example_answer?: string | null
+}
+
 
 
 const priorityColors = ['var(--color-error-container)', 'var(--color-secondary-container)', 'var(--color-tertiary-container)', 'var(--color-green)']
@@ -77,8 +92,12 @@ export default function InterviewResultPage() {
 
   // Skenario Kompatibilitas Mundur (Backward Compatibility)
   // Untuk hasil wawancara lama, contoh jawaban tersimpan di feedback_items dengan category 'example'
-  const legacyExamples = result.feedback_items?.filter((f: any) => f.category === 'example') || []
-  const mappedLegacyReviews = legacyExamples.map((ex: any) => {
+  const resultShape = (result ?? {}) as {
+    feedback_items?: FeedbackItem[]
+    question_reviews?: QuestionReview[]
+  }
+  const legacyExamples = resultShape.feedback_items?.filter((f) => f.category === 'example') || []
+  const mappedLegacyReviews = legacyExamples.map((ex) => {
     // Membongkar format string lama: "Ringkasan Jawaban Anda:\n{ans}\n\nContoh Jawaban Terbaik:\n{ex}"
     const parts = ex.description?.split('\n\nContoh Jawaban Terbaik:\n') || []
     const userSummary = parts[0]?.replace('Ringkasan Jawaban Anda:\n', '') || ''
@@ -88,13 +107,13 @@ export default function InterviewResultPage() {
       id: ex.id,
       question_text: ex.title,
       user_answer_summary: userSummary,
-      example_answer: aiExample
+      example_answer: aiExample,
     }
   })
 
   // Menggabungkan data baru dari database relasi (jika ada) ++ data legacy
-  const questionReviews = [...((result as any).question_reviews || []), ...mappedLegacyReviews]
-  const pureFeedback = result.feedback_items?.filter((f: any) => f.category !== 'example') || []
+  const questionReviews = [...(resultShape.question_reviews || []), ...mappedLegacyReviews]
+  const pureFeedback = resultShape.feedback_items?.filter((f) => f.category !== 'example') || []
 
   const getScoreColor = (score: number) => {
     if (score >= 80) return 'var(--color-green)'
@@ -225,7 +244,7 @@ export default function InterviewResultPage() {
               Review Pertanyaan Wawancara
             </h2>
             <div className={styles.exampleList}>
-              {questionReviews.map((review: any, i: number) => (
+              {questionReviews.map((review: QuestionReview, i: number) => (
                 <div key={review.id} className={styles.exampleCard}>
                   <div className={styles.exampleHeader}>
                     <div className={styles.exampleNumber}>Q{i + 1}</div>
@@ -253,7 +272,7 @@ export default function InterviewResultPage() {
           Saran Peningkatan Khusus
         </h2>
         <div className={styles.feedbackList}>
-          {pureFeedback.map((fb: any, i: number) => (
+          {pureFeedback.map((fb: FeedbackItem, i: number) => (
             <div key={fb.id} className={styles.feedbackCard}>
               <div className={styles.feedbackPriority} style={{ background: priorityColors[i % priorityColors.length] }}>
                 {fb.priority}

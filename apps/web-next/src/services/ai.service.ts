@@ -1,21 +1,11 @@
-import OpenAI from 'openai'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
+import { getCached, setCache, buildCacheKey, TTL } from '@/lib/ai-cache'
+import { ai, AI_MODEL } from '@/lib/ai-client'
 
-// Initialize OpenAI client pointing to OpenRouter
-const apiKey = process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY
+// Initialize OpenAI client pointing to OpenRouter (branding: GasKarir)
+// Reuse unified client from @/lib/ai-client; local alias for compat
 
-const ai = apiKey 
-  ? new OpenAI({
-      apiKey: apiKey,
-      baseURL: 'https://openrouter.ai/api/v1',
-      defaultHeaders: {
-        'HTTP-Referer': 'https://gaskarir.ai',
-        'X-Title': 'GasKarir',
-      }
-    })
-  : null
-
-const MODEL = process.env.AI_MODEL || 'google/gemini-2.5-flash-lite'
+const MODEL = AI_MODEL
 
 // Types
 interface GeneratedQuestion {
@@ -55,16 +45,32 @@ export async function generateInterviewQuestions(opts: {
   resumeText?: string
   questionCount: number
   interviewType: string
+  interviewStyle?: 'santai' | 'profesional' | 'teknis'
   language?: 'id' | 'en'
 }): Promise<GeneratedQuestion[]> {
   const lang = opts.language || 'id';
-  
+
+  // Gaya wawancara: santai = latihan ringan, profesional = simulasi formal, teknis = deep-dive
+  const styleAdviserEn =
+    opts.interviewStyle === 'santai'
+      ? `- STYLE (Latihan Santai): Keep the tone light, friendly, and encouraging — like a friendly practice chat. Questions should feel easy to answer, low-pressure, and help the candidate build confidence. Avoid intimidating phrasing.`
+      : opts.interviewStyle === 'teknis'
+      ? `- STYLE (Tantangan Teknis): Push the candidate with challenging, in-depth questions about real scenarios, trade-offs, and problem solving specific to the role. It is fine to be demanding — simulate a tough technical panel.`
+      : `- STYLE (Simulasi Profesional): Maintain a formal, structured, realistic job-interview tone — like an actual hiring interview at a serious company.`;
+  const styleAdviserId =
+    opts.interviewStyle === 'santai'
+      ? `- GAYA (Latihan Santai): Gunakan nada ringan, ramah, dan suportif seperti obrolan latihan santai. Pertanyaan terasa mudah dijawab, tidak menekan, dan membantu kandidat membangun rasa percaya diri. Hindari kalimat yang mengintimidasi.`
+      : opts.interviewStyle === 'teknis'
+      ? `- GAYA (Tantangan Teknis): Uji kandidat dengan pertanyaan menantang dan mendalam tentang skenario nyata, trade-off, dan pemecahan masalah yang spesifik untuk perannya. Boleh bersikap tegas — simulasikan panel teknis yang ketat.`
+      : `- GAYA (Simulasi Profesional): Jaga nada formal, terstruktur, dan realistis seperti wawancara kerja sungguhan di perusahaan serius.`;
+
   const systemInstruction = lang === 'en' 
     ? `You are a professional HR manager and experienced interviewer.
 Your task is to generate realistic and relevant interview questions based on the candidate's position, industry, and seniority level.
 
 Rules:
 - Use natural and professional English.
+${styleAdviserEn}
 ${opts.interviewType === 'behavioral' ?
 `- **CRITICAL**: Make ALL questions extremely simple and conversational.
 - MUST focus on fundamental introductory HR topics, AND use highly natural, CREATIVE, and VARIED phrasing every time (never repeat the exact same questions). Pick randomly from these topics to ensure variety:
@@ -75,10 +81,20 @@ ${opts.interviewType === 'behavioral' ?
   5. Teamwork and Collaboration
   6. Adaptability and Problem Solving
   7. Career Goals and Aspirations
+  8. Salary Expectations and Benefits
+  9. Availability and Starting Date
+  10. Reasons for Leaving Previous Job
+  11. Knowledge about the Company (research)
+  12. Handling Criticism and Feedback
+  13. Failures and Lessons Learned
+  14. Work Style and Environment Preference (remote/onsite/hybrid)
+  15. Time Management and Prioritization
+  16. Long-term Commitment (retention plan)
 - The key is VERY BASIC questions only. IMPORTANT: DO NOT include conversational greetings like "Hello" or "Hi" in the questions, as greetings are handled separately by the system. STRICTLY FORBIDDEN to ask any technical questions.`
 :
 `- Questions should encourage the STAR (Situation, Task, Action, Result) method.
 - Mix behavioral, situational, and technical questions according to the interview type.
+- PRIMARY FOCUS is technical competence, work experience, and problem solving. HOWEVER, it is also natural for a user interviewer (manager/team) to ask some of the same behavioral topics as HR — e.g., teamwork, handling conflict/stress, failures, time management, or motivation — framed within the context of technical team work.
 - Questions must be specific to the industry and role.
 - CRITICAL: Ensure questions are highly unique, diverse, and unpredictable each time they are generated.`
 }
@@ -90,21 +106,32 @@ Tugas Anda adalah menghasilkan pertanyaan wawancara yang realistis dan relevan b
 
 Aturan:
 - Gunakan Bahasa Indonesia baku/formal yang profesional dan sopan. Gunakan sapaan 'Anda', BUKAN 'kamu'.
+${styleAdviserId}
 ${opts.interviewType === 'behavioral' ?
 `- **KRITIKAL**: Buat SEMUA pertanyaan menjadi jelas dan terstruktur.
 - JANGAN gunakan format kompleks atau metode STAR.
 - WAJIB berikan pertanyaan tentang topik fundamental HR, DAN gunakan variasi kalimat yang sangat natural, KREATIF, dan BEDA-BEDA setiap waktu (jangan pernah mengulang kalimat yang itu-itu saja). Pilih secara acak dari topik berikut untuk memastikan variasi:
-  1. Perkenalan Diri / Latar Belakang
-  2. Kelebihan dan Kekurangan
-  3. Motivasi & Ekspektasi
-  4. Penanganan Konflik atau Stres
-  5. Kerja Sama Tim dan Kolaborasi
-  6. Adaptabilitas dan Pemecahan Masalah
-  7. Tujuan Karier dan Aspirasi
-- HANYA TANYAKAN HAL-HAL DASAR HR. PENTING: JANGAN PERNAH menambahkan basa-basi sapaan seperti "Halo" atau "Selamat pagi" di dalam pertanyaan karena sapaan sudah ditangani oleh sistem terpisah. DILARANG KERAS menanyakan hal teknis pekerjaan.`
+  |  1. Perkenalan Diri / Latar Belakang
+    2. Kelebihan dan Kekurangan
+    3. Motivasi & Ekspektasi
+    4. Penanganan Konflik atau Stres
+    5. Kerja Sama Tim dan Kolaborasi
+    6. Adaptabilitas dan Pemecahan Masalah
+    7. Tujuan Karier dan Aspirasi
+    8. Ekspektasi Gaji dan Benefit
+    9. Ketersediaan Waktu Mulai Bekerja
+    10. Alasan Meninggalkan Pekerjaan Sebelumnya
+    11. Pengetahuan tentang Perusahaan (riset perusahaan)
+    12. Menerima Kritik dan Feedback
+    13. Kegagalan dan Pelajaran yang Diambil
+    14. Gaya Kerja dan Preferensi Lingkungan (remote/onsite/hybrid)
+    15. Manajemen Waktu dan Prioritas
+    16. Komitmen Jangka Panjang (rencana bertahan)
+  - HANYA TANYAKAN HAL-HAL DASAR HR. PENTING: JANGAN PERNAH menambahkan basa-basi sapaan seperti "Halo" atau "Selamat pagi" di dalam pertanyaan karena sapaan sudah ditangani oleh sistem terpisah. DILARANG KERAS menanyakan hal teknis pekerjaan.`
 :
 `- Pertanyaan harus menggunakan format yang mendorong jawaban metode STAR (Situation, Task, Action, Result).
 - Campurkan pertanyaan behavioral, situational, dan teknis sesuai tipe wawancara.
+- FOKUS UTAMA adalah kompetensi teknis, pengalaman kerja, dan problem solving. NAMUN pewawancara user (atasan/tim) juga WAJAR menanyakan beberapa topik behavioral yang sama dengan HR — misalnya teamwork, penanganan konflik/stres, kegagalan, manajemen waktu, atau motivasi — dengan sudut pandang konteks kerja tim teknis.
 - Pertanyaan harus spesifik untuk industri dan peran yang diberikan.
 - KRITIKAL: Pastikan pertanyaan sangat unik, beragam, dan tidak dapat diprediksi (sangat variatif) setiap kali di-generate.`
 }
@@ -344,6 +371,7 @@ export async function generateAnswerFeedback(opts: {
   language?: 'id' | 'en'
   generateNextQuestion?: boolean
   interviewType?: string
+  interviewStyle?: 'santai' | 'profesional' | 'teknis'
   resumeText?: string
   previousQuestions?: string[]
 }): Promise<AnswerFeedback> {
@@ -370,8 +398,23 @@ export async function generateAnswerFeedback(opts: {
   
   const pronounAdviserId = "Gunakan bahasa Indonesia baku/formal dan profesional (Gunakan sapaan 'Anda', BUKAN 'kamu')."
 
-  const feedbackRulesId = `1. Berikan respon apresiasi yang natural, profesional, singkat, dan sopan (contoh: "Baik.", "Mengerti.", "Menarik.").
-2. JIKA jawaban kurang baik, JANGAN PERNAH menggunakan kalimat kaku/robotik seperti "Jawaban kurang jelas" atau "Jawaban kurang lengkap". Berikan respon yang lebih humanis, netral, dan suportif (contoh: "Baik, tidak masalah.", "Saya memahami maksud Anda.", "Oke, mari kita lanjutkan.").`
+  const styleFeedbackEn =
+    opts.interviewStyle === 'santai'
+      ? `Keep feedback light, warm, and encouraging — like a friendly coach. Add supportive phrases (e.g., "Nice one!", "Good effort — I liked that.").`
+      : opts.interviewStyle === 'teknis'
+      ? `Keep feedback concise, sharp, and focused on substance — like a strict technical panel. Acknowledge briefly, then move on; avoid extra praise.`
+      : `Keep feedback professional, polite, and measured — like a real hiring interview; acknowledge positively but stay formal.`;
+
+  const styleFeedbackId =
+    opts.interviewStyle === 'santai'
+      ? `Jaga nada feedback tetap ringan, hangat, dan menyemangati seperti pelatih yang ramah. Boleh tambah apresiasi ringan (contoh: "Bagus sekali.", "Keren, saya suka jawabannya.").`
+      : opts.interviewStyle === 'teknis'
+      ? `Jaga nada feedback tetap singkat, tajam, dan fokus pada substansi seperti panel teknis yang tegas. Apresiasi sebentar lalu lanjut; jangan berlebihan memberi pujian.`
+      : `Jaga nada feedback tetap profesional, sopan, dan terukur seperti wawancara kerja sungguhan; akui secara positif tapi tetap formal.`;
+
+  const feedbackRulesId = `1. Berikan respon apresiasi yang natural, hangat, dan sopan seperti pewawancara manusia sungguhan (contoh: "Baik, saya catat ya.", "Menarik, terima kasih sudah berbagi.", "Hmm, poin yang bagus.").
+2. JIKA jawaban kurang baik, JANGAN PERNAH menggunakan kalimat kaku/robotik seperti "Jawaban kurang jelas" atau "Jawaban kurang lengkap". Berikan respon yang lebih humanis, netral, dan suportif (contoh: "Baik, tidak masalah, kita lanjut ya.", "Saya paham maksud Anda.", "Oke, mari kita eksplor hal lain.").
+3. ${styleFeedbackId}`
 
   const nextQuestionAdviserEn = opts.interviewType === 'technical'
     ? `4. ALSO, formulate the next technical interview question based on the candidate's response to dig deeper into their technical skills or experience.`
@@ -385,19 +428,20 @@ export async function generateAnswerFeedback(opts: {
     ? `You are a ${personaLabelEn} giving very brief feedback after an answer.
 Rules:
 1. EXTREMELY SHORT. MAXIMUM 1 SENTENCE (max 15 words) for the comment.
-2. Give a quick positive acknowledgement, then YOU MUST end your comment with a hanging transition word like "Moving on,", "Next,", or "Now," so it seamlessly connects to the next question.
+2. Give a quick positive acknowledgement, then YOU MUST end your comment with a hanging transition word like "Moving on," "Next," or "Now," so it seamlessly connects to the next question.
 3. Example comment: "Great example. Next," or "I understand. Now,"
-4. MUST RESPOND ENTIRELY IN ENGLISH.
+4. ${styleFeedbackEn}
+5. MUST RESPOND ENTIRELY IN ENGLISH.
 ${opts.generateNextQuestion ? nextQuestionAdviserEn : ''}
 ${opts.generateNextQuestion ? `5. The next question MUST be relevant to the current question, the candidate's answer, and the target position. Do not introduce skills, projects, or experience that are not present in the candidate answer or candidate context.` : ''}
 ${opts.generateNextQuestion ? `6. Do NOT repeat or paraphrase questions that have already been asked. Choose a different topic angle, competency, project, or evidence area each time.` : ''}
 ${opts.generateNextQuestion && opts.resumeText ? `7. CRITICAL: Prioritize and formulate the next question by directly referencing specific experiences, skills, or projects mentioned in this candidate context:\n${opts.resumeText}` : ''}`
-    : `Anda adalah ${personaLabelId}.
+    : `Anda adalah ${personaLabelId} yang ramah dan mudah diajak bicara.
 Aturan MUTLAK untuk memberikan feedback jawaban (comment):
 ${feedbackRulesId}
 3. JANGAN gunakan kata-kata transisi yang menggantung seperti "nah" atau "lalu".
-4. SANGAT SINGKAT. MAKSIMAL 1 KALIMAT PENDEK untuk comment.
-5. Contoh respon yang benar: "Baik." atau "Oke, menarik." atau "Tidak masalah, mari kita beralih ke hal lain."
+4. SINGKAT tapi HIDUP. MAKSIMAL 1-2 KALIMAT PENDEK untuk comment. Boleh tambah kata sapaan natural seperti "ya", "oke", "baik sekali" agar terdengar seperti percakapan nyata, tetap sopan.
+5. Contoh respon yang benar: "Wah, pengalaman yang bagus. Terima kasih." atau "Oke, saya mengerti maksudnya." atau "Tidak masalah, nanti kita dalami lagi ya."
 ${opts.generateNextQuestion ? nextQuestionAdviserId : ''}
 ${opts.generateNextQuestion ? `\n7. Pertanyaan selanjutnya WAJIB nyambung dengan pertanyaan saat ini, jawaban kandidat, dan posisi yang dilamar. Jangan menyebut skill, proyek, atau pengalaman yang tidak muncul di jawaban kandidat atau konteks kandidat.` : ''}
 ${opts.generateNextQuestion ? `\n8. DILARANG mengulang atau memparafrase pertanyaan yang sudah ditanyakan. Ambil sudut topik, kompetensi, proyek, atau bukti pengalaman yang berbeda setiap kali.` : ''}
@@ -481,6 +525,193 @@ interface JobAnalysis {
   skills: string[]
 }
 
+const JOB_ANALYSIS_SCHEMA = {
+  name: 'job_analysis',
+  schema: {
+    type: 'object',
+    properties: {
+      jobTitle: { type: 'string' },
+      companyName: { type: 'string' },
+      industry: { type: 'string' },
+      jobDescription: { type: 'string' },
+      requirements: { type: 'array', items: { type: 'string' } },
+      responsibilities: { type: 'array', items: { type: 'string' } },
+      location: { type: 'string' },
+      jobType: { type: 'string', enum: ['full_time', 'part_time', 'contract', 'internship', 'freelance'] },
+      skills: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['jobTitle', 'companyName', 'industry', 'jobDescription', 'requirements', 'responsibilities', 'location', 'jobType', 'skills'],
+    additionalProperties: false,
+  },
+}
+
+function stripJsonMarkdown(content: string) {
+  return content
+    .replace(/^```(?:json)?/i, '')
+    .replace(/```$/i, '')
+    .trim()
+}
+
+function parseJobAnalysisJson(content: string): JobAnalysis {
+  const cleaned = stripJsonMarkdown(content)
+  const direct = JSON.parse(cleaned)
+  return direct as JobAnalysis
+}
+
+function cleanJobValue(value: string) {
+  const trimmed = value
+    .replace(/^[\s\-*•]+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const bracketed = trimmed.match(/^\[([^\]]+)\]$/)
+  return bracketed?.[1]?.trim() || trimmed
+}
+
+function isTemplatePlaceholder(value: string) {
+  return /^(judul posisi|nama perusahaan|kota|tipe pekerjaan|deskripsi singkat perusahaan dan posisi|requirement \d+|tanggung jawab \d+)$/i.test(
+    cleanJobValue(value)
+  )
+}
+
+function getPlainJobLines(text: string) {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(cleanJobValue)
+    .filter(line => line && !isTemplatePlaceholder(line))
+}
+
+function getSectionLines(lines: string[], headings: string[]) {
+  const values: string[] = []
+  let active = false
+
+  for (const line of lines) {
+    const normalized = line.toLowerCase().replace(/:$/, '')
+    const isHeading = headings.includes(normalized)
+    const isOtherHeading = /^(deskripsi|description|requirements?|kualifikasi|qualifications?|responsibilities|tanggung jawab|skills?|keahlian|lokasi|location)$/i.test(normalized)
+
+    if (isHeading) {
+      active = true
+      continue
+    }
+
+    if (active && isOtherHeading) {
+      active = false
+      continue
+    }
+
+    if (active && line) values.push(line)
+  }
+
+  return values
+}
+
+function inferJobTitleAndCompany(lines: string[]) {
+  let jobTitle = ''
+  let companyName = ''
+
+  for (const line of lines) {
+    const bracketPair = line.match(/^\[([^\]]+)\]\s*[-–—]\s*\[([^\]]+)\]$/)
+    if (bracketPair?.[1] && bracketPair?.[2] && !isTemplatePlaceholder(bracketPair[1]) && !isTemplatePlaceholder(bracketPair[2])) {
+      return { jobTitle: cleanJobValue(bracketPair[1]), companyName: cleanJobValue(bracketPair[2]) }
+    }
+
+    const labeledTitle = line.match(/^(?:posisi|jabatan|job\s*title|role|lowongan)\s*[:\-]\s*(.+)$/i)
+    if (labeledTitle?.[1] && !isTemplatePlaceholder(labeledTitle[1])) {
+      jobTitle = cleanJobValue(labeledTitle[1])
+    }
+
+    const labeledCompany = line.match(/^(?:perusahaan|company|nama\s*perusahaan)\s*[:\-]\s*(.+)$/i)
+    if (labeledCompany?.[1] && !isTemplatePlaceholder(labeledCompany[1])) {
+      companyName = cleanJobValue(labeledCompany[1])
+    }
+  }
+
+  if (!jobTitle || !companyName) {
+    const splitLine = lines.find(line => /\s[-–—|]\s/.test(line) && line.length <= 140)
+    if (splitLine) {
+      const [left, ...right] = splitLine.split(/\s[-–—|]\s/)
+      if (!jobTitle && left && !isTemplatePlaceholder(left)) jobTitle = cleanJobValue(left)
+      if (!companyName && right.length > 0) companyName = cleanJobValue(right.join(' - '))
+    }
+  }
+
+  if (!jobTitle) {
+    const firstTitleLikeLine = lines.find(line => {
+      if (line.includes(':')) return false
+      if (line.length < 3 || line.length > 90) return false
+      return !/^(deskripsi|description|requirements?|responsibilities|skills?|lokasi|location)$/i.test(line)
+    })
+    jobTitle = firstTitleLikeLine || 'Posisi dari Foto'
+  }
+
+  return { jobTitle, companyName: companyName || 'Unknown' }
+}
+
+function inferLocation(lines: string[]) {
+  const locationLine = lines.find(line => /^(lokasi|location|penempatan)\s*:/i.test(line))
+  if (!locationLine) return 'Unknown'
+  return cleanJobValue(locationLine.replace(/^(lokasi|location|penempatan)\s*:/i, '').split(',')[0] || 'Unknown')
+}
+
+function inferJobType(text: string) {
+  const value = text.toLowerCase()
+  if (/(part[-\s]?time|paruh waktu)/.test(value)) return 'part_time'
+  if (/(contract|kontrak)/.test(value)) return 'contract'
+  if (/(internship|magang|intern\b)/.test(value)) return 'internship'
+  if (/(freelance|lepas)/.test(value)) return 'freelance'
+  return 'full_time'
+}
+
+function inferIndustry(text: string) {
+  const value = text.toLowerCase()
+  if (/(frontend|backend|software|developer|programmer|it|data|react|node|next\.js|digital)/.test(value)) return 'technology'
+  if (/(finance|bank|accounting|insurance|akuntansi|keuangan)/.test(value)) return 'finance'
+  if (/(hospital|clinic|health|medical|dokter|perawat)/.test(value)) return 'healthcare'
+  if (/(school|teacher|education|guru|pendidikan)/.test(value)) return 'education'
+  if (/(design|creative|content|media|video|brand)/.test(value)) return 'creative'
+  if (/(legal|law|hukum)/.test(value)) return 'legal'
+  if (/(engineer|manufacturing|construction|pabrik|civil)/.test(value)) return 'engineering'
+  if (/(marketing|sales|account executive|growth|campaign)/.test(value)) return 'marketing'
+  if (/(hotel|restaurant|tourism|hospitality|f&b)/.test(value)) return 'hospitality'
+  return 'other'
+}
+
+function inferSkills(text: string) {
+  const knownSkills = [
+    'React', 'Next.js', 'JavaScript', 'TypeScript', 'Node.js', 'HTML', 'CSS',
+    'Tailwind', 'PHP', 'Laravel', 'Python', 'Java', 'SQL', 'Excel', 'Figma',
+    'UI/UX', 'Git', 'API', 'Communication', 'Leadership', 'Problem Solving',
+  ]
+  const lower = text.toLowerCase()
+  const matched = knownSkills.filter(skill => lower.includes(skill.toLowerCase()))
+  return matched.length > 0 ? matched : ['Komunikasi', 'Problem Solving']
+}
+
+function buildFallbackJobAnalysis(text: string, hasImage: boolean): JobAnalysis {
+  const source = text.replace(/^file attached:\s*/i, '').trim()
+  const lines = getPlainJobLines(source)
+  const { jobTitle, companyName } = inferJobTitleAndCompany(lines)
+  const requirements = getSectionLines(lines, ['requirements', 'requirement', 'kualifikasi', 'qualification', 'qualifications'])
+  const responsibilities = getSectionLines(lines, ['responsibilities', 'responsibility', 'tanggung jawab'])
+  const descriptionLines = getSectionLines(lines, ['deskripsi', 'description'])
+  const description = descriptionLines.join(' ').trim()
+    || lines.filter(line => !/^(lokasi|location|requirements?|responsibilities|skills?)\s*:?/i.test(line)).slice(0, 3).join(' ')
+    || (hasImage ? 'Foto lowongan berhasil diunggah, tetapi teks detailnya belum bisa diekstrak otomatis.' : 'Detail lowongan belum lengkap.')
+
+  return {
+    jobTitle,
+    companyName,
+    industry: inferIndustry(source),
+    jobDescription: description,
+    requirements: requirements.length > 0 ? requirements : ['Kualifikasi belum terdeteksi jelas dari input lowongan.'],
+    responsibilities: responsibilities.length > 0 ? responsibilities : ['Tanggung jawab belum terdeteksi jelas dari input lowongan.'],
+    location: inferLocation(lines),
+    jobType: inferJobType(source),
+    skills: inferSkills(source),
+  }
+}
+
 export async function analyzeJobDescription(
   text: string,
   image?: { inlineData: { data: string; mimeType: string } }
@@ -489,13 +720,17 @@ export async function analyzeJobDescription(
 Tugas kamu adalah menganalisis input lowongan kerja (bisa berupa teks atau gambar/screenshot) dan mengekstrak informasi terstruktur.
 
 Aturan:
+- Jika input berupa gambar/screenshot, lakukan OCR penuh terlebih dahulu. Jangan hanya ambil nama perusahaan.
 - Bersihkan judul pekerjaan agar profesional
 - Identifikasi nama perusahaan dengan benar
+- Jangan pernah mengisi jobTitle dengan nama perusahaan. jobTitle harus nama posisi/role, misalnya "Frontend Developer", "Account Executive", atau "HR Intern".
 - Kategorikan ke industri yang paling relevan (technology, finance, healthcare, education, creative, legal, engineering, marketing, hospitality, other)
-- Buat deskripsi pekerjaan yang ringkas dan padat
+- Buat deskripsi pekerjaan yang ringkas dan padat dari isi lowongan, bukan dari nama perusahaan saja
 - Ekstrak daftar requirements (kualifikasi) dan responsibilities (tanggung jawab) secara terpisah
 - Identifikasi lokasi dan tipe pekerjaan (full_time, part_time, contract, internship, freelance). JANGAN masukkan provinsi ke dalam tipe pekerjaan.
-- Ekstrak keahlian teknis (hard skills) dan soft skills yang spesifik dari persyaratan lowongan secara mendalam. Baru jika tidak ada sama sekali gunakan keahlian umum.`
+- Ekstrak keahlian teknis (hard skills) dan soft skills yang spesifik dari persyaratan lowongan secara mendalam. Baru jika tidak ada sama sekali gunakan keahlian umum.
+- Jika input memakai template seperti [JUDUL POSISI] atau [NAMA PERUSAHAAN], anggap itu placeholder dan jangan salin placeholder ke hasil.
+- Jika ada banyak informasi, pertahankan detail penting seperti kualifikasi, tanggung jawab, lokasi, tipe kerja, tools, dan skill.`
 
   const prompt = `Analisis input lowongan kerja berikut dan ekstrak informasi penting dalam format JSON:
 
@@ -525,39 +760,38 @@ ${text}`
       messages.push({ role: 'user', content: prompt })
     }
 
-    const response = await ai.chat.completions.create({
-      model: MODEL,
-      messages,
-      response_format: {
-        type: 'json_schema',
-        json_schema: {
-          name: 'job_analysis',
-          schema: {
-            type: 'object',
-            properties: {
-              jobTitle: { type: 'string' },
-              companyName: { type: 'string' },
-              industry: { type: 'string' },
-              jobDescription: { type: 'string' },
-              requirements: { type: 'array', items: { type: 'string' } },
-              responsibilities: { type: 'array', items: { type: 'string' } },
-              location: { type: 'string' },
-              jobType: { type: 'string', enum: ['full_time', 'part_time', 'contract', 'internship', 'freelance'] },
-              skills: { type: 'array', items: { type: 'string' } }
-            },
-            required: ['jobTitle', 'companyName', 'industry', 'jobDescription', 'requirements', 'responsibilities', 'location', 'jobType', 'skills'],
-            additionalProperties: false
-          }
-        }
-      },
-      temperature: 0.3,
-    })
+    let response
+
+    try {
+      response = await ai.chat.completions.create({
+        model: MODEL,
+        messages,
+        response_format: {
+          type: 'json_schema',
+          json_schema: JOB_ANALYSIS_SCHEMA,
+        },
+        temperature: 0.3,
+      })
+    } catch (structuredError) {
+      console.warn('[AI] Structured job analysis failed, retrying plain JSON:', structuredError)
+      response = await ai.chat.completions.create({
+        model: MODEL,
+        messages: [
+          ...messages,
+          {
+            role: 'user',
+            content: 'Return ONLY valid JSON with keys: jobTitle, companyName, industry, jobDescription, requirements, responsibilities, location, jobType, skills. No markdown.',
+          },
+        ],
+        temperature: 0.3,
+      })
+    }
 
     const content = response.choices[0]?.message?.content || '{}'
-    return JSON.parse(content)
+    return parseJobAnalysisJson(content)
   } catch (error) {
     console.error('[AI] Failed to analyze job description:', error)
-    throw error
+    return buildFallbackJobAnalysis(text, !!image)
   }
 }
 
@@ -1124,7 +1358,7 @@ KEMBALIKAN OUTPUT DALAM FORMAT JSON SEPERTI BERIKUT:
 }
 
 // ─── CV: ATS Analysis ───────────────────────────────────────────────────────
-export async function analyzeCVForATS(cvText: string, jobDescription?: string): Promise<{
+export async function analyzeCVForATS(cvText: string, jobDescription?: string, userId?: string): Promise<{
   atsScore: number
   keywordScore: number
   formatScore: number
@@ -1146,6 +1380,11 @@ Evaluasi berdasarkan:
 7. missingKeywords: Keywords penting yang belum ada
 
 ${jobDescription ? `Job Description untuk referensi keyword matching:\n${jobDescription}` : 'Evaluasi secara umum tanpa job description spesifik.'}`
+
+  // Check cache (use full text hash to avoid cross-user collisions)
+  const cacheKey = buildCacheKey('cv-ats', { cvText, jobDescription }, userId)
+  const cached = getCached<ReturnType<typeof analyzeCVForATS> extends Promise<infer R> ? R : never>(cacheKey)
+  if (cached) return cached
 
   try {
     if (!ai) throw new Error('AI Provider not configured')
@@ -1193,7 +1432,9 @@ ${jobDescription ? `Job Description untuk referensi keyword matching:\n${jobDesc
     })
 
     const content = response.choices[0]?.message?.content || '{}'
-    return JSON.parse(content)
+    const result = JSON.parse(content)
+    setCache(cacheKey, result, TTL.CV_ANALYSIS)
+    return result
   } catch (error) {
     console.error('[AI] Failed to analyze CV:', error)
     throw error
@@ -1202,25 +1443,54 @@ ${jobDescription ? `Job Description untuk referensi keyword matching:\n${jobDesc
 
 // ─── CV: Generate Section Content ───────────────────────────────────────────
 export async function generateCVSectionContent(opts: {
-  section: 'summary' | 'experience' | 'skills' | 'projects'
+  section:
+    | 'summary'
+    | 'experience'
+    | 'skills'
+    | 'projects'
+    | 'education_description'
+    | 'experience_description'
+    | 'organization_description'
   context: string
   language?: 'id' | 'en'
 }): Promise<string> {
   const lang = opts.language || 'id'
+  const sectionLabel = {
+    summary: lang === 'en' ? 'professional summary' : 'ringkasan profesional',
+    experience: lang === 'en' ? 'work experience' : 'pengalaman kerja',
+    skills: lang === 'en' ? 'skills' : 'keahlian',
+    projects: lang === 'en' ? 'projects' : 'proyek',
+    education_description: lang === 'en' ? 'education description' : 'deskripsi pendidikan',
+    experience_description: lang === 'en' ? 'work experience description' : 'deskripsi pengalaman kerja',
+    organization_description: lang === 'en' ? 'organization experience description' : 'deskripsi pengalaman organisasi',
+  }[opts.section]
+  const formatInstruction = opts.section === 'summary'
+    ? lang === 'en'
+      ? 'Write one tight paragraph of 2-3 sentences.'
+      : 'Tulis satu paragraf padat berisi 2-3 kalimat.'
+    : lang === 'en'
+      ? 'Write 2-3 concise CV lines separated by newlines. Do not use bullet symbols.'
+      : 'Tulis 2-3 baris CV yang ringkas, dipisahkan dengan baris baru. Jangan gunakan simbol bullet.'
 
   const systemInstruction = lang === 'en'
-    ? `You are a professional resume writer. Generate polished, ATS-friendly content for the "${opts.section}" section of a CV.
+    ? `You are a professional resume writer. Generate polished, ATS-friendly content for the "${sectionLabel}" section of a CV.
 Rules:
-- Be concise and impactful
-- Use action verbs
-- Include quantifiable achievements where possible
-- Return ONLY the content text, no formatting markup`
-    : `Anda adalah penulis CV profesional. Buat konten yang dipoles dan ATS-friendly untuk bagian "${opts.section}" dari CV.
+- Prioritize the focusedInput field, then use currentCv only for supporting context.
+- Keep the content tightly aligned with the provided candidate, role, education, experience, organization, skills, and achievements.
+- Do not invent companies, tools, technologies, dates, numbers, metrics, job duties, awards, or responsibilities that are not present in the context.
+- If the context is thin, write a realistic but neutral version based only on the role and known fields.
+- Use action verbs and ATS-friendly wording.
+- ${formatInstruction}
+- Return ONLY the content text, no labels, no explanations, no markdown.`
+    : `Anda adalah penulis CV profesional. Buat konten yang dipoles dan ATS-friendly untuk bagian "${sectionLabel}" dari CV.
 Aturan:
-- Singkat dan berdampak
-- Gunakan kata kerja aksi
-- Sertakan pencapaian yang terukur jika memungkinkan
-- Kembalikan HANYA teks konten, tanpa markup format`
+- Utamakan field focusedInput, lalu gunakan currentCv hanya sebagai konteks pendukung.
+- Buat konten yang sangat sesuai dengan kandidat, role, pendidikan, pengalaman, organisasi, skill, dan pencapaian yang tersedia.
+- Jangan mengarang perusahaan, tools, teknologi, tanggal, angka, metrik, tugas kerja, penghargaan, atau tanggung jawab yang tidak ada di konteks.
+- Jika konteks masih tipis, tulis versi yang realistis tetapi netral berdasarkan role dan field yang diketahui saja.
+- Gunakan kata kerja aksi dan wording yang ATS-friendly.
+- ${formatInstruction}
+- Kembalikan HANYA teks konten, tanpa label, tanpa penjelasan, tanpa markdown.`
 
   try {
     if (!ai) throw new Error('AI Provider not configured')
@@ -1229,9 +1499,9 @@ Aturan:
       model: MODEL,
       messages: [
         { role: 'system', content: systemInstruction },
-        { role: 'user', content: `Generate content for ${opts.section}.\nContext: ${opts.context}` }
+        { role: 'user', content: `Generate content for ${sectionLabel}.\nContext: ${opts.context}` }
       ],
-      temperature: 0.7,
+      temperature: 0.25,
       max_tokens: 500,
     })
 
@@ -1243,7 +1513,7 @@ Aturan:
 }
 
 // ─── JOB: Calculate Match Score ─────────────────────────────────────────────
-export async function calculateJobMatchScore(cvText: string, jobDescription: string): Promise<{
+export async function calculateJobMatchScore(cvText: string, jobDescription: string, userId?: string): Promise<{
   overallMatch: number
   skillsMatch: number
   experienceMatch: number
@@ -1261,6 +1531,11 @@ Berikan skor (0-100) untuk:
 - educationMatch: Kecocokan pendidikan
 - matchedSkills: Daftar skill yang cocok
 - missingSkills: Daftar skill yang kurang`
+
+  // Check cache (use full text hash to avoid cross-user collisions)
+  const matchCacheKey = buildCacheKey('job-match', { cvText, jobDescription }, userId)
+  const matchCached = getCached<ReturnType<typeof calculateJobMatchScore> extends Promise<infer R> ? R : never>(matchCacheKey)
+  if (matchCached) return matchCached
 
   try {
     if (!ai) throw new Error('AI Provider not configured')
@@ -1294,7 +1569,9 @@ Berikan skor (0-100) untuk:
     })
 
     const content = response.choices[0]?.message?.content || '{}'
-    return JSON.parse(content)
+    const matchResult = JSON.parse(content)
+    setCache(matchCacheKey, matchResult, TTL.JOB_MATCH)
+    return matchResult
   } catch (error) {
     console.error('[AI] Failed to calculate job match:', error)
     return { overallMatch: 0, skillsMatch: 0, experienceMatch: 0, educationMatch: 0, matchedSkills: [], missingSkills: [] }
@@ -1366,6 +1643,43 @@ Tolong berikan HANYA contoh jawaban terbaik untuk pertanyaan ini tanpa tambahan 
     return response.choices[0]?.message?.content?.trim() || 'Maaf, gagal menghasilkan contoh jawaban.'
   } catch (error) {
     console.error('[AI] Failed to generate example answer:', error)
+    throw error
+  }
+}
+
+// ─── CV: Translate Content ──────────────────────────────────────────────────
+export async function translateText(
+  text: string,
+  targetLang: 'id' | 'en'
+): Promise<string> {
+  try {
+    if (!ai) throw new Error('AI Provider (OpenRouter/API Key) is not configured')
+
+    const response = await ai.chat.completions.create({
+      model: MODEL,
+      messages: [
+        {
+          role: 'system',
+          content: `Translate the string values in the following JSON object into ${targetLang === 'en' ? 'professional English' : 'professional Indonesian'}.
+Do NOT translate the keys or the structure. Maintain the professional tone, formatting, and any bullet points. Only return the raw JSON object without markdown formatting, code blocks or conversational filler.`
+        },
+        { role: 'user', content: text }
+      ],
+      temperature: 0.3,
+    })
+
+    let result = response.choices[0]?.message?.content?.trim() || ''
+
+    // Clean up markdown json blocks if the model returns them
+    if (result.startsWith('```json')) {
+      result = result.replace(/^```json/, '').replace(/```$/, '').trim()
+    } else if (result.startsWith('```')) {
+      result = result.replace(/^```/, '').replace(/```$/, '').trim()
+    }
+
+    return result
+  } catch (error) {
+    console.error('[AI] Failed to translate text:', error)
     throw error
   }
 }

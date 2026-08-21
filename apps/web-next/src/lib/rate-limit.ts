@@ -52,17 +52,29 @@ export function rateLimit(key: string, limit: number, windowMs: number): RateLim
 }
 
 /**
- * Extracts the real client IP address from a NextRequest object,
- * parsing headers like x-forwarded-for and x-real-ip.
+ * Extracts the real client IP address from a NextRequest object.
+ * Prefers platform-provided IP (Vercel, Cloudflare) over client-controlled headers.
  */
 export function getClientIp(request: NextRequest): string {
+  // Vercel provides the client IP via request.ip (not x-forwarded-for)
+  const vercelIp = (request as { ip?: string }).ip
+  if (vercelIp) return vercelIp
+
+  // Cloudflare provides the real client IP via cf-connecting-ip
+  const cfIp = request.headers.get('cf-connecting-ip')
+  if (cfIp) return cfIp.trim()
+
+  // x-real-ip is typically set by nginx reverse proxy (overwrites, not appends)
+  const realIp = request.headers.get('x-real-ip')
+  if (realIp) return realIp.trim()
+
+  // x-forwarded-for is client-controllable — use only as last resort
+  // First entry is the original client IP; proxies append their own IPs after
   const forwardedFor = request.headers.get('x-forwarded-for')
   if (forwardedFor) {
-    return forwardedFor.split(',')[0].trim()
+    const entries = forwardedFor.split(',').map(e => e.trim()).filter(Boolean)
+    return entries[0] || '127.0.0.1'
   }
-  const realIp = request.headers.get('x-real-ip')
-  if (realIp) {
-    return realIp.trim()
-  }
-  return (request as any).ip || '127.0.0.1'
+
+  return '127.0.0.1'
 }

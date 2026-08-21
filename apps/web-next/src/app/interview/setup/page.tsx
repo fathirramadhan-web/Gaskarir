@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
-import { useInterviews, uploadResume, extractResumeText, deleteInterview, analyzeJob } from '@/hooks/use-api'
+import { useRouter } from 'next/navigation'
+import { uploadResume, extractResumeText, deleteResume, deleteInterview, analyzeJob } from '@/hooks/use-api'
+import { fetchApi } from '@/lib/fetch-api'
 import { generateDynamicPersona, type Persona } from '@/lib/utils/persona'
 import styles from './setup.module.css'
 
@@ -14,7 +15,81 @@ const STEPS = [
   { id: 4, title: 'Tahapan', icon: 'explore', status: 'Wawancara' },
 ]
 
+const JOB_DRAFT_STORAGE_KEY = 'gaskarir.interviewSetup.jobDraft'
+
 // Persona interface is now imported from @/lib/utils/persona
+
+type InterviewSetupRecord = {
+  id: string
+  job_title: string
+  company_name: string | null
+  industry: string
+  job_description: string | null
+  status: string
+  created_at: string
+  question_count: number
+}
+
+type JobListingRecord = {
+  id: string
+  title: string
+  company: string | null
+  location: string | null
+  job_type: string | null
+  description: string | null
+  requirements: string[] | null
+  source: string | null
+  match_breakdown: unknown
+  created_at: string
+}
+
+type SavedJobRecord = {
+  id: string
+  job_title: string
+  company_name: string | null
+  industry: string
+  job_description: string | null
+  created_at: string
+  location: string | null
+  job_type: string | null
+  requirements: string[] | null
+  duplicateIds: string[]
+}
+
+type JobDraft = {
+  jobTab: 'baru' | 'tersimpan'
+  jobInputType: 'photo' | 'manual'
+  jobManualText: string
+  jobTitle: string
+  industry: string
+  selectedSavedJob: string | null
+  uploadedJobFileName: string | null
+  uploadedJobFilePath: string | null
+}
+
+function getJobListingIndustry(job: JobListingRecord) {
+  if (job.match_breakdown && typeof job.match_breakdown === 'object' && !Array.isArray(job.match_breakdown)) {
+    const industry = (job.match_breakdown as { industry?: unknown }).industry
+    if (typeof industry === 'string' && industry.trim()) return industry
+  }
+
+  return 'technology'
+}
+
+function mapJobListingToSavedJob(job: JobListingRecord): SavedJobRecord {
+  return {
+    id: job.id,
+    job_title: job.title,
+    company_name: job.company,
+    industry: getJobListingIndustry(job),
+    job_description: job.description,
+    created_at: job.created_at,
+    location: job.location,
+    job_type: job.job_type,
+    requirements: job.requirements,
+    duplicateIds: [job.id],
+  }
+}
 
 export default function SetupWizardPage() {
   const router = useRouter()
@@ -49,24 +124,117 @@ export default function SetupWizardPage() {
   const [createdInterviewId, setCreatedInterviewId] = useState<string | null>(null)
   const [isAnalyzingJob, setIsAnalyzingJob] = useState(false)
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null)
-  const [jobIdToDelete, setJobIdToDelete] = useState<string | null>(null)
+  const [jobIdsToDelete, setJobIdsToDelete] = useState<string[] | null>(null)
   const [generatedPersona, setGeneratedPersona] = useState<Persona | null>(null)
+  const [savedJobListings, setSavedJobListings] = useState<JobListingRecord[]>([])
+  const [savedJobsLoading, setSavedJobsLoading] = useState(true)
+  const [savedJobsError, setSavedJobsError] = useState<string | null>(null)
+  const [jobDraftHydrated, setJobDraftHydrated] = useState(false)
   
-  // Data
-  const { data: apiInterviews, refetch: refetchInterviews } = useInterviews()
-  type SavedInterview = NonNullable<typeof apiInterviews>[number]
-  
-  // Deduplicate saved jobs by job_title and company_name so repeated attempts don't multiply in the UI
-  const savedJobs = (apiInterviews || []).reduce<SavedInterview[]>((acc, current) => {
-    const isDuplicate = acc.find(item => 
-      item.job_title === current.job_title && 
-      (item.company_name || '') === (current.company_name || '')
-    );
-    if (!isDuplicate) {
-      acc.push(current);
+  const loadSavedJobs = useCallback(async () => {
+    setSavedJobsLoading(true)
+    setSavedJobsError(null)
+
+    try {
+      const jobs = await fetchApi<JobListingRecord[]>('/api/jobs')
+      setSavedJobListings(jobs)
+    } catch (err: unknown) {
+      const message = err instanceof Error && err.message
+        ? err.message
+        : 'Gagal memuat lowongan tersimpan.'
+      setSavedJobsError(message)
+    } finally {
+      setSavedJobsLoading(false)
     }
-    return acc;
-  }, []);
+  }, [])
+
+  useEffect(() => {
+    void loadSavedJobs()
+  }, [loadSavedJobs])
+
+  const savedJobs = useMemo(() => {
+    return savedJobListings
+      .map(mapJobListingToSavedJob)
+      .reduce<SavedJobRecord[]>((acc, current) => {
+        const isDuplicate = acc.find(item =>
+          item.job_title === current.job_title &&
+          (item.company_name || '') === (current.company_name || '')
+        )
+
+        if (!isDuplicate) {
+          acc.push(current)
+        } else if (!isDuplicate.duplicateIds.includes(current.id)) {
+          isDuplicate.duplicateIds.push(current.id)
+        }
+
+        return acc
+      }, [])
+  }, [savedJobListings])
+
+  useEffect(() => {
+    const rawDraft = window.localStorage.getItem(JOB_DRAFT_STORAGE_KEY)
+    if (!rawDraft) {
+      setJobDraftHydrated(true)
+      return
+    }
+
+    try {
+      const draft = JSON.parse(rawDraft) as Partial<JobDraft>
+      if (draft.jobTab === 'baru' || draft.jobTab === 'tersimpan') setJobTab(draft.jobTab)
+      if (draft.jobInputType === 'manual' || draft.jobInputType === 'photo') setJobInputType(draft.jobInputType)
+      if (typeof draft.jobManualText === 'string') setJobManualText(draft.jobManualText)
+      if (typeof draft.jobTitle === 'string') setJobTitle(draft.jobTitle)
+      if (typeof draft.industry === 'string') setIndustry(draft.industry)
+      if (typeof draft.selectedSavedJob === 'string' || draft.selectedSavedJob === null) setSelectedSavedJob(draft.selectedSavedJob)
+      if (typeof draft.uploadedJobFileName === 'string' || draft.uploadedJobFileName === null) setUploadedJobFileName(draft.uploadedJobFileName)
+      if (typeof draft.uploadedJobFilePath === 'string' || draft.uploadedJobFilePath === null) setUploadedJobFilePath(draft.uploadedJobFilePath)
+    } catch {
+      window.localStorage.removeItem(JOB_DRAFT_STORAGE_KEY)
+    } finally {
+      setJobDraftHydrated(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!jobDraftHydrated) return
+
+    const draft: JobDraft = {
+      jobTab,
+      jobInputType,
+      jobManualText,
+      jobTitle,
+      industry,
+      selectedSavedJob,
+      uploadedJobFileName,
+      uploadedJobFilePath,
+    }
+
+    window.localStorage.setItem(JOB_DRAFT_STORAGE_KEY, JSON.stringify(draft))
+  }, [
+    industry,
+    jobDraftHydrated,
+    jobInputType,
+    jobManualText,
+    jobTab,
+    jobTitle,
+    selectedSavedJob,
+    uploadedJobFileName,
+    uploadedJobFilePath,
+  ])
+
+  useEffect(() => {
+    if (!jobDraftHydrated || !selectedSavedJob || savedJobsLoading) return
+
+    const canonicalJob = savedJobs.find(job => job.duplicateIds.includes(selectedSavedJob))
+    if (!canonicalJob) {
+      setSelectedSavedJob(null)
+      return
+    }
+
+    if (canonicalJob.id !== selectedSavedJob) {
+      setSelectedSavedJob(canonicalJob.id)
+    }
+  }, [jobDraftHydrated, savedJobs, savedJobsLoading, selectedSavedJob])
 
   const parseJobDescription = (desc: string) => {
     if (!desc) return { raw: '', lokasi: 'Unknown', tipe: 'full_time', requirements: [], responsibilities: [], skills: [] };
@@ -147,23 +315,44 @@ export default function SetupWizardPage() {
 
 // Local generateDynamicPersona removed - using shared utility
 
-  const handleDeleteJob = (e: React.MouseEvent, id: string) => {
+  const resetGeneratedInterview = () => {
+    setCreatedInterviewId(null)
+    setPersonaGenerated(false)
+    setGeneratedPersona(null)
+  }
+
+  const handleSelectSavedJob = (jobId: string) => {
+    if (selectedSavedJob === jobId) return
+    setSelectedSavedJob(jobId)
+    resetGeneratedInterview()
+  }
+
+  const handleDeleteJob = (e: React.MouseEvent, job: SavedJobRecord) => {
     e.stopPropagation();
-    setJobIdToDelete(id);
+    setJobIdsToDelete(job.duplicateIds);
   }
 
   const confirmDeleteJob = async () => {
-    if (!jobIdToDelete) return;
+    if (!jobIdsToDelete || jobIdsToDelete.length === 0) return;
+    const idsToDelete = jobIdsToDelete
+    const deletingSelectedJob = selectedSavedJob !== null && idsToDelete.includes(selectedSavedJob)
+
     try {
-      await deleteInterview(jobIdToDelete)
-      if (selectedSavedJob === jobIdToDelete) setSelectedSavedJob(null)
-      if (expandedJobId === jobIdToDelete) setExpandedJobId(null)
-      await refetchInterviews()
-    } catch (err) {
-      console.error(err)
-      setErrorModal({ title: 'Gagal Menghapus', message: 'Terjadi kesalahan saat menghapus lowongan. Silakan coba lagi.' })
+      await Promise.all(idsToDelete.map(id => fetchApi(`/api/jobs/${id}`, { method: 'DELETE' })))
+
+      setSavedJobListings(prev => prev.filter(job => !idsToDelete.includes(job.id)))
+      if (deletingSelectedJob) {
+        setSelectedSavedJob(null)
+        resetGeneratedInterview()
+      }
+      if (expandedJobId && idsToDelete.includes(expandedJobId)) setExpandedJobId(null)
+    } catch (err: unknown) {
+      const message = err instanceof Error && err.message
+        ? err.message
+        : 'Terjadi kesalahan saat menghapus lowongan. Silakan coba lagi.'
+      setErrorModal({ title: 'Gagal Menghapus', message })
     } finally {
-      setJobIdToDelete(null)
+      setJobIdsToDelete(null)
     }
   }
 
@@ -220,17 +409,28 @@ export default function SetupWizardPage() {
 
     setUploadingCV(true)
 
+    let resumeIdToCleanup: string | null = null
+
     try {
       // Upload to Supabase Storage
       const resume = await uploadResume(file)
+      resumeIdToCleanup = resume.id
       await extractResumeText(resume.id)
+      resumeIdToCleanup = null
       setUploadedResumeId(resume.id)
       setUploadedFileName(file.name)
     } catch (err: unknown) {
-      console.error(err)
-      setErrorModal({ title: 'Upload Gagal', message: 'Gagal mengunggah atau membaca CV. Periksa file Anda dan coba lagi.' })
+      if (resumeIdToCleanup) {
+        await deleteResume(resumeIdToCleanup).catch(() => undefined)
+      }
+
+      setErrorModal({
+        title: 'CV Belum Terbaca',
+        message: err instanceof Error ? err.message : 'Gagal mengunggah atau membaca CV. Periksa file Anda dan coba lagi.',
+      })
       setUploadedResumeId(null)
       setUploadedFileName(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
     } finally {
       setUploadingCV(false)
     }
@@ -246,46 +446,38 @@ export default function SetupWizardPage() {
         companyName: jobTab === 'baru' ? '' : (selectedJob?.company_name || ''),
         jobDescription: jobTab === 'baru' ? (jobInputType === 'manual' ? jobManualText : `File attached: ${uploadedJobFileName}`) : (selectedJob?.job_description || undefined),
         interviewType: tahapWawancara === 'user' ? 'technical' : 'behavioral',
+        interviewStyle: gayaWawancara,
         questionCount: gayaWawancara === 'santai' ? 5 : gayaWawancara === 'profesional' ? 7 : 10,
         resumeId: uploadedResumeId || undefined,
         language: bahasaWawancara,
       }
 
-      const res = await fetch(createdInterviewId ? `/api/interviews/${createdInterviewId}` : '/api/interviews', {
+      const interview = await fetchApi<InterviewSetupRecord>(createdInterviewId ? `/api/interviews/${createdInterviewId}` : '/api/interviews', {
         method: createdInterviewId ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       })
-      
-      if (!res.ok) {
-        const error = await res.json()
-        throw new Error(error.error || 'Gagal menyimpan sesi interview')
-      }
-      
-      const js = await res.json()
-      
-      if (js.data) {
-        setCreatedInterviewId(js.data.id)
+
+      if (interview) {
+        setCreatedInterviewId(interview.id)
         
         // Generate dynamic persona display locally
         const selectedJob = savedJobs.find(j => j.id === selectedSavedJob)
         const finalTitle = jobTab === 'baru' ? jobTitle : (selectedJob?.job_title || 'Unknown Role')
         const companyName = jobTab === 'baru' ? payload.companyName : (selectedJob?.company_name || '')
-        const persona = generateDynamicPersona(finalTitle, tahapWawancara, gayaWawancara, bahasaWawancara, js.data.id, companyName)
+        const persona = generateDynamicPersona(finalTitle, tahapWawancara, gayaWawancara, bahasaWawancara, interview.id, companyName)
         setGeneratedPersona(persona)
 
         // Generate questions
-        const qRes = await fetch(`/api/interviews/${js.data.id}/questions`, { method: 'POST' })
-        if (!qRes.ok) {
-          const qError = await qRes.json()
-          throw new Error(qError.error || 'Gagal membuat pertanyaan wawancara')
-        }
+        await fetchApi(`/api/interviews/${interview.id}/questions`, { method: 'POST' })
         
         setPersonaGenerated(true)
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Setup Error:', err)
-      setErrorModal({ title: 'Setup Gagal', message: 'Terjadi kesalahan sistem saat memproses wawancara. Silakan coba lagi.' })
+      const message = err instanceof Error && err.message
+        ? err.message
+        : 'Terjadi kesalahan sistem saat memproses wawancara. Silakan coba lagi.'
+      setErrorModal({ title: 'Setup Gagal', message })
     } finally {
       setIsGenerating(false)
     }
@@ -315,34 +507,61 @@ export default function SetupWizardPage() {
         jobDescription: finalDescription,
         resumeId: uploadedResumeId || undefined,
       }
+      const wasExistingInterview = !!createdInterviewId
 
-      const res = await fetch(createdInterviewId ? `/api/interviews/${createdInterviewId}` : '/api/interviews', {
+      const interview = await fetchApi<InterviewSetupRecord>(createdInterviewId ? `/api/interviews/${createdInterviewId}` : '/api/interviews', {
         method: createdInterviewId ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       })
-      const js = await res.json()
       
-      if (js.data) {
-        // Trigger intensive AI analysis
+      if (interview) {
+        let analyzedInterview: InterviewSetupRecord
         try {
-          await analyzeJob(js.data.id, {
+          analyzedInterview = await analyzeJob(interview.id, {
             jobDescription: finalDescription,
             jobInputType: jobInputType,
             filePath: uploadedJobFilePath || undefined
-          });
+          }) as InterviewSetupRecord
         } catch (analyzeErr) {
-          console.error('[AI] Analysis failed, but record was created:', analyzeErr);
+          if (!wasExistingInterview) {
+            await deleteInterview(interview.id).catch(() => undefined)
+          }
+          throw analyzeErr
         }
 
-        await refetchInterviews()
+        const parsedJob = parseJobDescription(analyzedInterview.job_description || finalDescription)
+        const savedJob = await fetchApi<JobListingRecord>('/api/jobs', {
+          method: 'POST',
+          body: JSON.stringify({
+            externalId: `interview-setup:${analyzedInterview.id}`,
+            title: analyzedInterview.job_title,
+            company: analyzedInterview.company_name || undefined,
+            location: parsedJob.lokasi !== 'Unknown' ? parsedJob.lokasi : undefined,
+            jobType: parsedJob.tipe || undefined,
+            description: analyzedInterview.job_description || finalDescription,
+            requirements: parsedJob.requirements.slice(0, 50).map(req => req.slice(0, 500)),
+            source: 'interview_setup',
+            matchBreakdown: {
+              industry: analyzedInterview.industry || industry,
+              setupInterviewId: analyzedInterview.id,
+            },
+            createApplication: false,
+          }),
+        })
+
+        setJobTitle(analyzedInterview.job_title)
+        setIndustry(analyzedInterview.industry || industry)
+        setSavedJobListings(prev => [savedJob, ...prev.filter(job => job.id !== savedJob.id)])
+        await loadSavedJobs()
         setJobTab('tersimpan')
-        setSelectedSavedJob(js.data.id)
-        setCreatedInterviewId(js.data.id)
+        setSelectedSavedJob(savedJob.id)
+        setCreatedInterviewId(analyzedInterview.id)
       }
-    } catch (err) {
-      console.error(err)
-      setErrorModal({ title: 'Analisis Gagal', message: 'Gagal menganalisis lowongan. Silakan coba lagi.' })
+    } catch (err: unknown) {
+      const message = err instanceof Error && err.message
+        ? err.message
+        : 'Gagal menganalisis lowongan. Silakan coba lagi.'
+      setErrorModal({ title: 'Analisis Gagal', message })
     } finally {
       setIsAnalyzingJob(false)
     }
@@ -417,16 +636,17 @@ export default function SetupWizardPage() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {jobIdToDelete && (
+      {jobIdsToDelete && (
         <div className={styles.modalOverlay}>
           <div className={styles.modalContent}>
             <span className={`material-symbols-outlined ${styles.modalIcon}`} style={{ color: '#ef4444' }}>delete_forever</span>
             <h2 className={styles.modalTitle}>Hapus Lowongan?</h2>
             <p className={styles.modalDesc}>
               Apakah Anda yakin ingin menghapus lowongan ini? Tindakan ini tidak dapat dibatalkan.
+              {jobIdsToDelete.length > 1 ? ` ${jobIdsToDelete.length} entri duplikat akan ikut dihapus.` : ''}
             </p>
             <div className={styles.modalBtnGroup}>
-              <button className={styles.modalBtnOutline} onClick={() => setJobIdToDelete(null)}>
+              <button className={styles.modalBtnOutline} onClick={() => setJobIdsToDelete(null)}>
                 Batal
               </button>
               <button className={styles.modalBtnDanger} onClick={confirmDeleteJob}>
@@ -458,7 +678,7 @@ export default function SetupWizardPage() {
               style={{ width: `calc((${step - 1} / 3) * (100% - 80px))` }}
             />
 
-            {STEPS.map((s, i) => {
+            {STEPS.map((s) => {
               const isPast = step > s.id;
               const isCurrent = step === s.id;
               let circleClass = styles.stepCircle;
@@ -618,6 +838,7 @@ export default function SetupWizardPage() {
                             className={styles.uploadBtn}
                             onClick={() => {
                               setUploadedJobFileName(null);
+                              setUploadedJobFilePath(null);
                               if (jobFileInputRef.current) jobFileInputRef.current.value = '';
                             }}
                             style={{ background: '#fee2e2', color: '#991b1b' }}
@@ -685,32 +906,47 @@ export default function SetupWizardPage() {
 
             {jobTab === 'tersimpan' && (
               <div>
-                {savedJobs.length === 0 ? (
+                {savedJobsLoading ? (
+                  <div style={{ textAlign: 'center', padding: '4rem 1rem', color: '#6b7280' }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: '3rem', opacity: 0.5, marginBottom: '1rem' }}>work_history</span>
+                    <div>Memuat lowongan tersimpan...</div>
+                  </div>
+                ) : savedJobsError ? (
+                  <div style={{ textAlign: 'center', padding: '4rem 1rem', color: '#ef4444' }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: '3rem', opacity: 0.5, marginBottom: '1rem' }}>error</span>
+                    <div>{savedJobsError}</div>
+                  </div>
+                ) : savedJobs.length === 0 ? (
                   <div style={{ textAlign: 'center', padding: '4rem 1rem', color: '#6b7280' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '3rem', opacity: 0.5, marginBottom: '1rem' }}>work</span>
-                    <div>Belum ada riwayat wawancara</div>
-                    <div style={{ fontSize: '0.875rem' }}>Buat wawancara baru untuk menyimpannya</div>
+                    <div>Belum ada lowongan tersimpan</div>
+                    <div style={{ fontSize: '0.875rem' }}>Analisis lowongan baru untuk menyimpannya</div>
                   </div>
                 ) : (
                   savedJobs.map(job => {
                     const isExpanded = expandedJobId === job.id;
                     const parsed = parseJobDescription(job.job_description || '');
+                    if (job.location) parsed.lokasi = job.location
+                    if (job.job_type) parsed.tipe = job.job_type
+                    if (job.requirements?.length) parsed.requirements = job.requirements
                     
                     return (
                       <div 
                         key={job.id} 
                         className={`${styles.jobSavedCard} ${selectedSavedJob === job.id ? styles.jobSavedCardActive : ''}`}
                         onClick={() => {
-                          if (selectedSavedJob !== job.id) {
-                            setSelectedSavedJob(job.id);
-                            setCreatedInterviewId(null);
-                          }
+                          handleSelectSavedJob(job.id);
                         }}
                       >
                         <div className={styles.jobTitleRow}>
                           <div className={styles.jobTitle}>{job.job_title}</div>
                           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                            <button className={styles.deleteIconBtn} onClick={(e) => handleDeleteJob(e, job.id)}>
+                            <button
+                              className={styles.deleteIconBtn}
+                              onClick={(e) => handleDeleteJob(e, job)}
+                              aria-label={`Hapus lowongan ${job.job_title}`}
+                              title="Hapus lowongan"
+                            >
                               <span className="material-symbols-outlined">delete</span>
                             </button>
                             <div className={`${styles.radioCircle} ${selectedSavedJob === job.id ? styles.radioCircleActive : ''}`}>
@@ -739,7 +975,7 @@ export default function SetupWizardPage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                            <button 
                              className={selectedSavedJob === job.id ? styles.btnBlackWide : styles.btnSecondary} 
-                             onClick={(e) => { e.stopPropagation(); setSelectedSavedJob(job.id); setCreatedInterviewId(null); }} 
+                             onClick={(e) => { e.stopPropagation(); handleSelectSavedJob(job.id); }} 
                              style={{ margin: 0, padding: '0.5rem 2rem', flex: 1, justifyContent: 'center' }}
                            >
                              {selectedSavedJob === job.id ? 'Dipilih' : 'Pilih Lowongan Ini'}
@@ -755,6 +991,13 @@ export default function SetupWizardPage() {
                         {isExpanded && (
                           <div className={styles.jobDetailsExpanded} onClick={(e) => e.stopPropagation()}>
                             <div className={styles.jobDetailsSection}>
+                              <h4 className={styles.jobDetailsSectionTitle}>Ringkasan Lowongan</h4>
+                              <div style={{ fontSize: '0.875rem', color: '#111827', lineHeight: 1.6 }}>
+                                {parsed.deskripsi || 'Belum ada ringkasan lowongan yang tersedia.'}
+                              </div>
+                            </div>
+
+                            <div className={styles.jobDetailsSection}>
                               <h4 className={styles.jobDetailsSectionTitle}>Requirements</h4>
                               <div style={{ marginBottom: '0.75rem' }}>
                                 <div style={{ fontSize: '0.875rem', color: '#374151', marginBottom: '0.5rem' }}>Keahlian Teknis:</div>
@@ -762,14 +1005,12 @@ export default function SetupWizardPage() {
                                    {parsed.skills.map((s, idx) => <span key={idx} className={styles.skillPill}>{s}</span>)}
                                 </div>
                               </div>
-                              <div style={{ marginBottom: '0.75rem' }}>
-                                <div style={{ fontSize: '0.875rem', color: '#374151' }}>Pengalaman:</div>
-                                <div style={{ fontSize: '0.875rem', color: '#000' }}>Minimal 2 tahun</div>
-                              </div>
-                              <div>
-                                <div style={{ fontSize: '0.875rem', color: '#374151' }}>Pendidikan:</div>
-                                <div style={{ fontSize: '0.875rem', color: '#000' }}>Senior High School - Any</div>
-                              </div>
+                              <ul style={{ paddingLeft: '1.25rem', fontSize: '0.875rem', color: '#111827', display: 'flex', flexDirection: 'column', gap: '0.5rem', margin: 0 }}>
+                                {parsed.requirements.length > 0
+                                  ? parsed.requirements.map((r, i) => <li key={i}>{r}</li>)
+                                  : <li>Tidak ada kualifikasi spesifik yang terdeteksi.</li>
+                                }
+                              </ul>
                             </div>
                             
                             <div className={styles.jobDetailsSection}>

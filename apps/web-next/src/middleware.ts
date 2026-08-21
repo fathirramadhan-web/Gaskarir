@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
 import { rateLimit, getClientIp } from '@/lib/rate-limit'
+import { validateCsrfToken, setCsrfCookie } from '@/lib/csrf'
 
 // Helper to determine the rate limiting category and limit per minute
 function getRateLimitConfig(pathname: string): { category: string; limit: number } {
@@ -41,8 +42,19 @@ function getRateLimitConfig(pathname: string): { category: string; limit: number
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
-  // Apply rate limiting only to API routes
+  // Apply rate limiting and CSRF validation only to API routes
   if (pathname.startsWith('/api')) {
+    // CSRF validation for state-changing methods (skip auth routes)
+    const method = request.method.toUpperCase()
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !pathname.startsWith('/api/auth/')) {
+      if (!validateCsrfToken(request)) {
+        return NextResponse.json(
+          { error: { code: 'CSRF_ERROR', message: 'Invalid CSRF token' } },
+          { status: 403 }
+        )
+      }
+    }
+
     const { category, limit } = getRateLimitConfig(pathname)
     const ip = getClientIp(request)
     const rateLimitKey = `rate-limit:${category}:${ip}`
@@ -53,7 +65,7 @@ export async function middleware(request: NextRequest) {
     // If rate limit exceeded, return HTTP 429
     if (!result.success) {
       const response = NextResponse.json(
-        { error: 'Waduh, pelan-pelan ya! Kamu udah kebanyakan ngirim request nih, coba lagi nanti. 🚀' },
+        { error: { code: 'RATE_LIMITED', message: 'Terlalu banyak request. Coba lagi nanti.' } },
         { status: 429 }
       )
       response.headers.set('X-RateLimit-Limit', result.limit.toString())
@@ -67,11 +79,24 @@ export async function middleware(request: NextRequest) {
     response.headers.set('X-RateLimit-Limit', result.limit.toString())
     response.headers.set('X-RateLimit-Remaining', result.remaining.toString())
     response.headers.set('X-RateLimit-Reset', Math.ceil(result.reset / 1000).toString())
+
+    // Ensure CSRF cookie is set on all API responses
+    if (!request.cookies.has('csrf_token')) {
+      setCsrfCookie(response)
+    }
+
     return response
   }
 
   // Default path: let updateSession handle page routing and redirects
-  return await updateSession(request)
+  const response = await updateSession(request)
+
+  // Set CSRF cookie for non-API routes too (needed for client-side reads)
+  if (!request.cookies.has('csrf_token')) {
+    setCsrfCookie(response)
+  }
+
+  return response
 }
 
 export const config = {

@@ -10,6 +10,7 @@ export interface CreateInterviewDTO {
   seniorityLevel?: string
   jobDescription?: string
   interviewType?: 'behavioral' | 'technical' | 'mixed'
+  interviewStyle?: 'santai' | 'profesional' | 'teknis'
   questionCount?: number
   resumeId?: string
   language?: 'id' | 'en'
@@ -22,6 +23,7 @@ export interface UpdateInterviewDTO {
   industry?: string
   jobDescription?: string
   interviewType?: 'behavioral' | 'technical' | 'mixed'
+  interviewStyle?: 'santai' | 'profesional' | 'teknis'
   questionCount?: number
   currentQuestion?: number
   durationSeconds?: number
@@ -55,6 +57,7 @@ export interface GenerateQuestionsDTO {
   industry: string
   jobDescription?: string
   interviewType: string
+  interviewStyle?: 'santai' | 'profesional' | 'teknis'
   questionCount: number
   resumeText?: string
   language?: string
@@ -281,7 +284,7 @@ export interface CVBuildData {
   skills: string[]
   projects: CVProject[]
   certifications: CVCertification[]
-  custom_sections?: Record<string, any>
+  custom_sections?: Record<string, unknown>
 }
 
 export interface CVAnalysisResult {

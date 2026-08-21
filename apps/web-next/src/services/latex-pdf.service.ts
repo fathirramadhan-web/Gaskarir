@@ -1,5 +1,8 @@
 import fs from 'fs'
 import path from 'path'
+import { encodeCvBuilderTextForPdfMetadata } from '@/lib/cv-builder-pdf-metadata'
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- Existing LaTeX formatter accepts loose CV builder payloads. */
 
 const dict = {
   id: {
@@ -35,9 +38,11 @@ const dict = {
 } as const
 
 type CvLanguage = keyof typeof dict
+type CvRecord = Record<string, unknown>
 
 export class LatexPdfService {
   private static readonly compactListOptions = '[leftmargin=0.15in, label={}]'
+  private static readonly maxEmbeddedCvTextLength = 24_000
 
   private static normalizeLatexText(text: string): string {
     return text
@@ -111,6 +116,142 @@ export class LatexPdfService {
       .split(/\n|\\n/g)
       .map(line => line.replace(/^\s*[-*\u2022\u00b7]+\s*/, '').trim())
       .filter(Boolean)
+  }
+
+  private static plainText(value: unknown): string {
+    return String(value ?? '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/\u00a0/g, ' ')
+      .trim()
+  }
+
+  private static plainInline(value: unknown): string {
+    return this.plainText(value).replace(/\s+/g, ' ').trim()
+  }
+
+  private static objectValue(value: unknown): CvRecord {
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as CvRecord : {}
+  }
+
+  private static arrayValue(value: unknown): CvRecord[] {
+    return Array.isArray(value)
+      ? value.filter(item => item && typeof item === 'object' && !Array.isArray(item)).map(item => item as CvRecord)
+      : []
+  }
+
+  private static pushPlainLine(lines: string[], label: string, value: unknown): void {
+    const text = this.plainInline(value)
+    if (text) lines.push(label ? `${label}: ${text}` : text)
+  }
+
+  private static pushPlainList(lines: string[], text: unknown): void {
+    for (const line of this.listLines(this.plainText(text))) {
+      lines.push(`- ${line}`)
+    }
+  }
+
+  private static buildPlainText(cvData: CvRecord): string {
+    const lines: string[] = []
+    const p = this.objectValue(cvData.personalInfo)
+    const custom = this.objectValue(cvData.custom_sections)
+    const fullName = this.plainInline(p.fullName || [p.firstName, p.lastName].filter(Boolean).join(' '))
+
+    this.pushPlainLine(lines, 'Name', fullName)
+    this.pushPlainLine(lines, 'Email', p.email)
+    this.pushPlainLine(lines, 'Phone', p.phone)
+    this.pushPlainLine(lines, 'Location', p.location)
+    this.pushPlainLine(lines, 'LinkedIn', p.linkedin)
+    this.pushPlainLine(lines, 'Website', p.website)
+
+    if (cvData.summary) {
+      lines.push('', 'Summary')
+      this.pushPlainLine(lines, '', cvData.summary)
+    }
+
+    const education = this.arrayValue(cvData.education)
+    if (education.length > 0) {
+      lines.push('', 'Education')
+      for (const edu of education) {
+        this.pushPlainLine(lines, '', [edu.degree, edu.institution, edu.city || edu.location].filter(Boolean).join(' - '))
+        this.pushPlainLine(lines, 'Dates', [edu.startDate, edu.current ? 'Present' : edu.endDate].filter(Boolean).join(' - '))
+        this.pushPlainLine(lines, 'GPA', edu.gpa ? `${edu.gpa}${edu.maxGpa ? `/${edu.maxGpa}` : ''}` : '')
+        this.pushPlainList(lines, edu.description)
+      }
+    }
+
+    const experience = this.arrayValue(cvData.experience)
+    if (experience.length > 0) {
+      lines.push('', 'Work Experience')
+      for (const job of experience) {
+        this.pushPlainLine(lines, '', [job.title, job.company, job.location].filter(Boolean).join(' - '))
+        this.pushPlainLine(lines, 'Dates', [job.startDate, job.current ? 'Present' : job.endDate].filter(Boolean).join(' - '))
+        this.pushPlainList(lines, job.description)
+        if (Array.isArray(job.highlights)) {
+          for (const highlight of job.highlights) this.pushPlainList(lines, highlight)
+        }
+      }
+    }
+
+    if (Array.isArray(cvData.skills) && cvData.skills.length > 0) {
+      const skills = cvData.skills
+        .map((skill: unknown) => typeof skill === 'string' ? skill : this.objectValue(skill).name)
+        .filter(Boolean)
+        .join(', ')
+      lines.push('', 'Skills')
+      this.pushPlainLine(lines, '', skills)
+    }
+
+    const appendCustomSection = (title: string, value: unknown, formatter: (item: CvRecord) => string) => {
+      const items = this.arrayValue(value)
+      if (!Array.isArray(items) || items.length === 0) return
+      lines.push('', title)
+      for (const item of items) {
+        this.pushPlainLine(lines, '', formatter(item))
+        this.pushPlainList(lines, item.description || item.content)
+      }
+    }
+
+    appendCustomSection('Organizations', custom.organizations, item => [item.role, item.organization, item.city].filter(Boolean).join(' - '))
+    appendCustomSection('Courses', custom.courses, item => [item.name, item.organizer, item.location].filter(Boolean).join(' - '))
+    appendCustomSection('Achievements', custom.achievements, item => [item.name, item.organizer, item.level, item.year].filter(Boolean).join(' - '))
+    appendCustomSection('Extracurriculars', custom.extracurriculars, item => [item.name, item.role].filter(Boolean).join(' - '))
+    appendCustomSection('Portfolios', custom.portfolios, item => [item.name, item.url].filter(Boolean).join(' - '))
+
+    if (Array.isArray(custom.languages) && custom.languages.length > 0) {
+      lines.push('', 'Languages')
+      this.pushPlainLine(lines, '', this.arrayValue(custom.languages).map(item => [item.name, item.fluency].filter(Boolean).join(' - ')).join(', '))
+    }
+
+    if (Array.isArray(custom.hobbies) && custom.hobbies.length > 0) {
+      lines.push('', 'Hobbies')
+      this.pushPlainLine(lines, '', this.arrayValue(custom.hobbies).map(item => item.name).filter(Boolean).join(', '))
+    }
+
+    if (Array.isArray(custom.socialMedias) && custom.socialMedias.length > 0) {
+      lines.push('', 'Social Media')
+      this.pushPlainLine(lines, '', this.arrayValue(custom.socialMedias).map(item => [item.platform, item.url || item.username].filter(Boolean).join(': ')).join(' | '))
+    }
+
+    appendCustomSection('Custom Sections', custom.customItems, item => this.plainInline(item.sectionTitle))
+
+    return lines
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+      .slice(0, this.maxEmbeddedCvTextLength)
+  }
+
+  private static buildPdfMetadata(cvData: CvRecord): string {
+    const plainText = this.buildPlainText(cvData)
+    if (!plainText) return ''
+    const encodedText = encodeCvBuilderTextForPdfMetadata(plainText)
+    const compactEncodedText = encodedText.replace(/\s+/g, '')
+
+    return [
+      '\\ifdefined\\pdfobjcompresslevel\\pdfobjcompresslevel=0\\fi',
+      `\\hypersetup{\n  pdfsubject={${encodedText}},\n  pdfkeywords={${encodedText}}\n}`,
+      `\\ifdefined\\pdfinfo\\pdfinfo{/GaskarirCVText (${compactEncodedText})}\\fi`,
+    ].join('\n')
   }
 
   private static itemList(text: string | null | undefined): string {
@@ -242,6 +383,8 @@ export class LatexPdfService {
     let tex = fs.readFileSync(templatePath, 'utf8')
     const lang = (cvData.language === 'en' ? 'en' : 'id') as CvLanguage
     const t = dict[lang]
+
+    tex = tex.replace(/{{PDF_METADATA}}/g, this.buildPdfMetadata(cvData))
 
     const p = cvData.personalInfo || {}
     const linkedinUrl = this.normalizeUrl(p.linkedin)

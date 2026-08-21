@@ -21,16 +21,19 @@ export async function POST(
 
     // Get interview context
     const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
 
     const acknowledgement = await generateGreetingAcknowledgement({
       jobTitle: interview.job_title,
       interviewerName,
-      language: (interview as any).language || 'id',
+      language: interview.language || 'id',
     })
 
     return NextResponse.json({ data: acknowledgement })
   } catch (error: unknown) {
     console.error('[API Error] Failed to generate acknowledgement:', error)
-    return NextResponse.json({ error: 'Yah, maaf banget kita gagal mulai sesi interview, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal mulai sesi interview, coba lagi.' }, { status: 500 })
   }
 }

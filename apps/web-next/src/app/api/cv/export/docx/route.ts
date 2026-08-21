@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
 import {
   Document,
   Packer,
@@ -47,6 +48,48 @@ interface EducationItem {
 interface LanguageItem {
   name: string
   fluency: string
+}
+
+interface OrganizationItem {
+  organization: string
+  role: string
+  startDate?: string
+  endDate?: string
+  description?: string
+}
+
+interface CertificationItem {
+  name: string
+  issuer: string
+  date?: string
+  credentialId?: string
+  url?: string
+}
+
+interface NamedItem {
+  name: string
+  type?: string
+  level?: number
+}
+
+interface HobbyItem {
+  name: string
+}
+
+interface SocialMediaItem {
+  platform: string
+  url: string
+}
+
+interface PortfolioItem {
+  title: string
+  url?: string
+  description?: string
+}
+
+interface CustomItem {
+  title: string
+  description?: string
 }
 
 function sectionTitle(title: string): Paragraph {
@@ -118,14 +161,18 @@ function formatMonthYear(dateString: string) {
 
 export async function POST(request: NextRequest) {
   try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const data = await request.json()
     const pi: PersonalInfo = data.personalInfo || {}
     const experiences: ExperienceItem[] = data.experience || []
     const educations: EducationItem[] = data.education || []
     const skills: string[] = data.skills || []
     const languages: LanguageItem[] = data.custom_sections?.languages || []
-    const organizations: any[] = data.custom_sections?.organizations || []
-    const certifications: any[] = data.certifications || []
+    const organizations: OrganizationItem[] = data.custom_sections?.organizations || []
+    const certifications: CertificationItem[] = data.certifications || []
     const summary: string = data.summary || ''
 
     const children: Paragraph[] = []
@@ -321,7 +368,7 @@ export async function POST(request: NextRequest) {
       children.push(sectionTitle('SKILL'))
       const showLevel = data.showSkillLevel !== false
       for (const type of ['Soft Skill', 'Hard Skill', 'Software']) {
-        const items = skills.filter((s: any) => (s.type || 'Soft Skill') === type)
+        const items = skills.filter((s: NamedItem) => (s.type || 'Soft Skill') === type)
         if (items.length === 0) continue
         children.push(
           new Paragraph({
@@ -329,7 +376,7 @@ export async function POST(request: NextRequest) {
             children: [
               new TextRun({ text: type + '    ', bold: true, size: 19, font: 'Times New Roman' }),
               new TextRun({
-                text: items.map((s: any) => showLevel ? `${s.name} (${s.level || 3}/5)` : s.name).join(', '),
+                text: items.map((s: NamedItem) => showLevel ? `${s.name} (${s.level || 3}/5)` : s.name).join(', '),
                 size: 19,
                 font: 'Times New Roman',
               }),
@@ -340,7 +387,7 @@ export async function POST(request: NextRequest) {
     }
 
     // --- KURSUS ---
-    const courses: any[] = data.custom_sections?.courses || []
+    const courses: NamedItem[] = data.custom_sections?.courses || []
     if (courses.length > 0) {
       children.push(sectionTitle('KURSUS & PELATIHAN'))
       for (const c of courses) {
@@ -356,7 +403,7 @@ export async function POST(request: NextRequest) {
     }
 
     // --- PRESTASI ---
-    const achievements: any[] = data.custom_sections?.achievements || []
+    const achievements: NamedItem[] = data.custom_sections?.achievements || []
     if (achievements.length > 0) {
       children.push(sectionTitle('PRESTASI'))
       for (const a of achievements) {
@@ -372,7 +419,7 @@ export async function POST(request: NextRequest) {
     }
 
     // --- EKSKUL ---
-    const extracurriculars: any[] = data.custom_sections?.extracurriculars || []
+    const extracurriculars: NamedItem[] = data.custom_sections?.extracurriculars || []
     if (extracurriculars.length > 0) {
       children.push(sectionTitle('EKSTRAKURIKULER'))
       for (const e of extracurriculars) {
@@ -388,19 +435,19 @@ export async function POST(request: NextRequest) {
     }
 
     // --- HOBI ---
-    const hobbies: any[] = data.custom_sections?.hobbies || []
+    const hobbies: HobbyItem[] = data.custom_sections?.hobbies || []
     if (hobbies.length > 0) {
       children.push(sectionTitle('HOBI'))
       children.push(
         new Paragraph({
           spacing: { after: 80 },
-          children: [new TextRun({ text: hobbies.map((h: any) => h.name).join(', '), size: 19, font: 'Times New Roman' })],
+          children: [new TextRun({ text: hobbies.map((h: HobbyItem) => h.name).join(', '), size: 19, font: 'Times New Roman' })],
         })
       )
     }
 
     // --- MEDIA SOSIAL ---
-    const socialMedias: any[] = data.custom_sections?.socialMedias || []
+    const socialMedias: SocialMediaItem[] = data.custom_sections?.socialMedias || []
     if (socialMedias.length > 0) {
       children.push(sectionTitle('MEDIA SOSIAL'))
       for (const s of socialMedias) {
@@ -417,7 +464,7 @@ export async function POST(request: NextRequest) {
     }
 
     // --- PORTOFOLIO ---
-    const portfolios: any[] = data.custom_sections?.portfolios || []
+    const portfolios: PortfolioItem[] = data.custom_sections?.portfolios || []
     if (portfolios.length > 0) {
       children.push(sectionTitle('PORTOFOLIO'))
       for (const p of portfolios) {
@@ -433,7 +480,7 @@ export async function POST(request: NextRequest) {
     }
 
     // --- CUSTOM ---
-    const customItems: any[] = data.custom_sections?.customItems || []
+    const customItems: CustomItem[] = data.custom_sections?.customItems || []
     for (const c of customItems) {
       children.push(sectionTitle((c.sectionTitle || '').toUpperCase()))
       children.push(
@@ -481,7 +528,7 @@ export async function POST(request: NextRequest) {
 
     const buf = await Packer.toBuffer(doc)
 
-    // @ts-ignore
+    // @ts-expect-error - Packer.toBuffer returns Node Buffer; NextResponse accepts BodyInit
     return new NextResponse(buf, {
       status: 200,
       headers: {
@@ -489,7 +536,7 @@ export async function POST(request: NextRequest) {
         'Content-Disposition': `attachment; filename="${pi.fullName || 'CV'}.docx"`,
       },
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error generating DOCX:', error)
     return NextResponse.json({ error: 'Gagal membuat file DOCX' }, { status: 500 })
   }

@@ -540,6 +540,37 @@ export default function CVBuilderPage() {
     if (SOFTWARE_SKILLS.includes(name)) return 'Software'
     return 'Soft Skill'
   }
+  // ponytail: heuristic regex autofill — ceiling: plain-text CVs only; upgrade to /api/cv/analyze extract for PDF/DOCX
+  function autofillFromResume(text: string) {
+    const clean = (s?: string) => (s || '').trim()
+    const email = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0]
+    const phone = text.match(/(\+62|62|0)[\s-]?8[\d\s-]{7,13}/)?.[0]
+    const linkedin = text.match(/(?:linkedin\.com\/in\/[\w-]+)/i)?.[0]
+    const github = text.match(/(?:github\.com\/[\w-]+)/i)?.[0]
+    setPersonalInfo(prev => ({
+      ...prev,
+      email: prev.email || clean(email),
+      phone: prev.phone ? prev.phone : clean(phone).replace(/\s+/g, ''),
+      linkedin: prev.linkedin || (linkedin ? `linkedin.com/in/${linkedin.split('/').pop()}` : ''),
+      website: prev.website || clean(github),
+    }))
+    if (skills.length === 0) {
+      const known = [...SOFT_SKILLS, ...HARD_SKILLS, ...SOFTWARE_SKILLS]
+      const found = known.filter(k => new RegExp(`(^|[^\\p{L}])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}]|$)`, 'u').test(text)).slice(0, 20)
+      if (found.length) {
+        setSkills(found.map(name => ({ name, type: resolveSkillType(name), level: 3 })))
+        setActiveSections(prev => prev.includes('skills') ? prev : [...prev, 'skills'])
+      }
+    }
+  }
+  function handleResumeFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => autofillFromResume(String(reader.result || ''))
+    reader.readAsText(file)
+    e.target.value = ''
+  }
   function confirmSkillModal() {
     const newItems = selectedSkillsInModal
       .filter(name => !skills.some((s: any) => s.name === name))
@@ -801,6 +832,7 @@ export default function CVBuilderPage() {
   const [customModal, setCustomModal] = useState<'select' | 'form' | null>(null)
   const [editingCustomId, setEditingCustomId] = useState<string | null>(null)
   const [customForm, setCustomForm] = useState<Partial<CustomSectionItem>>({})
+
   function openCustomForm(c?: CustomSectionItem) {
     if (c) { setEditingCustomId(c.id); setCustomForm(c) }
     else { setEditingCustomId(null); setCustomForm({ sectionTitle:'', content:'' }) }
@@ -833,9 +865,72 @@ export default function CVBuilderPage() {
   function removeSection(type: string) {
     setActiveSections(activeSections.filter(s => s !== type))
   }
+  function moveSection(type: string, dir: -1 | 1) {
+    const i = activeSections.indexOf(type)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= activeSections.length) return
+    const next = [...activeSections]
+    next.splice(i, 1)
+    next.splice(j, 0, type)
+    setActiveSections(next)
+  }
+  const moveBtnStyle: React.CSSProperties = { border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '0.9rem', padding: '0 2px', color: '#374151' }
+  function SectionControls({ type }: { type: string }) {
+    const idx = activeSections.indexOf(type)
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+        <button type="button" style={moveBtnStyle} disabled={idx <= 0} onClick={() => moveSection(type, -1)} aria-label={t('Naikkan bagian', 'Move section up')}>↑</button>
+        <button type="button" style={moveBtnStyle} disabled={idx < 0 || idx >= activeSections.length - 1} onClick={() => moveSection(type, 1)} aria-label={t('Turunkan bagian', 'Move section down')}>↓</button>
+        <button className={styles.deleteBtn} onClick={() => removeSection(type)}>✕</button>
+      </div>
+    )
+  }
   const [skills, setSkills] = useState<any[]>([])
   const [skillInput, setSkillInput] = useState('')
   const [languages, setLanguages] = useState<{name: string, fluency: string}[]>([])
+
+  const DRAFT_KEY = 'gaskarir.cv.builder.draft'
+
+  // Autosave draft to localStorage (debounced 2s)
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const draft = {
+          template, personalInfo, summary, experience, education, certifications, languages, showSkillLevel,
+          organizations, courses, achievements, socialMedias, extracurriculars, hobbies, portfolios, customItems, cvLanguage,
+        }
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+      } catch {}
+    }, 2000)
+    return () => window.clearTimeout(timer)
+  }, [template, personalInfo, summary, experience, education, certifications, languages, showSkillLevel, organizations, courses, achievements, socialMedias, extracurriculars, hobbies, portfolios, customItems, cvLanguage])
+
+  // Restore draft on mount (before historical data load)
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY)
+      if (!raw) return
+      const d = JSON.parse(raw)
+      if (d.template) setTemplate(d.template)
+      if (d.personalInfo) setPersonalInfo(d.personalInfo)
+      if (typeof d.summary === 'string') setSummary(d.summary)
+      if (Array.isArray(d.experience) && d.experience.length) setExperience(d.experience)
+      if (Array.isArray(d.education) && d.education.length) setEducation(d.education)
+      if (Array.isArray(d.certifications) && d.certifications.length) setCertifications(d.certifications)
+      if (Array.isArray(d.languages) && d.languages.length) setLanguages(d.languages)
+      if (typeof d.showSkillLevel === 'boolean') setShowSkillLevel(d.showSkillLevel)
+      if (Array.isArray(d.organizations) && d.organizations.length) setOrganizations(d.organizations)
+      if (Array.isArray(d.courses) && d.courses.length) setCourses(d.courses)
+      if (Array.isArray(d.achievements) && d.achievements.length) setAchievements(d.achievements)
+      if (Array.isArray(d.socialMedias) && d.socialMedias.length) setSocialMedias(d.socialMedias)
+      if (Array.isArray(d.extracurriculars) && d.extracurriculars.length) setExtracurriculars(d.extracurriculars)
+      if (Array.isArray(d.hobbies) && d.hobbies.length) setHobbies(d.hobbies)
+      if (Array.isArray(d.portfolios) && d.portfolios.length) setPortfolios(d.portfolios)
+      if (Array.isArray(d.customItems) && d.customItems.length) setCustomItems(d.customItems)
+      if (d.cvLanguage) setCvLanguage(d.cvLanguage)
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [languageInput, setLanguageInput] = useState('')
   const [fluencyInput, setFluencyInput] = useState('')
 
@@ -970,9 +1065,30 @@ export default function CVBuilderPage() {
   }
 
   function validateRequiredFields() {
+    if (!hasRequiredValue(personalInfo.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personalInfo.email)) {
+      setErrorModal({ title: t('Data Tidak Valid', 'Invalid Data'), message: t('Format email tidak valid.', 'Email format is invalid.') })
+      return false
+    }
+    if (!hasRequiredValue(personalInfo.phone) || !/^[+]?[\d\s()-]{7,20}$/.test(personalInfo.phone)) {
+      setErrorModal({ title: t('Data Tidak Valid', 'Invalid Data'), message: t('Nomor telepon tidak valid (7-20 digit).', 'Phone number is invalid (7-20 digits).') })
+      return false
+    }
     if (!isPersonalInfoValid()) {
       showRequiredInputsError()
       return false
+    }
+    // Date order checks
+    const datePairs: Array<[string | undefined, string | undefined, boolean | undefined, string]> = [
+      ...education.map(e => [e.startDate, e.endDate, e.current, t('Pendidikan', 'Education')] as [string | undefined, string | undefined, boolean | undefined, string]),
+      ...experience.map(e => [e.startDate, e.endDate, e.current, t('Pengalaman', 'Experience')] as [string | undefined, string | undefined, boolean | undefined, string]),
+      ...organizations.map(o => [o.startDate, o.endDate, o.current, t('Organisasi', 'Organization')] as [string | undefined, string | undefined, boolean | undefined, string]),
+    ]
+    for (const [start, end, current, label] of datePairs) {
+      if (current || !start || !end) continue
+      if (new Date(start) > new Date(end)) {
+        setErrorModal({ title: t('Tanggal Tidak Valid', 'Invalid Dates'), message: t(`Tanggal mulai lebih akhir dari tanggal selesai di bagian ${label}.`, `Start date is after end date in ${label}.`) })
+        return false
+      }
     }
     return true
   }
@@ -1169,6 +1285,7 @@ export default function CVBuilderPage() {
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || t('Gagal menyimpan', 'Failed to save'))
+      try { localStorage.removeItem(DRAFT_KEY) } catch {}
     } catch (err: any) {
       setErrorModal({ title: t('Gagal', 'Error'), message: err.message })
     } finally {
@@ -1395,6 +1512,11 @@ export default function CVBuilderPage() {
               <h2 className={styles.stepHeaderTitle}>{t('Informasi Pribadi', 'Personal Information')}</h2>
               <p className={styles.stepHeaderDesc}>{t('Isi data dasar yang akan tampil di header CV.', 'Fill in the basic details that will appear in the CV header.')}</p>
             </div>
+            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', padding: '0.6rem', marginBottom: '1rem', border: '1.5px dashed #93c5fd', borderRadius: '10px', cursor: 'pointer', color: '#2563eb', fontWeight: 600, fontSize: '0.9rem' }}>
+              <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>upload_file</span>
+              {t('Upload CV lama (txt) untuk isi otomatis', 'Upload old CV (txt) to autofill')}
+              <input type="file" accept=".txt,.md,.csv,text/*" onChange={handleResumeFile} style={{ display: 'none' }} />
+            </label>
             <div className={styles.formGrid}>
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>{cvLanguage === 'id' ? 'Nama Depan' : "First Name"}</label>
@@ -1722,7 +1844,7 @@ export default function CVBuilderPage() {
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className={styles.sectionLabel}>{t('Keahlian', 'Skills')}</div>
-                  <button className={styles.deleteBtn} onClick={() => removeSection('skills')}>✕</button>
+                  <SectionControls type="skills" />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem', background: '#eff6ff', borderRadius: '8px', marginBottom: '1rem', border: '1.5px solid #bfdbfe' }}>
                   <input type="checkbox" id="showSkillLevel" checked={showSkillLevel} onChange={e => setShowSkillLevel(e.target.checked)} />
@@ -1773,7 +1895,7 @@ export default function CVBuilderPage() {
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className={styles.sectionLabel}>{t('Kursus', 'Courses')}</div>
-                  <button className={styles.deleteBtn} onClick={() => removeSection('courses')}>✕</button>
+                  <SectionControls type="courses" />
                 </div>
                 {courses.map(c => (
                   <div key={c.id} className={styles.entryCard} onClick={() => openCourseForm(c)} style={{ cursor: 'pointer' }}>
@@ -1791,7 +1913,7 @@ export default function CVBuilderPage() {
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className={styles.sectionLabel}>{t('Prestasi', 'Achievements')}</div>
-                  <button className={styles.deleteBtn} onClick={() => removeSection('achievements')}>✕</button>
+                  <SectionControls type="achievements" />
                 </div>
                 {achievements.map(a => (
                   <div key={a.id} className={styles.entryCard} onClick={() => openAchForm(a)} style={{ cursor: 'pointer' }}>
@@ -1809,7 +1931,7 @@ export default function CVBuilderPage() {
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className={styles.sectionLabel}>{t('Media Sosial', 'Social Media')}</div>
-                  <button className={styles.deleteBtn} onClick={() => removeSection('socialMedia')}>✕</button>
+                  <SectionControls type="socialMedia" />
                 </div>
                 {socialMedias.map(s => (
                   <div key={s.id} className={styles.entryCard} onClick={() => openSocialForm(s)} style={{ cursor: 'pointer' }}>
@@ -1827,7 +1949,7 @@ export default function CVBuilderPage() {
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className={styles.sectionLabel}>{t('Ekstrakurikuler', 'Extracurriculars')}</div>
-                  <button className={styles.deleteBtn} onClick={() => removeSection('extracurriculars')}>✕</button>
+                  <SectionControls type="extracurriculars" />
                 </div>
                 {extracurriculars.map(e => (
                   <div key={e.id} className={styles.entryCard} onClick={() => openExtForm(e)} style={{ cursor: 'pointer' }}>
@@ -1845,7 +1967,7 @@ export default function CVBuilderPage() {
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className={styles.sectionLabel}>{t('Hobi', 'Hobbies')}</div>
-                  <button className={styles.deleteBtn} onClick={() => removeSection('hobbies')}>✕</button>
+                  <SectionControls type="hobbies" />
                 </div>
                 {hobbies.map(h => (
                   <div key={h.id} className={styles.entryCard} onClick={() => openHobbyForm(h)} style={{ cursor: 'pointer' }}>
@@ -1863,7 +1985,7 @@ export default function CVBuilderPage() {
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className={styles.sectionLabel}>{t('Portofolio', 'Portfolio')}</div>
-                  <button className={styles.deleteBtn} onClick={() => removeSection('portfolios')}>✕</button>
+                  <SectionControls type="portfolios" />
                 </div>
                 {portfolios.map(p => (
                   <div key={p.id} className={styles.entryCard} onClick={() => openPortForm(p)} style={{ cursor: 'pointer' }}>
@@ -1881,7 +2003,7 @@ export default function CVBuilderPage() {
               <div className={styles.sectionBlock}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className={styles.sectionLabel}>{t('Kustom', 'Custom')}</div>
-                  <button className={styles.deleteBtn} onClick={() => removeSection('custom')}>✕</button>
+                  <SectionControls type="custom" />
                 </div>
                 {customItems.map(c => (
                   <div key={c.id} className={styles.entryCard} onClick={() => openCustomForm(c)} style={{ cursor: 'pointer' }}>

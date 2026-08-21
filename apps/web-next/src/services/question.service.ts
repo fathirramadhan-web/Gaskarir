@@ -36,6 +36,33 @@ export class QuestionService {
   ): Promise<QuestionRow[]> {
     const supabase = createAdminClient()
 
+    // Try full AI generation first — unique every interview even for same job
+    try {
+      const { generateInterviewQuestions } = await import('@/services/ai.service')
+      const aiQs = await generateInterviewQuestions({
+        jobTitle: dto.jobTitle,
+        industry: dto.industry,
+        jobDescription: dto.jobDescription,
+        resumeText: dto.resumeText,
+        interviewType: dto.interviewType,
+        interviewStyle: dto.interviewStyle,
+        language: dto.language as 'id' | 'en' | undefined,
+        seniorityLevel: 'junior',
+        questionCount: dto.questionCount,
+      })
+      if (aiQs && aiQs.length > 0) {
+        const insertData = aiQs.map((q, i) => ({
+          interview_id: interviewId,
+          question_order: i + 1,
+          question_text: q.text,
+          question_type: q.type,
+        }))
+        const { data, error } = await (supabase as unknown as { from: (t: string) => { insert: (d: unknown) => { select: () => Promise<{ data: unknown; error: unknown }> } } }).from('questions').insert(insertData).select()
+        if (!error && data) return data as QuestionRow[]
+        console.warn('[QuestionService] AI insert failed, fallback to opening only')
+      }
+    } catch (e) { console.warn('[QuestionService] AI generate failed, fallback:', e instanceof Error ? e.message : e) }
+
     const questions = [
       this.pickOpeningQuestion(interviewId, dto)
     ]

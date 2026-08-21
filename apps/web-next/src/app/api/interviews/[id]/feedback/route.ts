@@ -57,11 +57,14 @@ export async function POST(
 
     // Get interview context for job title and language
     const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
 
     let finalContext: string | undefined
     if (interview.resume_id) {
       try {
-        const resume = await ResumeService.getResume(interview.resume_id)
+        const resume = await ResumeService.getResume(interview.resume_id, user.id)
         if (resume.extracted_text) {
           finalContext = "Candidate CV:\n" + resume.extracted_text
         } else if (resume.extracted_skills) {
@@ -106,6 +109,7 @@ export async function POST(
       language: interview.language === 'en' ? 'en' : 'id',
       generateNextQuestion: !isLastQuestion,
       interviewType: interview.interview_type,
+      interviewStyle: (interview as unknown as { interview_style?: string }).interview_style as 'santai' | 'profesional' | 'teknis' | undefined,
       resumeText: finalContext,
       previousQuestions: askedQuestions,
     })
@@ -134,6 +138,6 @@ export async function POST(
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
     console.error('[API Error] Failed to generate feedback:', error)
-    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngasih feedback, coba tap lagi nanti ya. ✌️' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal generate feedback, coba lagi.' }, { status: 500 })
   }
 }

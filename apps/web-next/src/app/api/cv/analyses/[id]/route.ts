@@ -22,8 +22,8 @@ export async function GET(
 
     if (error) throw error
     return NextResponse.json({ data })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya! 🫠' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }

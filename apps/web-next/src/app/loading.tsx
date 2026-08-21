@@ -1,0 +1,14 @@
+import styles from './loading.module.css'
+
+export default function Loading() {
+  return (
+    <div className={styles.container}>
+      <div className={styles.spinner}>
+        <div className={styles.dot} />
+        <div className={styles.dot} />
+        <div className={styles.dot} />
+      </div>
+      <p className={styles.text}>Memuat...</p>
+    </div>
+  )
+}

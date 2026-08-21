@@ -10,8 +10,8 @@ export async function GET() {
 
     const stats = await JobTrackerService.getStats(user.id)
     return NextResponse.json({ data: stats })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya! 🫠' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }

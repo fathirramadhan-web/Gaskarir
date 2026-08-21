@@ -1,10 +1,9 @@
 import { GoogleGenAI } from '@google/genai'
 import { CVBuildData } from '@/types'
+import { ai, AI_MODEL } from '@/lib/ai-client'
 
-const apiKey = process.env.GEMINI_API_KEY
-const MODEL = process.env.AI_MODEL || 'gemini-2.5-flash'
-
-const ai = new GoogleGenAI({ apiKey })
+const apiKey = process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY
+const FALLBACK_MODEL = 'gemini-2.5-flash'
 
 export class CvTailorService {
   /**
@@ -40,8 +39,24 @@ export class CvTailorService {
     `
 
     try {
-      const response = await ai.models.generateContent({
-        model: MODEL,
+      // Primary: unified OpenRouter client
+      if (ai) {
+        const res = await ai.chat.completions.create({
+          model: AI_MODEL,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          // ponytail: response_format json_object ceiling; upgrade to structured json_schema when validated
+          response_format: { type: 'json_object' },
+          temperature: 0.3,
+        })
+        return JSON.parse(res.choices[0].message.content || '{}') as CVBuildData
+      }
+      // Fallback: direct Google GenAI SDK
+      const genai = new GoogleGenAI({ apiKey: apiKey! })
+      const response = await genai.models.generateContent({
+        model: FALLBACK_MODEL,
         contents: [
           { role: 'system', parts: [{ text: systemPrompt }] },
           { role: 'user', parts: [{ text: userPrompt }] }

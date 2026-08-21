@@ -12,9 +12,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const job = await JobTrackerService.getJob(id)
     if (!job || job.user_id !== user.id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json({ data: job })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya! 🫠' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }
 
@@ -25,10 +25,14 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const { id } = await params
+    const job = await JobTrackerService.getJob(id)
+    if (!job || job.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
     await JobTrackerService.deleteJob(id)
     return NextResponse.json({ message: 'Deleted' })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya! 🫠' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }

@@ -200,7 +200,7 @@ export default function UnifiedHistoryPage() {
       ])
       setItems(mapHistoryItems(interviews, assessments, analyses))
     } catch (err) {
-      console.error('Failed to load history:', err)
+      console.warn('Failed to load history:', err)
       setError(err instanceof Error ? err.message : 'Gagal memuat riwayat.')
     } finally {
       setLoading(false)

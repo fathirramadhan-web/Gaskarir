@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { AnswerService } from '@/services/answer.service'
+import { InterviewService } from '@/services/interview.service'
 import {
   validateString,
   validateNumber,
@@ -20,6 +21,10 @@ export async function POST(
     }
 
     const { id } = await params
+    const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
     const body = await request.json()
 
     // Validate required fields
@@ -71,7 +76,7 @@ export async function POST(
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
     console.error('[API Error] Failed to submit answer:', error)
-    return NextResponse.json({ error: 'Yah, maaf banget kita gagal nyimpen jawaban kamu, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal nyimpen jawaban, coba lagi.' }, { status: 500 })
   }
 }
 
@@ -88,10 +93,14 @@ export async function GET(
     }
 
     const { id } = await params
+    const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
     const answers = await AnswerService.getAnswers(id)
     return NextResponse.json({ data: answers })
   } catch (error: unknown) {
     console.error('[API Error] Failed to get answers:', error)
-    return NextResponse.json({ error: 'Yah, maaf banget kita gagal ngambil data jawaban, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal ngambil data jawaban, coba lagi.' }, { status: 500 })
   }
 }

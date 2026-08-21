@@ -23,10 +23,13 @@ export async function GET(
 
     const { id } = await params
     const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
     return NextResponse.json({ data: interview })
   } catch (error: unknown) {
     console.error('[API Error] Failed to get interview:', error)
-    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngambil sesi interview kamu, coba tap lagi nanti ya. ✌️' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal ngambil sesi interview, coba lagi.' }, { status: 500 })
   }
 }
 
@@ -43,6 +46,10 @@ export async function PATCH(
     }
 
     const { id } = await params
+    const existing = await InterviewService.getInterview(id)
+    if (!existing || existing.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
     const body = await request.json()
 
     // Whitelist and validate only allowed update fields
@@ -100,6 +107,10 @@ export async function PATCH(
       validatedData.language = validateEnum(body.language, ['id', 'en'], 'Bahasa')
     }
 
+    if (body.interviewStyle !== undefined) {
+      validatedData.interviewStyle = validateEnum(body.interviewStyle, ['santai', 'profesional', 'teknis'], 'Gaya interview')
+    }
+
     const interview = await InterviewService.updateInterview(id, validatedData)
     return NextResponse.json({ data: interview })
   } catch (error: unknown) {
@@ -107,7 +118,7 @@ export async function PATCH(
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
     console.error('[API Error] Failed to update interview:', error)
-    return NextResponse.json({ error: 'Waduh, sistemnya lagi capek buat nge-update sesi interview, refresh dikit abis itu coba lagi deh. 🚀' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal update sesi interview, coba lagi.' }, { status: 500 })
   }
 }
 
@@ -124,10 +135,14 @@ export async function DELETE(
     }
 
     const { id } = await params
+    const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
     await InterviewService.deleteInterview(id)
     return NextResponse.json({ message: 'Interview deleted' })
   } catch (error: unknown) {
     console.error('[API Error] Failed to delete interview:', error)
-    return NextResponse.json({ error: 'Oops! Ada yang nyangkut nih pas ngapus sesi interview, coba tap lagi nanti ya. ✌️' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal hapus sesi interview, coba lagi.' }, { status: 500 })
   }
 }

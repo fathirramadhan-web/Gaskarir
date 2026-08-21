@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { LoadingResult } from '@/components/loading-result'
 import { useQuestions, useInterview, startInterview, submitAnswer, getAnswerFeedback, generateResult, submitQnaQuestion, getExampleAnswer } from '@/hooks/use-api'
 import { useSpeechRecognition } from '@/hooks/use-speech'
+import { fetchApiBlob } from '@/lib/fetch-api'
 import { generateDynamicPersona, type Persona } from '@/lib/utils/persona'
 import styles from './session.module.css'
 
@@ -22,7 +23,7 @@ function cleanCombinedText(first: string | null, second: string | null): string 
   if (!second) return first || '';
   
   const fillers = ['Baik', 'Oke', 'Bagus', 'Sip', 'Ya', 'Ok', 'Great', 'Okay'];
-  let trimmedFirst = first.trim();
+  const trimmedFirst = first.trim();
   let trimmedSecond = second.trim();
   
   // If first already starts with a filler, check if second also starts with one and remove it
@@ -68,7 +69,7 @@ export default function InterviewSessionPage() {
   const { data: apiQuestions, loading: questionsLoading } = useQuestions(id !== 'demo' ? id : null)
   const { data: interviewData, loading: interviewLoading } = useInterview(id !== 'demo' ? id : null)
 
-  const [questions, setQuestions] = useState<any[]>(id === 'demo' ? FALLBACK_QUESTIONS : [])
+  const [questions, setQuestions] = useState<Array<{ id: string; question_order: number; question_text: string; question_type: string }>>(id === 'demo' ? FALLBACK_QUESTIONS : [])
 
   // Prevent re-access: redirect if interview is already completed or was previously in progress (refresh)
   useEffect(() => {
@@ -178,7 +179,7 @@ export default function InterviewSessionPage() {
       interviewData.job_title,
       interviewData.interview_type === 'technical' ? 'user' : 'hr',
       interviewData.question_count <= 5 ? 'santai' : interviewData.question_count <= 7 ? 'profesional' : 'teknis',
-      (interviewData as any).language || 'id',
+      (interviewData as { language?: string | null }).language || 'id',
       id,
       interviewData.company_name ?? undefined
     )
@@ -234,8 +235,7 @@ export default function InterviewSessionPage() {
     await new Promise(resolve => setTimeout(resolve, 600))
 
     try {
-      const voice = gender === 'female' ? 'shimmer' : 'onyx'
-      const response = await fetch('/api/tts', {
+      const blob = await fetchApiBlob('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -245,14 +245,6 @@ export default function InterviewSessionPage() {
         }),
       })
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}))
-        console.warn('[TTS] API failed, using browser fallback:', errorData.error || 'Failed to fetch TTS')
-        speakTextFallback(text, gender)
-        return
-      }
-
-      const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const audio = new Audio(url)
       audioRef.current = audio
@@ -508,7 +500,7 @@ export default function InterviewSessionPage() {
       micStreamRef.current = stream
       setIsMicActive(true) // Trigger re-render to hide the "Allow" button
       
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext
+      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
       const audioContext = new AudioContext()
       audioContextRef.current = audioContext
       
@@ -539,10 +531,11 @@ export default function InterviewSessionPage() {
       updateLevel()
       setMicError(null)
       console.log('[MicTest] Permission granted and visualizer started')
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsMicActive(false)
       
-      const isPermissionError = err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'
+      const errName = err instanceof Error ? err.name : ''
+      const isPermissionError = errName === 'NotAllowedError' || errName === 'PermissionDeniedError'
       if (!isPermissionError) {
         console.error('[MicTest] Unexpected error accessing microphone:', err)
       }
@@ -568,6 +561,13 @@ export default function InterviewSessionPage() {
     }
     setMicLevel(0)
   }
+
+  // Stop all mic resources (recognition + media stream + visualizer) — reuse for interview end
+  const stopAllMic = useCallback(() => {
+    stopRecording()
+    stopMicTest()
+    setIsMicActive(false)
+  }, [stopRecording])
 
   useEffect(() => {
     return () => stopMicTest()
@@ -664,7 +664,7 @@ export default function InterviewSessionPage() {
     
     // Get AI feedback — bubble stays on current question during this loading
     let fbComment: string | null = null
-    let nextQuestionItem: any = null
+    let nextQuestionItem: { text: string; type: string } | null = null
     if (currentTranscript && id !== 'demo') {
       console.log('[Interview] handleNext: fetching feedback...')
       try {
@@ -752,6 +752,7 @@ export default function InterviewSessionPage() {
   const confirmEnd = async () => {
     setShowExitModal(false)
     setSubmitting(true)
+    stopAllMic()
     if (audioRef.current) {
       audioRef.current.pause()
       audioRef.current = null

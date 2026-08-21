@@ -39,6 +39,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+CLAUDE.md
+# supabase
+supabase/.temp/
+.claude\agents
+# logs
+*.log
+*.err.log
+*.out.log
+
+# test/temp files
+test-*.mjs
 
 # Design files
 DESIGN.md

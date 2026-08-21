@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { fetchApi } from '@/lib/fetch-api'
 import styles from './setup.module.css'
 
 const STEPS = [
@@ -81,7 +82,7 @@ export default function AssessmentSetupPage() {
   const handleStartAssessment = async () => {
     setCreating(true)
     try {
-      const res = await fetch('/api/assessments', {
+      const data = await fetchApi<{ id: string }>('/api/assessments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -90,17 +91,17 @@ export default function AssessmentSetupPage() {
           companyName: companyName.trim() || undefined,
         }),
       })
-      const json = await res.json()
-      if (json.data?.id) {
-        router.push(`/assessment/${json.data.id}`)
+      if (data?.id) {
+        router.push(`/assessment/${data.id}`)
       } else {
-        throw new Error(json.error || 'Gagal membuat sesi assessment')
+        throw new Error('Gagal membuat sesi assessment')
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to create assessment:', err)
+      const errorMessage = err instanceof Error ? err.message : null
       setErrorModal({
         title: language === 'en' ? 'Failed' : 'Gagal',
-        message: err.message || (language === 'en' ? 'Failed to create assessment session.' : 'Gagal membuat sesi assessment.'),
+        message: errorMessage || (language === 'en' ? 'Failed to create assessment session.' : 'Gagal membuat sesi assessment.'),
       })
       setCreating(false)
     }

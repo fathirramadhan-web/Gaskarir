@@ -13,7 +13,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
-  { href: '/interview/history', icon: 'history', label: 'Riwayat' },
+  { href: '/history', icon: 'history', label: 'Riwayat' },
   { href: '/profile', icon: 'person', label: 'Profil' },
 ]
 
@@ -37,7 +37,7 @@ export function Sidebar() {
             key={item.label}
             href={item.href}
             className={
-              (pathname?.startsWith(item.href) || (item.label === 'Riwayat' && pathname?.startsWith('/interview'))) && item.href !== '#'
+              pathname?.startsWith(item.href) && item.href !== '#'
                 ? styles.navLinkActive
                 : styles.navLink
             }
@@ -71,7 +71,7 @@ export function BottomNav() {
   const pathname = usePathname()
   const items = [
     { href: '/dashboard', icon: 'home', label: 'Beranda' },
-    { href: '/interview/history', icon: 'history', label: 'Riwayat' },
+    { href: '/history', icon: 'history', label: 'Riwayat' },
     { href: '/profile', icon: 'person', label: 'Profil' },
   ]
 
@@ -83,7 +83,7 @@ export function BottomNav() {
             key={item.label}
             href={item.href}
             className={
-              (pathname?.startsWith(item.href) || (item.label === 'Riwayat' && pathname?.startsWith('/interview'))) && item.href !== '#'
+              pathname?.startsWith(item.href) && item.href !== '#'
                 ? styles.bottomNavLinkActive
                 : styles.bottomNavLink
             }

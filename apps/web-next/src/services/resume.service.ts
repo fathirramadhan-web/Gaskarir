@@ -22,9 +22,9 @@ export class ResumeService {
   }
 
   /**
-   * Get a single resume by ID
+   * Get a single resume by ID (with ownership check)
    */
-  static async getResume(resumeId: string): Promise<ResumeRow> {
+  static async getResume(resumeId: string, userId: string): Promise<ResumeRow> {
     const supabase = await createClient()
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,6 +32,7 @@ export class ResumeService {
       .from('resumes')
       .select('*')
       .eq('id', resumeId)
+      .eq('user_id', userId)
       .single()
 
     if (error) throw error
@@ -99,11 +100,11 @@ export class ResumeService {
   /**
    * Delete a resume and its storage file
    */
-  static async deleteResume(resumeId: string) {
+  static async deleteResume(resumeId: string, userId: string) {
     const supabase = await createClient()
 
-    // Get the resume to find the file path
-    const resume = await this.getResume(resumeId)
+    // Get the resume to find the file path (with ownership check)
+    const resume = await this.getResume(resumeId, userId)
 
     // Delete from storage
     const { error: storageError } = await supabase.storage

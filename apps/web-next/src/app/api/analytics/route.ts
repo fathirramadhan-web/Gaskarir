@@ -49,6 +49,6 @@ export async function GET(request: Request) {
     }
   } catch (error: unknown) {
     console.error('[API Error] Failed to get analytics:', error)
-    return NextResponse.json({ error: 'Hmm, koneksinya lagi galau nih pas ngambil data analitik, give us a sec terus coba lagi ya! ✨' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal ngambil data analitik, coba lagi.' }, { status: 500 })
   }
 }

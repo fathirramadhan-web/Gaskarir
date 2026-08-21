@@ -22,7 +22,7 @@ export async function GET() {
     return NextResponse.json({ data: profile })
   } catch (error: unknown) {
     console.error('[API Error] Failed to get profile:', error)
-    return NextResponse.json({ error: 'Waduh, sistemnya lagi capek buat ngambil data profil kamu, refresh dikit abis itu coba lagi deh. 🚀' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal ngambil data profil, coba lagi.' }, { status: 500 })
   }
 }
 
@@ -108,6 +108,6 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
     console.error('[API Error] Failed to update profile:', error)
-    return NextResponse.json({ error: 'Hmm, koneksinya lagi galau nih pas nge-update profil kamu, give us a sec terus coba lagi ya! ✨' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal update profil, cek koneksi terus coba lagi.' }, { status: 500 })
   }
 }

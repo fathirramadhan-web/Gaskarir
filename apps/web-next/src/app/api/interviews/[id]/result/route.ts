@@ -18,11 +18,15 @@ export async function GET(
     }
 
     const { id } = await params
+    const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
     const result = await ResultService.getResult(id)
     return NextResponse.json({ data: result })
   } catch (error: unknown) {
     console.error('[API Error] Failed to get result:', error)
-    return NextResponse.json({ error: 'Duh, servernya lagi ngambek nih pas nyiapin hasil evaluasi, coba bentar lagi ya! 🥺' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal ngambil hasil evaluasi, coba lagi.' }, { status: 500 })
   }
 }
 
@@ -39,6 +43,10 @@ export async function POST(
     }
 
     const { id } = await params
+    const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
 
     // Read and validate duration from request body (if provided)
     let durationSeconds = 0
@@ -67,9 +75,9 @@ export async function POST(
     await ProfileService.recordSession(user.id)
 
     return NextResponse.json({ data: result }, { status: 201 })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('generateResult error:', error)
     console.error('[API Error] Failed to generate result:', error)
-    return NextResponse.json({ error: 'Yah, maaf banget kita gagal bikin hasil evaluasi, ntar dicoba lagi ya kak! 🙏' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal bikin hasil evaluasi, coba lagi.' }, { status: 500 })
   }
 }

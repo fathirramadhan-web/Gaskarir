@@ -16,11 +16,15 @@ export async function GET(
     }
 
     const { id } = await params
+    const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
     const questions = await QuestionService.getQuestions(id)
     return NextResponse.json({ data: questions })
   } catch (error: unknown) {
     console.error('[API Error] Failed to get questions:', error)
-    return NextResponse.json({ error: 'Waduh, sistemnya lagi capek buat ngambil daftar soal, refresh dikit abis itu coba lagi deh. 🚀' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal ngambil daftar soal, coba lagi.' }, { status: 500 })
   }
 }
 
@@ -40,19 +44,23 @@ export async function POST(
 
     // Get the interview details to build the question generation params
     const interview = await InterviewService.getInterview(id)
+    if (!interview || interview.user_id !== user.id) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
 
     const questions = await QuestionService.generateQuestions(id, {
       jobTitle: interview.job_title,
       industry: interview.industry,
       jobDescription: interview.job_description || undefined,
       interviewType: interview.interview_type,
+      interviewStyle: (interview as unknown as { interview_style?: string }).interview_style as 'santai' | 'profesional' | 'teknis' | undefined,
       questionCount: interview.question_count,
-      language: (interview as any).language || 'id',
+      language: interview.language || 'id',
     })
 
     return NextResponse.json({ data: questions }, { status: 201 })
   } catch (error: unknown) {
     console.error('[API Error] Failed to generate questions:', error)
-    return NextResponse.json({ error: 'Duh, servernya lagi ngambek nih pas bikin soal, coba bentar lagi ya! 🥺' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal bikin soal, coba lagi.' }, { status: 500 })
   }
 }

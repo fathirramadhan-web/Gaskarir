@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { completeAssessment } from '@/lib/assessment-completion'
 import { ASSESSMENT_SECTION_ORDER, getAssessmentTiming } from '@/lib/assessment-time'
 import { AssessmentService } from '@/services/assessment.service'
+import type { AssessmentSessionType } from '@/types'
 
 // GET /api/assessments/[id] - get assessment with questions
 export async function GET(
@@ -34,10 +35,16 @@ export async function GET(
       }
     }
 
-    return NextResponse.json({ data: assessment })
-  } catch (error: any) {
+    // Strip correct_answer and explanation from questions before sending to client
+    const safeQuestions = (assessment.questions || []).map((q: Record<string, unknown>) => {
+      const { correct_answer, explanation, ...safe } = q
+      return safe
+    })
+
+    return NextResponse.json({ data: { ...assessment, questions: safeQuestions } })
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya!' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }
 
@@ -53,12 +60,11 @@ export async function PATCH(
 
     const { id } = await params
     const body = await request.json()
-    const { currentSection, startedAt } = body as {
+    const { currentSection } = body as {
       currentSection?: string
-      startedAt?: string
     }
 
-    if (!currentSection || !ASSESSMENT_SECTION_ORDER.includes(currentSection as any)) {
+    if (!currentSection || !ASSESSMENT_SECTION_ORDER.includes(currentSection as AssessmentSessionType)) {
       return NextResponse.json({ error: 'Invalid section' }, { status: 400 })
     }
 
@@ -71,10 +77,10 @@ export async function PATCH(
       return NextResponse.json({ data: assessment })
     }
 
-    const updated = await AssessmentService.updateSection(id, currentSection, startedAt)
+    const updated = await AssessmentService.updateSection(id, currentSection)
     return NextResponse.json({ data: updated })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya!' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { AssessmentService } from '@/services/assessment.service'
 import { generateWorkingPrincipleQuestions, generateCognitiveIQQuestions, generatePAPIKostickQuestions } from '@/services/ai.service'
+import { paginationSchema, createAssessmentSchema } from '@/lib/schemas'
 import type { AssessmentSessionType } from '@/types'
 
 // GET /api/assessments — list user's assessments
@@ -165,17 +166,27 @@ async function safeGeneratePAPIKostickQuestions(language: 'id' | 'en') {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const assessments = await AssessmentService.listByUser(user.id)
-    return NextResponse.json({ data: assessments })
-  } catch (error: any) {
+    const { page, limit } = paginationSchema.parse({
+      page: request.nextUrl.searchParams.get('page') || undefined,
+      limit: request.nextUrl.searchParams.get('limit') || undefined,
+    })
+
+    const { data, total } = await AssessmentService.listByUser(user.id, page, limit)
+    const totalPages = Math.ceil(total / limit)
+
+    return NextResponse.json({
+      data,
+      pagination: { page, limit, total, totalPages },
+    })
+  } catch (error: unknown) {
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, servernya lagi overthinking nih. Coba bentar lagi ya! 🫠' }, { status: 500 })
+    return NextResponse.json({ error: 'Server lagi error, coba lagi nanti.' }, { status: 500 })
   }
 }
 
@@ -187,18 +198,10 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const body = await request.json()
-    const { sessionType, language = 'id', companyName } = body as {
-      sessionType: AssessmentSessionType
-      language: 'id' | 'en'
-      companyName?: string
-    }
-
-    if (!sessionType) {
-      return NextResponse.json({ error: 'sessionType is required' }, { status: 400 })
-    }
+    const { sessionType, language = 'id', companyName } = createAssessmentSchema.parse(body)
 
     // Create assessment record
-    const assessment = await AssessmentService.create(user.id, sessionType, language, companyName)
+    const assessment = await AssessmentService.create(user.id, sessionType as AssessmentSessionType, language, companyName)
 
     // Generate questions based on session type
     let questions: Array<Record<string, unknown>> = []
@@ -270,11 +273,20 @@ export async function POST(request: NextRequest) {
     const savedQuestions = await AssessmentService.insertQuestions(assessment.id, questions)
     const startedAssessment = await AssessmentService.startClock(assessment.id)
 
-    return NextResponse.json({
-      data: { ...startedAssessment, questions: savedQuestions },
+    // Strip correct_answer and explanation before sending to client
+    const safeQuestions = savedQuestions.map(q => {
+      const { correct_answer, explanation, ...safe } = q as Record<string, unknown>
+      return safe
     })
-  } catch (error: any) {
+
+    return NextResponse.json({
+      data: { ...startedAssessment, questions: safeQuestions },
+    })
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === 'ZodError') {
+      return NextResponse.json({ error: 'Data tidak valid', details: error.message }, { status: 400 })
+    }
     console.error('[API Error] Create assessment failed:', error)
-    return NextResponse.json({ error: 'Duh, servernya lagi ngambek nih pas bikin soal, coba bentar lagi ya! 🥺' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal bikin soal, coba lagi.' }, { status: 500 })
   }
 }

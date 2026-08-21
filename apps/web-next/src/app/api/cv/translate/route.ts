@@ -1,40 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { createClient } from '@/lib/supabase/server'
+import { translateText } from '@/services/ai.service'
+import { cvTranslateSchema } from '@/lib/schemas'
+import { ZodError } from 'zod'
 
 export async function POST(req: NextRequest) {
   try {
-    const { text, targetLang } = await req.json()
-    if (!text) {
-      return NextResponse.json({ translated: '' })
-    }
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const apiKey = process.env.GEMINI_API_KEY
-    if (!apiKey) {
-      throw new Error('GEMINI_API_KEY not set')
-    }
+    const body = await req.json()
+    const { text, targetLang } = cvTranslateSchema.parse(body)
 
-    const genAI = new GoogleGenerativeAI(apiKey)
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
-    const prompt = `Translate the string values in the following JSON object into ${targetLang === 'en' ? 'professional English' : 'professional Indonesian'}. 
-Do NOT translate the keys or the structure. Maintain the professional tone, formatting, and any bullet points. Only return the raw JSON object without markdown formatting, code blocks or conversational filler.
-JSON to translate:
-${text}`
-
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    let translatedText = response.text().trim()
-    
-    // Clean up markdown json blocks if Gemini returns them
-    if (translatedText.startsWith('```json')) {
-        translatedText = translatedText.replace(/^```json/, '').replace(/```$/, '').trim()
-    } else if (translatedText.startsWith('```')) {
-        translatedText = translatedText.replace(/^```/, '').replace(/```$/, '').trim()
-    }
+    const translatedText = await translateText(text, targetLang || 'id')
 
     return NextResponse.json({ translated: translatedText })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof ZodError) {
+      const messages = error.issues.map(e => e.message).join('; ')
+      return NextResponse.json({ error: 'Data tidak valid', details: messages }, { status: 400 })
+    }
     console.error('Translation error:', error)
-    return NextResponse.json({ error: error.message || 'Translation failed' }, { status: 500 })
+    const message = error instanceof Error ? error.message : 'Translation failed'
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

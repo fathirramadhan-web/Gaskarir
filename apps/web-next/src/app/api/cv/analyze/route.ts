@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (file.size > MAX_SIZE) {
-        return NextResponse.json({ error: `File-nya kegedean bestie (${(file.size / 1024 / 1024).toFixed(1)}MB). Maksimal 5MB ya.` }, { status: 400 })
+        return NextResponse.json({ error: `File kegedean (${(file.size / 1024 / 1024).toFixed(1)}MB), maksimal 5MB.` }, { status: 400 })
       }
 
       fileName = file.name
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const analysis = await analyzeCVForATS(cvText, jobDescription || undefined)
+    const analysis = await analyzeCVForATS(cvText, jobDescription || undefined, user.id)
 
     const saved = await CVBuilderService.saveAnalysis(user.id, {
       fileName,
@@ -90,6 +90,6 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     console.error('[API] CV analyze failed:', error)
     console.error('[API Error]:', error)
-    return NextResponse.json({ error: 'Waduh, server lagi nge-freeze sebentar. Coba analisis CV-nya lagi bentar ya.' }, { status: 500 })
+    return NextResponse.json({ error: 'Gagal analisis CV, coba lagi.' }, { status: 500 })
   }
 }

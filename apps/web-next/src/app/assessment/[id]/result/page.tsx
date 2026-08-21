@@ -9,6 +9,32 @@ import { LoadingResult } from '@/components/loading-result'
 import { IQ_CATEGORIES, PAPI_CATEGORIES, PAPI_DIMENSIONS } from '@/types'
 import styles from '../../assessment.module.css'
 
+// Type definitions for assessment data
+interface AssessmentQuestion {
+  id: string
+  question_text: string
+  question_order: number
+  question_type?: string
+  category?: string
+  options?: Array<{ label: string; value: string; score?: number }>
+  correct_answer?: string
+  explanation?: string
+  pair_a?: string
+  pair_b?: string
+  papi_category_a?: string
+  papi_category_b?: string
+}
+
+interface AssessmentAnswer {
+  id: string
+  question_id: string
+  user_answer?: string
+  selected_pair?: string
+  score?: number
+  is_correct?: boolean
+  duration_seconds?: number
+}
+
 function ResultShell({ children }: { children: ReactNode }) {
   return (
     <div className={styles.assessmentResultPage}>
@@ -27,9 +53,26 @@ function ResultShell({ children }: { children: ReactNode }) {
   )
 }
 
+interface AssessmentResult {
+  language?: string | null
+  session_type?: string
+  status?: string
+  company_name?: string | null
+  total_score?: number | null
+  percentage?: number | null
+  iq_score?: number | null
+  iq_category?: string | null
+  papi_categories?: Record<string, number> | null
+  papi_dimensions?: Record<string, unknown> | null
+  duration_seconds?: number | null
+  questions?: AssessmentQuestion[]
+  answers?: AssessmentAnswer[]
+  [key: string]: unknown
+}
+
 export default function AssessmentResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  const [assessment, setAssessment] = useState<any>(null)
+  const [assessment, setAssessment] = useState<AssessmentResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const perPage = 5
@@ -71,9 +114,9 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
     return `${s} ${lang === 'en' ? 'sec' : 'dtk'}`
   }
 
-  function sumAnswerDuration(questions = assessment.questions || []) {
-    const questionIds = new Set(questions.map((q: any) => q.id))
-    return (assessment.answers || []).reduce((total: number, answer: any) => {
+  function sumAnswerDuration(questions: AssessmentQuestion[] = assessment.questions || []) {
+    const questionIds = new Set(questions.map((q: AssessmentQuestion) => q.id))
+    return (assessment.answers || []).reduce((total: number, answer: AssessmentAnswer) => {
       return questionIds.has(answer.question_id) ? total + (answer.duration_seconds || 0) : total
     }, 0)
   }
@@ -92,7 +135,7 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
   const renderWorkingPrinciple = () => {
     const answers = assessment.answers || []
     const questions = assessment.session_type === 'unified' 
-      ? (assessment.questions || []).filter((q: any) => q.category === 'working_principle')
+      ? (assessment.questions || []).filter((q: AssessmentQuestion) => q.category === 'working_principle')
 
       : (assessment.questions || [])
     const totalPages = Math.ceil(questions.length / perPage)
@@ -142,8 +185,8 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedQuestions.map((q: any, i: number) => {
-                    const answer = answers.find((a: any) => a.question_id === q.id)
+                  {paginatedQuestions.map((q: AssessmentQuestion, i: number) => {
+                    const answer = answers.find((a: AssessmentAnswer) => a.question_id === q.id)
                     const score = answer?.score || 0
                     const idx = (page - 1) * perPage + i + 1
                     return (
@@ -194,12 +237,12 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
     const iqScore = assessment.iq_score || 100
     const iqCategory = assessment.iq_category || 'Average'
     const iqQuestions = assessment.session_type === 'unified' 
-      ? (assessment.questions || []).filter((q: any) => q.category === 'cognitive_iq')
+      ? (assessment.questions || []).filter((q: AssessmentQuestion) => q.category === 'cognitive_iq')
       : (assessment.questions || [])
     
-    const iqAnswers = assessment.answers?.filter((a: any) => iqQuestions.some((q: any) => q.id === a.question_id)) || []
+    const iqAnswers = assessment.answers?.filter((a: AssessmentAnswer) => iqQuestions.some((q: AssessmentQuestion) => q.id === a.question_id)) || []
     const correctCount = assessment.session_type === 'unified' 
-      ? iqAnswers.filter((a: any) => a.is_correct).length 
+      ? iqAnswers.filter((a: AssessmentAnswer) => a.is_correct).length 
       : (assessment.total_score || 0)
 
     const categoryInfo = IQ_CATEGORIES.find(c => iqScore >= c.min && iqScore <= c.max)
@@ -374,7 +417,7 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
 
   const getPapiDescription = (code: string, score: number, lang: string) => {
     const level = score <= 3 ? 'low' : score <= 6 ? 'medium' : 'high';
-    const descriptions: Record<string, any> = {
+    const descriptions: Record<string, unknown> = {
       'N': { low: { id: 'Kurang terdorong untuk menyelesaikan tugas yang dimulai.', en: 'Less driven to complete started tasks.' }, medium: { id: 'Cukup bertanggung jawab dalam bekerja. Menjaga konsistensi penyelesaian tugas.', en: 'Quite responsible at work. Maintains consistency in task completion.' }, high: { id: 'Sangat terdorong untuk menyelesaikan tugas hingga tuntas tanpa henti.', en: 'Highly driven to complete tasks thoroughly without stopping.' } },
       'G': { low: { id: 'Cenderung menghindari beban kerja berat atau keras.', en: 'Tends to avoid heavy or hard workloads.' }, medium: { id: 'Kemauan tinggi untuk bekerja keras. Menunjukkan dedikasi dan ketekunan yang konsisten dalam mencapai tujuan kerja.', en: 'High willingness to work hard. Shows dedication and consistent perseverance in achieving work goals.' }, high: { id: 'Pekerja keras yang sangat intens, seringkali mengutamakan pekerjaan di atas segalanya.', en: 'Very intense hard worker, often prioritizing work above everything else.' } },
       'A': { low: { id: 'Kurang memiliki dorongan untuk mencapai prestasi tinggi.', en: 'Lacks the drive to achieve high performance.' }, medium: { id: 'Memiliki ambisi yang cukup untuk berprestasi dan sukses.', en: 'Has sufficient ambition to achieve and succeed.' }, high: { id: 'Tujuan jelas dengan ambisi tinggi dan kebutuhan akan kesuksesan. Secara konsisten berusaha untuk mencapai keunggulan dan prestasi.', en: 'Clear goals with high ambition and a need for success. Consistently strives for excellence and achievement.' } }
@@ -427,7 +470,7 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
   const renderPAPIKostick = () => {
     const papiScores: Record<string, number> = assessment.papi_categories || {}
     const questions = assessment.session_type === 'unified'
-      ? (assessment.questions || []).filter((q: any) => q.category === 'papi_kostick')
+      ? (assessment.questions || []).filter((q: AssessmentQuestion) => q.category === 'papi_kostick')
       : (assessment.questions || [])
     const orderedCodes = ['N', 'G', 'A', 'L', 'P', 'I', 'T', 'V', 'X', 'S', 'B', 'O', 'R', 'D', 'C', 'Z', 'E', 'K', 'F', 'W'];
     const angleOffset = -Math.PI / 2 - Math.PI / 10;
