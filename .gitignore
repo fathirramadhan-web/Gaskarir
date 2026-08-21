@@ -43,3 +43,7 @@ yarn-error.log*
 DESIGN.md
 design.md
 
+
+# Claude agent config (local only)
+.claude/
+CLAUDE.md
