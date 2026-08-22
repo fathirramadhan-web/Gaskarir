@@ -1438,6 +1438,340 @@ export default function CVBuilderPage() {
     }
   }
 
+  const previewInner = (
+    <>
+              {/* Header */}
+              <div className={styles.latexHeader}>
+                <h1 className={styles.latexName}>{personalInfo.fullName ? personalInfo.fullName : t('Nama Anda', 'Your Name')}</h1>
+                <div className={styles.latexContactRow}>
+                  {[
+                    personalInfo.phone && <span key="phone">{personalInfo.phone}</span>,
+                    personalInfo.email && <a key="email" href={`mailto:${personalInfo.email}`} className={styles.latexLink}>{personalInfo.email}</a>,
+                    personalInfo.linkedin && (
+                      <a key="linkedin" href={personalInfo.linkedin.startsWith('http') ? personalInfo.linkedin : `https://${personalInfo.linkedin}`} className={styles.latexLink} target="_blank" rel="noopener noreferrer">
+                        {personalInfo.linkedin.replace('https://', '').replace('http://', '').replace('www.', '')}
+                      </a>
+                    ),
+                    personalInfo.website && (
+                      <a key="website" href={personalInfo.website.startsWith('http') ? personalInfo.website : `https://${personalInfo.website}`} className={styles.latexLink} target="_blank" rel="noopener noreferrer">
+                        {personalInfo.website.replace('https://', '').replace('http://', '').replace('www.', '')}
+                      </a>
+                    ),
+                  ].filter(Boolean).reduce((prev: React.ReactNode[], curr, i) => {
+                    if (i > 0) prev.push(<span key={`sep-${i}`} className={styles.latexSep}> | </span>);
+                    prev.push(curr);
+                    return prev;
+                  }, [] as React.ReactNode[])}
+                </div>
+                {personalInfo.location && (
+                  <div className={styles.latexAddress}>{personalInfo.location}</div>
+                )}
+              </div>
+
+              {/* Summary */}
+              {summary && (
+                <div className={styles.latexSection}>
+                  <p className={styles.latexSummaryText}>{summary}</p>
+                </div>
+              )}
+
+              {/* Pendidikan */}
+              {education.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENDIDIKAN' : 'EDUCATION'}</div>
+                  {education.map(edu => (
+                    <div key={edu.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{edu.institution}</span>
+                        <span className={styles.latexItalic}>{edu.city || ''}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>
+                          {edu.degree}{edu.gpa ? ` | ${t('IPK', 'GPA')}: ${edu.gpa}${edu.maxGpa ? '/' + edu.maxGpa : ''}` : ''}
+                        </span>
+                        <span className={styles.latexItalic}>{formatMonthYear(edu.startDate)} — {edu.current ? t('Sekarang', 'Present') : formatMonthYear(edu.endDate)}</span>
+                      </div>
+                      {edu.description && (
+                        <ul className={styles.latexList}>
+                          {edu.description.split('\n').filter(Boolean).map((line, i) => (
+                            <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Pengalaman Kerja */}
+              {experience.filter(e => !isInternshipExperience(e)).length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENGALAMAN KERJA' : 'WORK EXPERIENCE'}</div>
+                  {experience.filter(e => !isInternshipExperience(e)).map(exp => (
+                    <div key={exp.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{exp.company}</span>
+                        <span className={styles.latexItalic}>{exp.location || ''}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{exp.title}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(exp.startDate)} — {exp.current ? t('Sekarang', 'Present') : formatMonthYear(exp.endDate)}</span>
+                      </div>
+                      {exp.description && (
+                        <ul className={styles.latexList}>
+                          {exp.description.split('\n').filter(Boolean).map((line, i) => (
+                            <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              {/* Pengalaman Magang */}
+              {experience.filter(e => isInternshipExperience(e)).length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENGALAMAN MAGANG' : 'INTERNSHIP EXPERIENCE'}</div>
+                  {experience.filter(e => isInternshipExperience(e)).map(exp => (
+                    <div key={exp.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{exp.company}</span>
+                        <span className={styles.latexItalic}>{exp.location || ''}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{exp.title}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(exp.startDate)} — {exp.current ? t('Sekarang', 'Present') : formatMonthYear(exp.endDate)}</span>
+                      </div>
+                      {exp.description && (
+                        <ul className={styles.latexList}>
+                          {exp.description.split('\n').filter(Boolean).map((line, i) => (
+                            <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Organisasi */}
+              {organizations.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'ORGANISASI' : 'ORGANIZATIONS'}</div>
+                  {organizations.map(org => (
+                    <div key={org.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{org.role}</span>
+                        <span className={styles.latexItalic}>{org.city || ''}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{org.organization}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(org.startDate)} — {org.current ? t('Sekarang', 'Present') : formatMonthYear(org.endDate)}</span>
+                      </div>
+                      {org.description && (
+                        <ul className={styles.latexList}>
+                          {org.description.split('\n').filter(Boolean).map((line, i) => (
+                            <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+
+              {/* Sertifikasi */}
+              {certifications.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'SERTIFIKASI' : 'CERTIFICATIONS'}</div>
+                  {certifications.map(cert => (
+                    <div key={cert.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{cert.name}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(cert.date)}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{cert.issuer} {cert.credentialId ? ` | ID: ${cert.credentialId}` : ''}</span>
+                        <span className={styles.latexItalic}></span>
+                      </div>
+                      {cert.url && (
+                        <div className={styles.latexRow} style={{ marginTop: '2px' }}>
+                          <a href={cert.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic', textDecoration: 'none' }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span> {t('Sertifikat', 'Certificate')}
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* Skills */}
+              {skills.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'KEAHLIAN TEKNIS' : 'TECHNICAL SKILLS'}</div>
+                  {(['Soft Skill', 'Hard Skill', 'Software'] as const).map(type => {
+                    const items = skills.filter((s: any) => s.type === type)
+                    if (items.length === 0) return null
+                    return (
+                      <div key={type} className={styles.latexRow} style={{ marginBottom: '2px' }}>
+                        <span className={styles.latexBold} style={{ minWidth: '90px' }}>{getSkillTypeLabel(type)}</span>
+                        <span className={styles.latexText} style={{ flex: 1 }}>
+                          {items.map((s: any) => showSkillLevel ? `${s.name} (${s.level}/5)` : s.name).join(', ')}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {/* Kursus */}
+              {courses.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'KURSUS & PELATIHAN' : 'COURSES & TRAINING'}</div>
+                  {courses.map(c => (
+                    <div key={c.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{c.name}</span>
+                        <span className={styles.latexItalic} style={{ fontWeight: 700 }}>{c.location || ''}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{c.organizer}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(c.startDate)} — {c.current ? t('Sekarang', 'Present') : formatMonthYear(c.endDate)}</span>
+                      </div>
+                      {c.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{c.description}</div>}
+                      {c.url && (
+                        <div className={styles.latexRow} style={{ marginTop: '2px' }}>
+                          <a href={c.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic', textDecoration: 'none' }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span> {t('Sertifikat', 'Certificate')}
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Prestasi */}
+              {achievements.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PRESTASI' : 'ACHIEVEMENTS'}</div>
+                  {achievements.map(a => (
+                    <div key={a.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{a.name}</span>
+                        <span className={styles.latexItalic}>{a.year}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{a.organizer} — {getAchievementLevelLabel(a.level)}</span>
+                      </div>
+                      {a.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{a.description}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Ekskul */}
+              {extracurriculars.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'EKSTRAKURIKULER' : 'EXTRACURRICULARS'}</div>
+                  {extracurriculars.map(e => (
+                    <div key={e.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{e.name}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexItalic}>{e.role}</span>
+                        <span className={styles.latexItalic}>{formatMonthYear(e.startDate)} — {e.current ? t('Sekarang', 'Present') : formatMonthYear(e.endDate)}</span>
+                      </div>
+                      {e.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{e.description}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Hobi */}
+              {hobbies.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'HOBI' : 'HOBBIES'}</div>
+                  <div className={styles.latexText}>{hobbies.map(h => h.name).join(', ')}</div>
+                </div>
+              )}
+
+              {/* Media Sosial */}
+              {socialMedias.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'MEDIA SOSIAL' : 'SOCIAL MEDIA'}</div>
+                  {socialMedias.map(s => {
+                    const icons: Record<string, string> = {
+                      'LinkedIn': 'link',
+                      'GitHub': 'terminal',
+                      'Instagram': 'photo_camera',
+                      'Twitter/X': 'share',
+                      'YouTube': 'play_circle',
+                      'Dribbble': 'palette',
+                      'Behance': 'brush',
+                      'Facebook': 'groups',
+                      'TikTok': 'music_note',
+                      'Medium': 'description',
+                    }
+                    return (
+                      <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.75rem' }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: '24px', opacity: 0.7 }}>{icons[s.platform] || 'public'}</span>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: 800, fontSize: '1rem', lineHeight: 1.2 }}>{s.platform}</div>
+                          <div style={{ fontSize: '0.85rem', opacity: 0.8, fontWeight: 700 }}>{s.username}</div>
+                        </div>
+                        {s.url && (
+                          <a href={s.url} target="_blank" rel="noopener noreferrer" style={{ color: '#000', display: 'flex' }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>open_in_new</span>
+                          </a>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {/* Portofolio */}
+              {portfolios.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PORTOFOLIO' : 'PORTFOLIO'}</div>
+                  {portfolios.map(p => (
+                    <div key={p.id} className={styles.latexEntry}>
+                      <div className={styles.latexRow}>
+                        <span className={styles.latexBold}>{p.name}</span>
+                      </div>
+                      <div className={styles.latexRow}>
+                        <a href={p.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic' }}>
+                          {p.url} <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span>
+                        </a>
+                      </div>
+                      {p.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{p.description}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Custom */}
+              {customItems.map(c => (
+                <div key={c.id} className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{(c.sectionTitle || '').toUpperCase()}</div>
+                  <div className={styles.latexText}>{c.content}</div>
+                </div>
+              ))}
+              {languages.length > 0 && (
+                <div className={styles.latexSection}>
+                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'BAHASA' : 'LANGUAGES'}</div>
+                  <div className={styles.latexText}>
+                    {languages.map(l => `${l.name} (${getFluencyLabel(l.fluency)})`).join(', ')}
+                  </div>
+                </div>
+              )}
+    </>
+  )
+
   return (
     <div className={styles.page}>
       {/* Error Modal */}
@@ -1504,6 +1838,10 @@ export default function CVBuilderPage() {
             })}
           </div>
         </div>
+
+        {/* Editor + Live Preview Grid */}
+        <div className={`${styles.editorGrid} ${step !== 8 ? styles.hasPreview : ''}`}>
+        <div>
 
         {/* Step 1: Personal Info */}
         {step === 1 && (
@@ -2039,338 +2377,7 @@ export default function CVBuilderPage() {
               <p className={styles.stepHeaderDesc}>{t('Review dan unduh CV Anda sebagai PDF atau DOCX.', 'Review and download your CV as PDF or DOCX.')}</p>
             </div>
 
-            <div ref={previewRef} className={styles.latexPreview}>
-              {/* Header */}
-              <div className={styles.latexHeader}>
-                <h1 className={styles.latexName}>{personalInfo.fullName ? personalInfo.fullName : t('Nama Anda', 'Your Name')}</h1>
-                <div className={styles.latexContactRow}>
-                  {[
-                    personalInfo.phone && <span key="phone">{personalInfo.phone}</span>,
-                    personalInfo.email && <a key="email" href={`mailto:${personalInfo.email}`} className={styles.latexLink}>{personalInfo.email}</a>,
-                    personalInfo.linkedin && (
-                      <a key="linkedin" href={personalInfo.linkedin.startsWith('http') ? personalInfo.linkedin : `https://${personalInfo.linkedin}`} className={styles.latexLink} target="_blank" rel="noopener noreferrer">
-                        {personalInfo.linkedin.replace('https://', '').replace('http://', '').replace('www.', '')}
-                      </a>
-                    ),
-                    personalInfo.website && (
-                      <a key="website" href={personalInfo.website.startsWith('http') ? personalInfo.website : `https://${personalInfo.website}`} className={styles.latexLink} target="_blank" rel="noopener noreferrer">
-                        {personalInfo.website.replace('https://', '').replace('http://', '').replace('www.', '')}
-                      </a>
-                    ),
-                  ].filter(Boolean).reduce((prev: React.ReactNode[], curr, i) => {
-                    if (i > 0) prev.push(<span key={`sep-${i}`} className={styles.latexSep}> | </span>);
-                    prev.push(curr);
-                    return prev;
-                  }, [] as React.ReactNode[])}
-                </div>
-                {personalInfo.location && (
-                  <div className={styles.latexAddress}>{personalInfo.location}</div>
-                )}
-              </div>
-
-              {/* Summary */}
-              {summary && (
-                <div className={styles.latexSection}>
-                  <p className={styles.latexSummaryText}>{summary}</p>
-                </div>
-              )}
-
-              {/* Pendidikan */}
-              {education.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENDIDIKAN' : 'EDUCATION'}</div>
-                  {education.map(edu => (
-                    <div key={edu.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{edu.institution}</span>
-                        <span className={styles.latexItalic}>{edu.city || ''}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexItalic}>
-                          {edu.degree}{edu.gpa ? ` | ${t('IPK', 'GPA')}: ${edu.gpa}${edu.maxGpa ? '/' + edu.maxGpa : ''}` : ''}
-                        </span>
-                        <span className={styles.latexItalic}>{formatMonthYear(edu.startDate)} — {edu.current ? t('Sekarang', 'Present') : formatMonthYear(edu.endDate)}</span>
-                      </div>
-                      {edu.description && (
-                        <ul className={styles.latexList}>
-                          {edu.description.split('\n').filter(Boolean).map((line, i) => (
-                            <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Pengalaman Kerja */}
-              {experience.filter(e => !isInternshipExperience(e)).length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENGALAMAN KERJA' : 'WORK EXPERIENCE'}</div>
-                  {experience.filter(e => !isInternshipExperience(e)).map(exp => (
-                    <div key={exp.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{exp.company}</span>
-                        <span className={styles.latexItalic}>{exp.location || ''}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexItalic}>{exp.title}</span>
-                        <span className={styles.latexItalic}>{formatMonthYear(exp.startDate)} — {exp.current ? t('Sekarang', 'Present') : formatMonthYear(exp.endDate)}</span>
-                      </div>
-                      {exp.description && (
-                        <ul className={styles.latexList}>
-                          {exp.description.split('\n').filter(Boolean).map((line, i) => (
-                            <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-              
-              {/* Pengalaman Magang */}
-              {experience.filter(e => isInternshipExperience(e)).length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PENGALAMAN MAGANG' : 'INTERNSHIP EXPERIENCE'}</div>
-                  {experience.filter(e => isInternshipExperience(e)).map(exp => (
-                    <div key={exp.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{exp.company}</span>
-                        <span className={styles.latexItalic}>{exp.location || ''}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexItalic}>{exp.title}</span>
-                        <span className={styles.latexItalic}>{formatMonthYear(exp.startDate)} — {exp.current ? t('Sekarang', 'Present') : formatMonthYear(exp.endDate)}</span>
-                      </div>
-                      {exp.description && (
-                        <ul className={styles.latexList}>
-                          {exp.description.split('\n').filter(Boolean).map((line, i) => (
-                            <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Organisasi */}
-              {organizations.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'ORGANISASI' : 'ORGANIZATIONS'}</div>
-                  {organizations.map(org => (
-                    <div key={org.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{org.role}</span>
-                        <span className={styles.latexItalic}>{org.city || ''}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexItalic}>{org.organization}</span>
-                        <span className={styles.latexItalic}>{formatMonthYear(org.startDate)} — {org.current ? t('Sekarang', 'Present') : formatMonthYear(org.endDate)}</span>
-                      </div>
-                      {org.description && (
-                        <ul className={styles.latexList}>
-                          {org.description.split('\n').filter(Boolean).map((line, i) => (
-                            <li key={i}>{line.replace(/^[-•]\s*/, '')}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-
-              {/* Sertifikasi */}
-              {certifications.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'SERTIFIKASI' : 'CERTIFICATIONS'}</div>
-                  {certifications.map(cert => (
-                    <div key={cert.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{cert.name}</span>
-                        <span className={styles.latexItalic}>{formatMonthYear(cert.date)}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexItalic}>{cert.issuer} {cert.credentialId ? ` | ID: ${cert.credentialId}` : ''}</span>
-                        <span className={styles.latexItalic}></span>
-                      </div>
-                      {cert.url && (
-                        <div className={styles.latexRow} style={{ marginTop: '2px' }}>
-                          <a href={cert.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic', textDecoration: 'none' }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span> {t('Sertifikat', 'Certificate')}
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {/* Skills */}
-              {skills.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'KEAHLIAN TEKNIS' : 'TECHNICAL SKILLS'}</div>
-                  {(['Soft Skill', 'Hard Skill', 'Software'] as const).map(type => {
-                    const items = skills.filter((s: any) => s.type === type)
-                    if (items.length === 0) return null
-                    return (
-                      <div key={type} className={styles.latexRow} style={{ marginBottom: '2px' }}>
-                        <span className={styles.latexBold} style={{ minWidth: '90px' }}>{getSkillTypeLabel(type)}</span>
-                        <span className={styles.latexText} style={{ flex: 1 }}>
-                          {items.map((s: any) => showSkillLevel ? `${s.name} (${s.level}/5)` : s.name).join(', ')}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-
-              {/* Kursus */}
-              {courses.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'KURSUS & PELATIHAN' : 'COURSES & TRAINING'}</div>
-                  {courses.map(c => (
-                    <div key={c.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{c.name}</span>
-                        <span className={styles.latexItalic} style={{ fontWeight: 700 }}>{c.location || ''}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexItalic}>{c.organizer}</span>
-                        <span className={styles.latexItalic}>{formatMonthYear(c.startDate)} — {c.current ? t('Sekarang', 'Present') : formatMonthYear(c.endDate)}</span>
-                      </div>
-                      {c.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{c.description}</div>}
-                      {c.url && (
-                        <div className={styles.latexRow} style={{ marginTop: '2px' }}>
-                          <a href={c.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic', textDecoration: 'none' }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span> {t('Sertifikat', 'Certificate')}
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Prestasi */}
-              {achievements.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PRESTASI' : 'ACHIEVEMENTS'}</div>
-                  {achievements.map(a => (
-                    <div key={a.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{a.name}</span>
-                        <span className={styles.latexItalic}>{a.year}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexItalic}>{a.organizer} — {getAchievementLevelLabel(a.level)}</span>
-                      </div>
-                      {a.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{a.description}</div>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Ekskul */}
-              {extracurriculars.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'EKSTRAKURIKULER' : 'EXTRACURRICULARS'}</div>
-                  {extracurriculars.map(e => (
-                    <div key={e.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{e.name}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexItalic}>{e.role}</span>
-                        <span className={styles.latexItalic}>{formatMonthYear(e.startDate)} — {e.current ? t('Sekarang', 'Present') : formatMonthYear(e.endDate)}</span>
-                      </div>
-                      {e.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{e.description}</div>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Hobi */}
-              {hobbies.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'HOBI' : 'HOBBIES'}</div>
-                  <div className={styles.latexText}>{hobbies.map(h => h.name).join(', ')}</div>
-                </div>
-              )}
-
-              {/* Media Sosial */}
-              {socialMedias.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'MEDIA SOSIAL' : 'SOCIAL MEDIA'}</div>
-                  {socialMedias.map(s => {
-                    const icons: Record<string, string> = {
-                      'LinkedIn': 'link',
-                      'GitHub': 'terminal',
-                      'Instagram': 'photo_camera',
-                      'Twitter/X': 'share',
-                      'YouTube': 'play_circle',
-                      'Dribbble': 'palette',
-                      'Behance': 'brush',
-                      'Facebook': 'groups',
-                      'TikTok': 'music_note',
-                      'Medium': 'description',
-                    }
-                    return (
-                      <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.75rem' }}>
-                        <span className="material-symbols-outlined" style={{ fontSize: '24px', opacity: 0.7 }}>{icons[s.platform] || 'public'}</span>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontWeight: 800, fontSize: '1rem', lineHeight: 1.2 }}>{s.platform}</div>
-                          <div style={{ fontSize: '0.85rem', opacity: 0.8, fontWeight: 700 }}>{s.username}</div>
-                        </div>
-                        {s.url && (
-                          <a href={s.url} target="_blank" rel="noopener noreferrer" style={{ color: '#000', display: 'flex' }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>open_in_new</span>
-                          </a>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-
-              {/* Portofolio */}
-              {portfolios.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'PORTOFOLIO' : 'PORTFOLIO'}</div>
-                  {portfolios.map(p => (
-                    <div key={p.id} className={styles.latexEntry}>
-                      <div className={styles.latexRow}>
-                        <span className={styles.latexBold}>{p.name}</span>
-                      </div>
-                      <div className={styles.latexRow}>
-                        <a href={p.url} target="_blank" rel="noopener noreferrer" className={styles.cvLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontStyle: 'italic' }}>
-                          {p.url} <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>open_in_new</span>
-                        </a>
-                      </div>
-                      {p.description && <div className={styles.latexText} style={{ marginTop: '2px', fontSize: '0.85rem' }}>{p.description}</div>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Custom */}
-              {customItems.map(c => (
-                <div key={c.id} className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{(c.sectionTitle || '').toUpperCase()}</div>
-                  <div className={styles.latexText}>{c.content}</div>
-                </div>
-              ))}
-              {languages.length > 0 && (
-                <div className={styles.latexSection}>
-                  <div className={styles.latexSectionTitle}>{cvLanguage === 'id' ? 'BAHASA' : 'LANGUAGES'}</div>
-                  <div className={styles.latexText}>
-                    {languages.map(l => `${l.name} (${getFluencyLabel(l.fluency)})`).join(', ')}
-                  </div>
-                </div>
-              )}
-
-            </div>
+            <div ref={previewRef} className={styles.latexPreview}>{previewInner}</div>
 
             <div className={styles.bottomNav}>
               <div style={{ display: 'flex', width: '100%', gap: '1rem', flexWrap: 'wrap' }}>
@@ -2391,6 +2398,20 @@ export default function CVBuilderPage() {
             </div>
           </div>
         )}
+
+        {/* Live Preview Pane (steps 1-7) */}
+        {step !== 8 && (
+          <div className={styles.previewPane}>
+            <div className={styles.previewPaneInner}>
+              <div className={styles.previewPaneTitle}>
+                <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>visibility</span> Live Preview
+              </div>
+              <div className={styles.latexPreview} style={{ transform: 'scale(0.85)', transformOrigin: 'top left', width: '117.65%' }}>{previewInner}</div>
+            </div>
+          </div>
+        )}
+        </div>
+        </div>
 
         {/* Modal State Management */}
         {eduModal === 'select' && (
@@ -3027,13 +3048,18 @@ export default function CVBuilderPage() {
                 <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Lokasi', 'Location')}</label><input className={styles.formInputSoft} placeholder="Jakarta / Online" value={courseForm.location || ''} onChange={e => setCourseForm({...courseForm, location: e.target.value})} /></div>
                 <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Link Kursus', 'Course Link')}</label><input className={styles.formInputSoft} placeholder="https://example.com/course" value={courseForm.url || ''} onChange={e => setCourseForm({...courseForm, url: e.target.value})} /></div>
                 <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
-                  <div className={styles.richTextContainer}>
-                    <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
-                      <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_bold</span></button>
-                      <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_italic</span></button>
-                      <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
-                    </div></div>
-                    <textarea className={styles.richTextarea} placeholder={t('Topik yang dipelajari, keahlian yang didapat...', 'Topics learned and skills gained...')} value={courseForm.description || ''} onChange={e => setCourseForm({...courseForm, description: e.target.value})} rows={3} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+                    <div className={styles.richTextContainer} style={{ flex: 1, marginBottom: 0 }}>
+                      <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
+                        <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_bold</span></button>
+                        <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_italic</span></button>
+                        <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setCourseForm({...courseForm, description: v}), courseForm.description || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
+                      </div></div>
+                      <textarea className={styles.richTextarea} placeholder={t('Topik yang dipelajari, keahlian yang didapat...', 'Topics learned and skills gained...')} value={courseForm.description || ''} onChange={e => setCourseForm({...courseForm, description: e.target.value})} rows={3} />
+                    </div>
+                    <button className={styles.aiBtn} type="button" onClick={() => handleGenerateAI('course_description', { name: courseForm.name, organizer: courseForm.organizer }, val => setCourseForm({...courseForm, description: val}))} disabled={generatingAI === 'course_description'}>
+                      <span className="material-symbols-outlined">{generatingAI === 'course_description' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'course_description' ? t('Membuat...', 'Generating...') : t('Buat dengan AI', 'Generate with AI')}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -3062,13 +3088,18 @@ export default function CVBuilderPage() {
                   <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Tahun', 'Year')}</label><input className={styles.formInputSoft} placeholder="2023" value={achForm.year || ''} onChange={e => setAchForm({...achForm, year: e.target.value})} /></div>
                 </div>
                 <div className={styles.formGroup}><label className={styles.formLabelSoft}>{t('Deskripsi', 'Description')}</label>
-                  <div className={styles.richTextContainer}>
-                    <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
-                      <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_bold</span></button>
-                      <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_italic</span></button>
-                      <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
-                    </div></div>
-                    <textarea className={styles.richTextarea} placeholder={t('Deskripsi prestasi dan pencapaian...', 'Describe the achievement and outcome...')} value={achForm.description || ''} onChange={e => setAchForm({...achForm, description: e.target.value})} rows={3} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+                    <div className={styles.richTextContainer} style={{ flex: 1, marginBottom: 0 }}>
+                      <div className={styles.richTextToolbar}><div className={styles.richTextTools}>
+                        <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('bold', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_bold</span></button>
+                        <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('italic', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_italic</span></button>
+                        <button className={styles.toolBtn} type="button" onMouseDown={e => e.preventDefault()} onClick={() => handleFormat('list', v => setAchForm({...achForm, description: v}), achForm.description || '')}><span className="material-symbols-outlined">format_list_bulleted</span></button>
+                      </div></div>
+                      <textarea className={styles.richTextarea} placeholder={t('Deskripsi prestasi dan pencapaian...', 'Describe the achievement and outcome...')} value={achForm.description || ''} onChange={e => setAchForm({...achForm, description: e.target.value})} rows={3} />
+                    </div>
+                    <button className={styles.aiBtn} type="button" onClick={() => handleGenerateAI('achievement_description', { name: achForm.name, organizer: achForm.organizer, level: achForm.level }, val => setAchForm({...achForm, description: val}))} disabled={generatingAI === 'achievement_description'}>
+                      <span className="material-symbols-outlined">{generatingAI === 'achievement_description' ? 'hourglass_empty' : 'magic_button'}</span> {generatingAI === 'achievement_description' ? t('Membuat...', 'Generating...') : t('Buat dengan AI', 'Generate with AI')}
+                    </button>
                   </div>
                 </div>
               </div>

@@ -96,6 +96,52 @@
   }
 }
 
+/* Editor + Live Preview split */
+.editorGrid {
+  display: block;
+}
+.editorGrid.hasPreview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem;
+}
+.previewPane {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+}
+.previewPaneInner {
+  border: 1.5px dashed #93c5fd;
+  border-radius: 12px;
+  padding: 1.25rem;
+  background: white;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.previewPaneTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: #2563eb;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+.previewPlaceholder {
+  color: #6b7280;
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 2rem 1rem;
+}
+@media (max-width: 1024px) {
+  .editorGrid.hasPreview {
+    grid-template-columns: 1fr;
+  }
+  .previewPane {
+    position: static;
+  }
+}
+
 @media (max-width: 640px) {
   .timeline {
     min-width: 656px;
