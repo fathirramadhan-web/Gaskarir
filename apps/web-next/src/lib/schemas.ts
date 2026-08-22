@@ -128,6 +128,7 @@ export const updateJobApplicationSchema = z.object({
   nextAction: z.string().max(500).optional(),
   deadline: z.string().optional(),
   appliedAt: z.string().optional(),
+  interviewSessionId: z.string().uuid().nullable().optional(),
 })
 
 export const saveJobSchema = z.object({

@@ -73,6 +73,7 @@ export default function JobTrackerPage() {
   const [formNextAction, setFormNextAction] = useState('')
   const [formDeadline, setFormDeadline] = useState('')
   const [sortBy, setSortBy] = useState<'updated' | 'deadline' | 'title'>('updated')
+  const [practiceInterviews, setPracticeInterviews] = useState<{ id: string; job_title: string; company_name: string | null; completed_at: string | null }[]>([])
 
   // Sort apps: updated desc (default), deadline asc, title A-Z
   const sortedApps = [...apps].sort((a, b) => {
@@ -210,6 +211,12 @@ export default function JobTrackerPage() {
     setFormNotes(app.notes || '')
     setFormNextAction(app.next_action || '')
     setFormDeadline(app.deadline || '')
+    // Load completed practice interviews once for linking
+    if (practiceInterviews.length === 0) {
+      fetchApi<{ id: string; job_title: string; company_name: string | null; completed_at: string | null }[]>('/api/interviews?limit=50')
+        .then(data => setPracticeInterviews(Array.isArray(data) ? data.filter(i => i.completed_at) : []))
+        .catch(() => {})
+    }
   }
 
   const filtered = (filter === 'all' ? sortedApps : sortedApps.filter(a => a.status === filter))
@@ -585,6 +592,34 @@ export default function JobTrackerPage() {
                   onChange={e => setFormNotes(e.target.value)}
                 />
               </div>
+              {practiceInterviews.length > 0 && (
+                <div>
+                  <label className={styles.formLabel}>Sesi Latihan Interview AI</label>
+                  <select
+                    className={styles.formSelect}
+                    value={(editApp as Application & { interview_session_id?: string | null }).interview_session_id || ''}
+                    onChange={async e => {
+                      const sessionId = e.target.value || null
+                      try {
+                        await fetchApi(`/api/jobs/applications/${editApp.id}`, {
+                          method: 'PUT',
+                          body: JSON.stringify({ interviewSessionId: sessionId }),
+                        })
+                        setEditApp({ ...editApp, interview_session_id: sessionId } as Application & { interview_session_id?: string | null })
+                      } catch (err) {
+                        console.error('Failed to link interview:', err)
+                      }
+                    }}
+                  >
+                    <option value="">— Belum ditautkan —</option>
+                    {practiceInterviews.map(iv => (
+                      <option key={iv.id} value={iv.id}>
+                        {iv.job_title}{iv.company_name ? ` — ${iv.company_name}` : ''} ({new Date(iv.completed_at!).toLocaleDateString('id-ID')})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
             <div className={styles.modalActions}>
               <button className={styles.btnModalCancel} onClick={resetForm}>Batal</button>

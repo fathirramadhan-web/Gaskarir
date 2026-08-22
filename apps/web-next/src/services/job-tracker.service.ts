@@ -222,6 +222,7 @@ export const JobTrackerService = {
     nextAction?: string
     deadline?: string
     appliedAt?: string
+    interviewSessionId?: string | null
   }) {
     const payload: Record<string, unknown> = { updated_at: new Date().toISOString() }
     if (updates.status !== undefined) payload.status = updates.status
@@ -229,6 +230,7 @@ export const JobTrackerService = {
     if (updates.nextAction !== undefined) payload.next_action = updates.nextAction
     if (updates.deadline !== undefined) payload.deadline = updates.deadline
     if (updates.appliedAt !== undefined) payload.applied_at = updates.appliedAt
+    if (updates.interviewSessionId !== undefined) payload.interview_session_id = updates.interviewSessionId
 
     const { data, error } = await supabase
       .from('job_applications')
