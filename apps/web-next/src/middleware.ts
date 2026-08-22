@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
-import { rateLimit, getClientIp } from '@/lib/rate-limit'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { validateCsrfToken, setCsrfCookie } from '@/lib/csrf'
 
 // Helper to determine the rate limiting category and limit per minute
@@ -60,7 +60,7 @@ export async function middleware(request: NextRequest) {
     const rateLimitKey = `rate-limit:${category}:${ip}`
     const windowMs = 60 * 1000 // 1 minute window
 
-    const result = rateLimit(rateLimitKey, limit, windowMs)
+    const result = await checkRateLimit(rateLimitKey, limit, windowMs)
 
     // If rate limit exceeded, return HTTP 429
     if (!result.success) {
