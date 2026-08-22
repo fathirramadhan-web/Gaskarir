@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Chainable Supabase mock for raw client (assessment uses @supabase/supabase-js)
-const mockSingle = vi.fn()
-const mockRange = vi.fn(() => ({ data: [], error: null, count: 0 }))
-const mockOrder = vi.fn(() => ({ single: mockSingle, range: mockRange }))
-const mockEq = vi.fn(() => ({ select: mockSelect, order: mockOrder, range: mockRange, single: mockSingle }))
-const mockSelect = vi.fn(() => ({ eq: mockEq, order: mockOrder, single: mockSingle }))
-const mockInsert = vi.fn(() => ({ select: mockSelect }))
-const mockUpdate = vi.fn(() => ({ eq: mockEq }))
-const mockFrom = vi.fn(() => ({
+const mockSingle: any = vi.fn()
+const mockRange: any = vi.fn(() => ({ data: [], error: null, count: 0 }))
+const mockOrder: any = vi.fn(() => ({ single: mockSingle, range: mockRange }))
+const mockEq: any = vi.fn(() => ({ select: mockSelect, order: mockOrder, range: mockRange, single: mockSingle }))
+const mockSelect: any = vi.fn(() => ({ eq: mockEq, order: mockOrder, single: mockSingle }))
+const mockInsert: any = vi.fn(() => ({ select: mockSelect }))
+const mockUpdate: any = vi.fn(() => ({ eq: mockEq }))
+const mockFrom: any = vi.fn(() => ({
   select: mockSelect,
   insert: mockInsert,
   update: mockUpdate,

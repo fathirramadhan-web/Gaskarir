@@ -69,7 +69,7 @@ describe('SEO utilities', () => {
       expect(meta.openGraph?.title).toBe('OG Test')
       expect(meta.openGraph?.description).toBe('OG description')
       expect(meta.openGraph?.locale).toBe('id_ID')
-      expect(meta.openGraph?.type).toBe('website')
+      expect((meta.openGraph as Record<string, unknown> | undefined)?.type).toBe('website')
     })
 
     it('should include Twitter card metadata', async () => {
@@ -80,7 +80,7 @@ describe('SEO utilities', () => {
       })
 
       expect(meta.twitter).toBeDefined()
-      expect(meta.twitter?.card).toBe('summary_large_image')
+      expect((meta.twitter as Record<string, unknown> | undefined)?.card).toBe('summary_large_image')
       expect(meta.twitter?.title).toBe('Twitter Test')
     })
 

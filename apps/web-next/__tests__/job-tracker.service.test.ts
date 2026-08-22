@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Chainable Supabase mock for raw client (job-tracker uses @supabase/supabase-js)
-const mockSingle = vi.fn()
-const mockEq = vi.fn(() => ({ select: mockSelect, order: mockOrder, single: mockSingle }))
-const mockSelect = vi.fn(() => ({ eq: mockEq, order: mockOrder, single: mockSingle }))
-const mockOrder = vi.fn(() => ({ data: [], error: null }))
-const mockInsert = vi.fn(() => ({ select: mockSelect }))
-const mockUpdate = vi.fn(() => ({ eq: mockEq }))
-const mockDelete = vi.fn(() => ({ eq: mockEq }))
-const mockFrom = vi.fn(() => ({
+const mockSingle: any = vi.fn()
+const mockEq: any = vi.fn(() => ({ select: mockSelect, order: mockOrder, single: mockSingle }))
+const mockSelect: any = vi.fn(() => ({ eq: mockEq, order: mockOrder, single: mockSingle }))
+const mockOrder: any = vi.fn(() => ({ data: [], error: null }))
+const mockInsert: any = vi.fn(() => ({ select: mockSelect }))
+const mockUpdate: any = vi.fn(() => ({ eq: mockEq }))
+const mockDelete: any = vi.fn(() => ({ eq: mockEq }))
+const mockFrom: any = vi.fn(() => ({
   select: mockSelect,
   insert: mockInsert,
   update: mockUpdate,
@@ -116,7 +116,7 @@ describe('JobTrackerService', () => {
       mockSingle.mockResolvedValue({ data: mockUpdated, error: null })
 
       const { JobTrackerService } = await import('@/services/job-tracker.service')
-      const result = await JobTrackerService.updateApplication('app-123', 'user-123', {
+      const result = await JobTrackerService.updateApplication('app-123', {
         status: 'interview',
         notes: 'Phone screen scheduled',
       })

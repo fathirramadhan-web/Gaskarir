@@ -111,7 +111,8 @@ export class AnalyticsService {
       .limit(limit)
 
     if (error) throw error
-    return (data || []).map((row) => ({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return ((data || []) as any[]).map((row) => ({
       id: row.id,
       job_title: row.job_title,
       company_name: row.company_name,

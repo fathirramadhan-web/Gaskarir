@@ -100,6 +100,24 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
 
   if (!assessment) return <ResultShell><div className={styles.emptyState}>Assessment not found.</div></ResultShell>
 
+  const data0: AssessmentResult = assessment
+  function sumAnswerDuration(questions: AssessmentQuestion[] = data0.questions || []) {
+    const questionIds = new Set(questions.map((q: AssessmentQuestion) => q.id))
+    return (data0.answers || []).reduce((total: number, answer: AssessmentAnswer) => {
+      return questionIds.has(answer.question_id) ? total + (answer.duration_seconds || 0) : total
+    }, 0)
+  }
+
+  function getSectionDuration(questions = data0.questions || []) {
+    const savedTotal = Number(data0.duration_seconds) || 0
+    if (sessionType !== 'unified') return savedTotal || sumAnswerDuration(questions)
+    return sumAnswerDuration(questions)
+  }
+
+  function getTotalDuration() {
+    return Number(data0.duration_seconds) || sumAnswerDuration()
+  }
+
   const lang = assessment.language || 'id'
   const sessionType = assessment.session_type
 
@@ -112,23 +130,6 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
     if (h > 0) return `${h}h ${m}m`
     if (m > 0) return `${m} ${lang === 'en' ? 'min' : 'menit'} ${s} ${lang === 'en' ? 'sec' : 'dtk'}`
     return `${s} ${lang === 'en' ? 'sec' : 'dtk'}`
-  }
-
-  function sumAnswerDuration(questions: AssessmentQuestion[] = assessment.questions || []) {
-    const questionIds = new Set(questions.map((q: AssessmentQuestion) => q.id))
-    return (assessment.answers || []).reduce((total: number, answer: AssessmentAnswer) => {
-      return questionIds.has(answer.question_id) ? total + (answer.duration_seconds || 0) : total
-    }, 0)
-  }
-
-  function getSectionDuration(questions = assessment.questions || []) {
-    const savedTotal = Number(assessment.duration_seconds) || 0
-    if (sessionType !== 'unified') return savedTotal || sumAnswerDuration(questions)
-    return sumAnswerDuration(questions)
-  }
-
-  function getTotalDuration() {
-    return Number(assessment.duration_seconds) || sumAnswerDuration()
   }
 
   // ─── RENDERERS ──────────────────────────────────────────────
@@ -165,7 +166,7 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
                 {formatDuration(getSectionDuration(questions))}
               </div>
               <div className={styles.resultBadge} style={{ background: 'var(--color-green)' }}>
-                {assessment.total_score || 0}/{assessment.max_score || (questions.length * 100) || 1200}
+                {Number(assessment.total_score) || 0}/{Number(assessment.max_score) || (questions.length * 100) || 1200}
               </div>
               <div className={styles.resultBadge} style={{ background: 'var(--color-secondary-container)' }}>
                 {assessment.percentage || 0}%
@@ -417,7 +418,8 @@ export default function AssessmentResultPage({ params }: { params: Promise<{ id:
 
   const getPapiDescription = (code: string, score: number, lang: string) => {
     const level = score <= 3 ? 'low' : score <= 6 ? 'medium' : 'high';
-    const descriptions: Record<string, unknown> = {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const descriptions: Record<string, any> = {
       'N': { low: { id: 'Kurang terdorong untuk menyelesaikan tugas yang dimulai.', en: 'Less driven to complete started tasks.' }, medium: { id: 'Cukup bertanggung jawab dalam bekerja. Menjaga konsistensi penyelesaian tugas.', en: 'Quite responsible at work. Maintains consistency in task completion.' }, high: { id: 'Sangat terdorong untuk menyelesaikan tugas hingga tuntas tanpa henti.', en: 'Highly driven to complete tasks thoroughly without stopping.' } },
       'G': { low: { id: 'Cenderung menghindari beban kerja berat atau keras.', en: 'Tends to avoid heavy or hard workloads.' }, medium: { id: 'Kemauan tinggi untuk bekerja keras. Menunjukkan dedikasi dan ketekunan yang konsisten dalam mencapai tujuan kerja.', en: 'High willingness to work hard. Shows dedication and consistent perseverance in achieving work goals.' }, high: { id: 'Pekerja keras yang sangat intens, seringkali mengutamakan pekerjaan di atas segalanya.', en: 'Very intense hard worker, often prioritizing work above everything else.' } },
       'A': { low: { id: 'Kurang memiliki dorongan untuk mencapai prestasi tinggi.', en: 'Lacks the drive to achieve high performance.' }, medium: { id: 'Memiliki ambisi yang cukup untuk berprestasi dan sukses.', en: 'Has sufficient ambition to achieve and succeed.' }, high: { id: 'Tujuan jelas dengan ambisi tinggi dan kebutuhan akan kesuksesan. Secara konsisten berusaha untuk mencapai keunggulan dan prestasi.', en: 'Clear goals with high ambition and a need for success. Consistently strives for excellence and achievement.' } }

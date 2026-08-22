@@ -64,7 +64,7 @@ export async function PATCH(
       currentSection?: string
     }
 
-    if (!currentSection || !ASSESSMENT_SECTION_ORDER.includes(currentSection as AssessmentSessionType)) {
+    if (!currentSection || !(ASSESSMENT_SECTION_ORDER as readonly string[]).includes(currentSection) && currentSection !== 'unified') {
       return NextResponse.json({ error: 'Invalid section' }, { status: 400 })
     }
 

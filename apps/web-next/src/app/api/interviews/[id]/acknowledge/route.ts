@@ -28,7 +28,7 @@ export async function POST(
     const acknowledgement = await generateGreetingAcknowledgement({
       jobTitle: interview.job_title,
       interviewerName,
-      language: interview.language || 'id',
+      language: (interview.language === 'en' ? 'en' : 'id'),
     })
 
     return NextResponse.json({ data: acknowledgement })

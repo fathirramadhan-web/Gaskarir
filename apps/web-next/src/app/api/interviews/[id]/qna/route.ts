@@ -39,7 +39,7 @@ export async function POST(
       jobTitle: interview.job_title,
       companyName: interview.company_name,
       questionOrStatement,
-      language: interview.language || 'id',
+      language: (interview.language === 'en' ? 'en' : 'id'),
     })
 
     return NextResponse.json({ data: response })

@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Chainable Supabase mock
-const mockSingle = vi.fn()
-const mockEq = vi.fn(() => ({ select: mockSelect, order: mockOrder, single: mockSingle, delete: mockDelete }))
-const mockOrder = vi.fn(() => ({ data: [], error: null, range: mockRange }))
-const mockRange = vi.fn(() => ({ data: [], error: null, count: 0 }))
-const mockSelect = vi.fn(() => ({ eq: mockEq, order: mockOrder, single: mockSingle }))
-const mockInsert = vi.fn(() => ({ select: mockSelect }))
-const mockUpdate = vi.fn(() => ({ eq: mockEq }))
-const mockIn = vi.fn(() => ({ eq: mockEq }))
-const mockDelete = vi.fn(() => ({ eq: mockEq, in: mockIn }))
-const mockFrom = vi.fn(() => ({
+const mockSingle: any = vi.fn()
+const mockEq: any = vi.fn(() => ({ select: mockSelect, order: mockOrder, single: mockSingle, delete: mockDelete }))
+const mockOrder: any = vi.fn(() => ({ data: [], error: null, range: mockRange }))
+const mockRange: any = vi.fn(() => ({ data: [], error: null, count: 0 }))
+const mockSelect: any = vi.fn(() => ({ eq: mockEq, order: mockOrder, single: mockSingle }))
+const mockInsert: any = vi.fn(() => ({ select: mockSelect }))
+const mockUpdate: any = vi.fn(() => ({ eq: mockEq }))
+const mockIn: any = vi.fn(() => ({ eq: mockEq }))
+const mockDelete: any = vi.fn(() => ({ eq: mockEq, in: mockIn }))
+const mockFrom: any = vi.fn(() => ({
   select: mockSelect,
   insert: mockInsert,
   update: mockUpdate,

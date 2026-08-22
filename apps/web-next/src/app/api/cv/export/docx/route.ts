@@ -53,6 +53,8 @@ interface LanguageItem {
 interface OrganizationItem {
   organization: string
   role: string
+  city?: string
+  current?: boolean
   startDate?: string
   endDate?: string
   description?: string
@@ -67,9 +69,17 @@ interface CertificationItem {
 }
 
 interface NamedItem {
-  name: string
+  name?: string
   type?: string
   level?: number
+  location?: string
+  organizer?: string
+  startDate?: string
+  endDate?: string
+  current?: boolean
+  year?: string
+  role?: string
+  description?: string
 }
 
 interface HobbyItem {
@@ -79,16 +89,20 @@ interface HobbyItem {
 interface SocialMediaItem {
   platform: string
   url: string
+  username?: string
 }
 
 interface PortfolioItem {
-  title: string
+  name?: string
+  title?: string
   url?: string
   description?: string
 }
 
 interface CustomItem {
-  title: string
+  sectionTitle?: string
+  title?: string
+  content?: string
   description?: string
 }
 
@@ -148,7 +162,7 @@ function bulletPoint(text: string): Paragraph {
   })
 }
 
-function formatMonthYear(dateString: string) {
+function formatMonthYear(dateString?: string) {
   if (!dateString) return ''
   const parts = dateString.split('-')
   if (parts.length < 2) return dateString
@@ -169,7 +183,7 @@ export async function POST(request: NextRequest) {
     const pi: PersonalInfo = data.personalInfo || {}
     const experiences: ExperienceItem[] = data.experience || []
     const educations: EducationItem[] = data.education || []
-    const skills: string[] = data.skills || []
+    const skills = (data.skills || []) as NamedItem[]
     const languages: LanguageItem[] = data.custom_sections?.languages || []
     const organizations: OrganizationItem[] = data.custom_sections?.organizations || []
     const certifications: CertificationItem[] = data.certifications || []
@@ -391,8 +405,8 @@ export async function POST(request: NextRequest) {
     if (courses.length > 0) {
       children.push(sectionTitle('KURSUS & PELATIHAN'))
       for (const c of courses) {
-        children.push(entryRow(c.name, c.location || '', true))
-        children.push(entryRow(c.organizer, `${formatMonthYear(c.startDate)} — ${c.current ? 'Sekarang' : formatMonthYear(c.endDate)}`, false, true))
+        children.push(entryRow(c.name || '', c.location || '', true))
+        children.push(entryRow(c.organizer || '', `${formatMonthYear(c.startDate)} — ${c.current ? 'Sekarang' : formatMonthYear(c.endDate)}`, false, true))
         if (c.description) {
           const lines = c.description.split('\n').filter(Boolean)
           for (const line of lines) {
@@ -407,8 +421,8 @@ export async function POST(request: NextRequest) {
     if (achievements.length > 0) {
       children.push(sectionTitle('PRESTASI'))
       for (const a of achievements) {
-        children.push(entryRow(a.name, a.year || '', true))
-        children.push(entryRow(`${a.organizer} — ${a.level}`, '', false, true))
+        children.push(entryRow(a.name || '', a.year || '', true))
+        children.push(entryRow(`${a.organizer || ''} — ${a.level ?? ''}`, '', false, true))
         if (a.description) {
           const lines = a.description.split('\n').filter(Boolean)
           for (const line of lines) {
@@ -423,8 +437,8 @@ export async function POST(request: NextRequest) {
     if (extracurriculars.length > 0) {
       children.push(sectionTitle('EKSTRAKURIKULER'))
       for (const e of extracurriculars) {
-        children.push(entryRow(e.name, '', true))
-        children.push(entryRow(e.role, `${formatMonthYear(e.startDate)} — ${e.current ? 'Sekarang' : formatMonthYear(e.endDate)}`, false, true))
+        children.push(entryRow(e.name || '', '', true))
+        children.push(entryRow(e.role || '', `${formatMonthYear(e.startDate)} — ${e.current ? 'Sekarang' : formatMonthYear(e.endDate)}`, false, true))
         if (e.description) {
           const lines = e.description.split('\n').filter(Boolean)
           for (const line of lines) {
@@ -468,8 +482,8 @@ export async function POST(request: NextRequest) {
     if (portfolios.length > 0) {
       children.push(sectionTitle('PORTOFOLIO'))
       for (const p of portfolios) {
-        children.push(entryRow(p.name, '', true))
-        children.push(entryRow(p.url, '', false, true))
+        children.push(entryRow(p.name || p.title || '', '', true))
+        children.push(entryRow(p.url || '', '', false, true))
         if (p.description) {
           const lines = p.description.split('\n').filter(Boolean)
           for (const line of lines) {

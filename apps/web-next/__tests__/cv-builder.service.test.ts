@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Chainable Supabase mock for raw client (cv-builder uses @supabase/supabase-js)
-const mockSingle = vi.fn()
-const mockEq = vi.fn(() => ({ select: mockSelect, order: mockOrder, single: mockSingle }))
-const mockOrder = vi.fn(() => ({ data: [], error: null }))
-const mockSelect = vi.fn(() => ({ eq: mockEq, order: mockOrder, single: mockSingle }))
-const mockInsert = vi.fn(() => ({ select: mockSelect }))
-const mockUpdate = vi.fn(() => ({ eq: mockEq }))
-const mockDelete = vi.fn(() => ({ eq: mockEq }))
-const mockFrom = vi.fn(() => ({
+const mockSingle: any = vi.fn()
+const mockEq: any = vi.fn(() => ({ select: mockSelect, order: mockOrder, single: mockSingle }))
+const mockOrder: any = vi.fn(() => ({ data: [], error: null }))
+const mockSelect: any = vi.fn(() => ({ eq: mockEq, order: mockOrder, single: mockSingle }))
+const mockInsert: any = vi.fn(() => ({ select: mockSelect }))
+const mockUpdate: any = vi.fn(() => ({ eq: mockEq }))
+const mockDelete: any = vi.fn(() => ({ eq: mockEq }))
+const mockFrom: any = vi.fn(() => ({
   select: mockSelect,
   insert: mockInsert,
   update: mockUpdate,
@@ -123,7 +123,7 @@ describe('CVBuilderService', () => {
       mockSingle.mockResolvedValue({ data: mockUpdated, error: null })
 
       const { CVBuilderService } = await import('@/services/cv-builder.service')
-      const result = await CVBuilderService.updateBuild('build-123', 'user-123', {
+      const result = await CVBuilderService.updateBuild('build-123', {
         title: 'Updated CV',
         summary: 'New summary',
       })

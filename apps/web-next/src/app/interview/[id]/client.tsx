@@ -179,7 +179,7 @@ export default function InterviewSessionPage() {
       interviewData.job_title,
       interviewData.interview_type === 'technical' ? 'user' : 'hr',
       interviewData.question_count <= 5 ? 'santai' : interviewData.question_count <= 7 ? 'profesional' : 'teknis',
-      (interviewData as { language?: string | null }).language || 'id',
+      (interviewData as { language?: string | null }).language === 'en' ? 'en' : 'id',
       id,
       interviewData.company_name ?? undefined
     )
@@ -492,8 +492,8 @@ export default function InterviewSessionPage() {
       micStreamRef.current = stream
       setIsMicActive(true) // Trigger re-render to hide the "Allow" button
       
-      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      const audioContext = new AudioContext()
+      const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      const audioContext: AudioContext = new AudioCtx!()
       audioContextRef.current = audioContext
       
       const source = audioContext.createMediaStreamSource(stream)
@@ -533,7 +533,7 @@ export default function InterviewSessionPage() {
       
       if (isPermissionError) {
         setMicError('Izin mikrofon ditolak. Silakan aktifkan izin di pengaturan browser kamu.')
-      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+      } else if ((err as Error).name === 'NotFoundError' || (err as Error).name === 'DevicesNotFoundError') {
         setMicError('Mikrofon tidak ditemukan. Pastikan perangkat kamu terpasang dengan benar.')
       } else {
         setMicError('Gagal mengakses mikrofon. Pastikan tidak ada aplikasi lain yang sedang menggunakannya.')
@@ -653,7 +653,8 @@ export default function InterviewSessionPage() {
     
     // Get AI feedback — bubble stays on current question during this loading
     let fbComment: string | null = null
-    let nextQuestionItem: { text: string; type: string } | null = null
+    type DynamicQuestion = { id: string; question_order: number; question_text: string; question_type: string }
+    let nextQuestionItem: DynamicQuestion | null = null
     if (currentTranscript && id !== 'demo') {
       try {
         const fb = await getAnswerFeedback(
@@ -667,7 +668,7 @@ export default function InterviewSessionPage() {
         )
         fbComment = fb.comment
         setFeedbackSentiment(fb.sentiment || 'neutral')
-        nextQuestionItem = fb.nextQuestion
+        nextQuestionItem = fb.nextQuestion ?? null
         setLoadingFeedback(false)
       } catch (err) {
         console.error('[Interview] handleNext: feedback FAILED:', err)
