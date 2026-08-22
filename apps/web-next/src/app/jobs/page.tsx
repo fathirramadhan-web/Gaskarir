@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import styles from './jobs-setup.module.css'
 import { fetchApi } from '@/lib/fetch-api'
@@ -25,7 +25,6 @@ interface JobListing {
 }
 
 const JOB_RESULTS_PER_PAGE = 10
-
 const ALLOWED_TYPES = [
   'application/pdf',
   'application/msword',
@@ -48,10 +47,37 @@ export default function JobFinderPage() {
   const [searched, setSearched] = useState(false)
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null)
   const [expandedJobs, setExpandedJobs] = useState<Record<string, boolean>>({})
+  const [visibleCount, setVisibleCount] = useState(JOB_RESULTS_PER_PAGE)
+  const [typeFilter, setTypeFilter] = useState<string>('all')
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set())
+  const [savedResumes, setSavedResumes] = useState<{ id: string; file_name: string; extracted_text?: string }[]>([])
+  const [useSavedResumeId, setUseSavedResumeId] = useState<string>('')
+
+  // Sort: match score desc first (null last), then original order
+  const sortedResults = [...results].sort((a, b) => {
+    if (a.matchScore != null && b.matchScore != null) return b.matchScore - a.matchScore
+    if (a.matchScore != null) return -1
+    if (b.matchScore != null) return 1
+    return 0
+  })
+
+  // Filter chips (client-side)
+  const typeOptions: string[] = ['all', ...Array.from(new Set(sortedResults.map(j => j.jobType).filter((t): t is string => !!t)))]
+  const filteredResults = typeFilter === 'all'
+    ? sortedResults
+    : sortedResults.filter(j => j.jobType === typeFilter)
+  const visibleResults = filteredResults.slice(0, visibleCount)
 
   function toggleExpandJob(id: string) {
     setExpandedJobs(prev => ({ ...prev, [id]: !prev[id] }))
   }
+
+  // Load saved resumes once (for "use saved CV" option)
+  useEffect(() => {
+    fetchApi<{ id: string; file_name: string; extracted_text?: string }[]>('/api/resumes')
+      .then(data => setSavedResumes(Array.isArray(data) ? data.filter(r => r.extracted_text) : []))
+      .catch(() => {})
+  }, [])
 
   function validateFile(file: File): string | null {
     const ext = '.' + file.name.split('.').pop()?.toLowerCase()
@@ -97,15 +123,21 @@ export default function JobFinderPage() {
     if (!query.trim()) return
     setSearching(true)
     setSearched(true)
+    setVisibleCount(JOB_RESULTS_PER_PAGE)
+    setTypeFilter('all')
+    setSavedIds(new Set())
 
     try {
-      // If CV file provided, extract text first
+      // If CV file provided, extract text first; else use saved resume text
       let cvText = ''
       if (cvFile) {
         const formData = new FormData()
         formData.append('file', cvFile)
         const extractJson = await fetchApi<{ extractedText?: string }>('/api/resumes/extract', { method: 'POST', body: formData })
         cvText = extractJson?.extractedText || ''
+      } else if (useSavedResumeId) {
+        const saved = savedResumes.find(r => r.id === useSavedResumeId)
+        cvText = saved?.extracted_text || ''
       }
 
       const json = await fetchApi<{ data?: JobListing[] } | JobListing[]>('/api/jobs/search', {
@@ -219,6 +251,28 @@ export default function JobFinderPage() {
           )}
         </div>
 
+        {/* Saved resume picker (only when no file uploaded) */}
+        {!cvFile && savedResumes.length > 0 && (
+          <div className={styles.neoCardOutline} style={{ cursor: 'default', padding: '1rem 1.25rem' }}>
+            <label style={{ fontWeight: 800, fontSize: '0.875rem', color: '#000', display: 'block', marginBottom: '0.5rem' }}>
+              Pakai CV tersimpan
+            </label>
+            <select
+              value={useSavedResumeId}
+              onChange={e => setUseSavedResumeId(e.target.value)}
+              style={{
+                width: '100%', padding: '0.6rem', border: '2px solid #000',
+                borderRadius: '8px', fontWeight: 700, fontSize: '0.9rem', background: '#fff',
+              }}
+            >
+              <option value="">— Tidak pakai CV —</option>
+              {savedResumes.map(r => (
+                <option key={r.id} value={r.id}>{r.file_name}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {/* Search Form */}
         <div className={styles.neoCardOutline} style={{ cursor: 'default' }}>
           <div className={styles.neoCardHeader}>
@@ -314,11 +368,36 @@ export default function JobFinderPage() {
           <div style={{ marginTop: '2rem' }}>
             <div className={styles.sectionLabel}>
               {results.length > 0
-                ? `${results.length} Lowongan Ditemukan`
+                ? `${filteredResults.length} Lowongan Ditemukan`
                 : 'Tidak ada lowongan ditemukan'}
             </div>
 
-            {results.map((job: JobListing, i: number) => (
+            {/* Type filter chips */}
+            {results.length > 0 && typeOptions.length > 2 && (
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                {typeOptions.map(tp => (
+                  <button
+                    key={tp}
+                    onClick={() => { setTypeFilter(tp); setVisibleCount(JOB_RESULTS_PER_PAGE) }}
+                    style={{
+                      padding: '0.3rem 0.9rem',
+                      background: typeFilter === tp ? '#000' : '#fff',
+                      color: typeFilter === tp ? '#fff' : '#000',
+                      border: '2px solid #000',
+                      borderRadius: '999px',
+                      fontWeight: 800,
+                      fontSize: '0.8rem',
+                      cursor: 'pointer',
+                      boxShadow: typeFilter === tp ? '2px 2px 0 0 #6b7280' : '2px 2px 0 0 #000',
+                    }}
+                  >
+                    {tp === 'all' ? 'Semua' : tp}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {visibleResults.map((job: JobListing, i: number) => (
               <div key={i} className={styles.jobSavedCard}>
                 <div className={styles.jobTitleRow}>
                   <div className={styles.jobTitle}>{job.title}</div>
@@ -449,12 +528,15 @@ export default function JobFinderPage() {
                     </a>
                   )}
                   <button
+                    disabled={savedIds.has(job.externalId || String(i))}
                     onClick={async (e) => {
                       const btn = e.currentTarget
+                      const dedupKey = job.externalId || `${job.title}|${job.company}`
+                      if (savedIds.has(job.externalId || String(i))) return
                       btn.disabled = true
                       btn.textContent = 'Menyimpan...'
                       try {
-                        const saved = await fetchApi('/api/jobs', {
+                        await fetchApi('/api/jobs', {
                           method: 'POST',
                           body: JSON.stringify({
                             externalId: job.externalId,
@@ -471,6 +553,7 @@ export default function JobFinderPage() {
                             matchBreakdown: job.matchBreakdown,
                           }),
                         })
+                        setSavedIds(prev => new Set([...prev, dedupKey === job.externalId ? (job.externalId as string) : String(i)]))
                         btn.textContent = 'Tersimpan!'
                         btn.style.background = '#dcfce7'
                         btn.style.color = '#16a34a'
@@ -496,6 +579,25 @@ export default function JobFinderPage() {
                 </div>
               </div>
             ))}
+
+            {/* Load more */}
+            {filteredResults.length > visibleCount && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.25rem' }}>
+                <button
+                  onClick={() => setVisibleCount(c => c + JOB_RESULTS_PER_PAGE)}
+                  style={{
+                    padding: '0.6rem 1.5rem',
+                    background: '#fff', color: '#000',
+                    border: '2px solid #000', borderRadius: '8px',
+                    fontWeight: 800, fontSize: '0.9rem',
+                    cursor: 'pointer',
+                    boxShadow: '3px 3px 0 0 #000',
+                  }}
+                >
+                  Muat {Math.min(JOB_RESULTS_PER_PAGE, filteredResults.length - visibleCount)} lagi ({visibleCount}/{filteredResults.length})
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
