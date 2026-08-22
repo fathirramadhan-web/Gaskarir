@@ -6,6 +6,27 @@ import {
   decodeCvBuilderTextFromPdfMetadata,
 } from '@/lib/cv-builder-pdf-metadata'
 
+// pdfjs-dist legacy build expects browser globals in Node (Vercel serverless
+// has no DOM) — polyfill the minimum so module evaluation doesn't throw.
+if (typeof (globalThis as Record<string, unknown>).DOMMatrix === 'undefined') {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (globalThis as Record<string, unknown>).DOMMatrix = class DOMMatrixStub {
+    a = 1; b = 0; c = 0; d = 1; e = 0; f = 0
+    constructor(_init?: unknown) {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    static fromMatrix() { return new (globalThis as any).DOMMatrix() }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    multiply() { return new (globalThis as any).DOMMatrix() }
+    scale() { return new (globalThis as any).DOMMatrix() }
+    translate() { return new (globalThis as any).DOMMatrix() }
+    rotate() { return new (globalThis as any).DOMMatrix() }
+  }
+}
+if (typeof (globalThis as Record<string, unknown>).Path2D === 'undefined') {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (globalThis as Record<string, unknown>).Path2D = class Path2DStub {}
+}
+
 const MIN_TEXT_LENGTH = 10
 const PDF_OCR_PAGE_LIMIT = 2
 

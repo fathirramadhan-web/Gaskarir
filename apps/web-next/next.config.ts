@@ -13,6 +13,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // pdf-parse -> pdfjs-dist needs native canvas + DOMMatrix polyfills at runtime;
+  // keep it external so Vercel doesn't bundle a broken copy
+  serverExternalPackages: ["pdf-parse", "pdfjs-dist", "@napi-rs/canvas", "mammoth"],
   async headers() {
     return [
       {
