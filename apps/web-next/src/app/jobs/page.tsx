@@ -783,18 +783,18 @@ export default function JobFinderPage() {
                         await fetchApi('/api/jobs', {
                           method: 'POST',
                           body: JSON.stringify({
-                            externalId: job.externalId,
-                            title: job.title,
-                            company: job.company,
-                            location: job.location,
-                            jobType: job.jobType,
-                            description: job.description,
-                            requirements: job.requirements,
-                            salaryRange: job.salaryRange,
-                            applyUrl: job.applyUrl,
-                            source: job.source,
-                            matchScore: job.matchScore,
-                            matchBreakdown: job.matchBreakdown,
+                            ...(job.externalId ? { externalId: job.externalId } : {}),
+                            title: job.title || 'Lowongan',
+                            ...(job.company ? { company: job.company.substring(0, 200) } : {}),
+                            ...(job.location ? { location: job.location.substring(0, 200) } : {}),
+                            ...(job.jobType ? { jobType: job.jobType.substring(0, 50) } : {}),
+                            ...(job.description ? { description: job.description.substring(0, 10000) } : {}),
+                            ...(Array.isArray(job.requirements) && job.requirements.length ? { requirements: job.requirements.slice(0, 50).map((r: string) => String(r).substring(0, 500)) } : {}),
+                            ...(job.salaryRange ? { salaryRange: job.salaryRange.substring(0, 100) } : {}),
+                            ...(job.applyUrl && /^https?:\/\//.test(job.applyUrl) ? { applyUrl: job.applyUrl.substring(0, 500) } : {}),
+                            ...(job.source ? { source: job.source.substring(0, 100) } : {}),
+                            ...(typeof job.matchScore === 'number' && isFinite(job.matchScore) ? { matchScore: Math.min(Math.max(Math.round(job.matchScore), 0), 100) } : {}),
+                            ...(job.matchBreakdown && typeof job.matchBreakdown === 'object' ? { matchBreakdown: job.matchBreakdown as Record<string, unknown> } : {}),
                           }),
                         })
                         setSavedIds(prev => new Set([...prev, dedupKey === job.externalId ? (job.externalId as string) : String(i)]))
@@ -802,7 +802,8 @@ export default function JobFinderPage() {
                         btn.style.background = '#dcfce7'
                         btn.style.color = '#16a34a'
                         btn.style.borderColor = '#16a34a'
-                      } catch {
+                      } catch (err) {
+                        console.error('[Simpan] gagal:', err)
                         btn.textContent = 'Gagal'
                         btn.disabled = false
                         setTimeout(() => { btn.textContent = 'Simpan' }, 2000)
