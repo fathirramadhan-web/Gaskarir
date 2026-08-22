@@ -72,8 +72,15 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Prevent double onboarding for logged-in users
+  // Prevent double onboarding + require email verification (email signup).
+  // Google OAuth users have email_confirmed_at set automatically, so they pass through.
   if (user && request.nextUrl.pathname.startsWith('/onboarding')) {
+    if (!user.email_confirmed_at) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      url.search = ''
+      return NextResponse.redirect(url)
+    }
     const { data: profile } = await supabase
       .from('profiles')
       .select('onboarding_completed')

@@ -17,6 +17,7 @@ export default function LoginPage() {
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotMessage, setForgotMessage] = useState('')
   const [forgotLoading, setForgotLoading] = useState(false)
+  const [verifyEmail, setVerifyEmail] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -52,7 +53,14 @@ export default function LoginPage() {
       if (isLogin) {
         router.push('/dashboard')
       } else {
-        router.push('/onboarding')
+        // Email verification required: no session yet -> show check-email notice
+        const hasSession = !!data?.data?.session
+        if (hasSession) {
+          router.push('/onboarding')
+        } else {
+          setVerifyEmail(email)
+          setIsLogin(true)
+        }
       }
       router.refresh()
     } catch (err: unknown) {
@@ -105,6 +113,23 @@ export default function LoginPage() {
             {isLogin ? 'Masuk dengan akunmu' : 'Daftar akun baru kamu'}
           </p>
         </div>
+
+        {verifyEmail && (
+          <div
+            role="status"
+            style={{
+              background: '#fef9c3', border: '2px solid #eab308', borderRadius: '8px',
+              padding: '0.75rem 1rem', marginBottom: '1rem', textAlign: 'left',
+            }}
+          >
+            <div style={{ fontWeight: 800, fontSize: '0.875rem', color: '#854d0e', marginBottom: '0.25rem' }}>
+              Harap verifikasi email kamu
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#854d0e', lineHeight: 1.5 }}>
+              Email verifikasi telah dikirim ke <strong>{verifyEmail}</strong>. Klik link di email tersebut untuk mengaktifkan akun, lalu login kembali.
+            </div>
+          </div>
+        )}
 
         {error && <div className={styles.error}>{error}</div>}
 
