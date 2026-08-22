@@ -56,6 +56,7 @@ export default function JobFinderPage() {
   const [generatingLetterFor, setGeneratingLetterFor] = useState<string>('')
   const [savedSearches, setSavedSearches] = useState<SavedSearchRow[]>([])
   const [checkingSearchId, setCheckingSearchId] = useState<string>('')
+  const [breakdownJob, setBreakdownJob] = useState<string>('')
 
   interface SavedSearchRow {
     id: string
@@ -585,19 +586,65 @@ export default function JobFinderPage() {
                 <div className={styles.jobTitleRow}>
                   <div className={styles.jobTitle}>{job.title}</div>
                   {job.matchScore != null && (
-                    <span style={{
-                      padding: '0.25rem 0.75rem',
-                      background: job.matchScore >= 70 ? '#dcfce7' : '#fef9c3',
-                      border: `2px solid ${job.matchScore >= 70 ? '#16a34a' : '#eab308'}`,
-                      borderRadius: '999px',
-                      fontWeight: 800,
-                      fontSize: '0.875rem',
-                      color: job.matchScore >= 70 ? '#16a34a' : '#92400e',
-                    }}>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setBreakdownJob(breakdownJob === (job.externalId || String(i)) ? '' : (job.externalId || String(i) as string))}
+                      style={{
+                        padding: '0.25rem 0.75rem',
+                        background: job.matchScore >= 70 ? '#dcfce7' : '#fef9c3',
+                        border: `2px solid ${job.matchScore >= 70 ? '#16a34a' : '#eab308'}`,
+                        borderRadius: '999px',
+                        fontWeight: 800,
+                        fontSize: '0.875rem',
+                        color: job.matchScore >= 70 ? '#16a34a' : '#92400e',
+                        cursor: 'pointer',
+                      }}
+                    >
                       {Math.round(job.matchScore)}% Match
                     </span>
                   )}
                 </div>
+
+                {/* Match breakdown detail */}
+                {breakdownJob === (job.externalId || String(i)) && (() => {
+                  const bd = job.matchBreakdown as { skillsMatch?: number; experienceMatch?: number; educationMatch?: number; matchedSkills?: string[]; missingSkills?: string[] } | null | undefined
+                  if (!bd) return (
+                    <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 700, marginBottom: '0.5rem' }}>
+                      Detail rincian tidak tersedia untuk lowongan ini.
+                    </div>
+                  )
+                  return (
+                    <div style={{ background: '#f9fafb', border: '2px dashed #9ca3af', borderRadius: '8px', padding: '0.6rem 0.9rem', marginBottom: '0.5rem' }}>
+                      {[['Skill', bd.skillsMatch], ['Pengalaman', bd.experienceMatch], ['Pendidikan', bd.educationMatch]].map(([label, v]) => (
+                        typeof v === 'number' && (
+                          <div key={String(label)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                            <div style={{ width: '90px', fontWeight: 700, fontSize: '0.7rem', color: '#374151' }}>{label}</div>
+                            <div style={{ flex: 1, height: '8px', background: '#e5e7eb', borderRadius: '999px', overflow: 'hidden' }}>
+                              <div style={{ width: `${Math.min(v, 100)}%`, height: '100%', background: v >= 70 ? '#16a34a' : '#eab308' }} />
+                            </div>
+                            <div style={{ width: '34px', fontWeight: 800, fontSize: '0.7rem', textAlign: 'right' }}>{Math.round(v)}%</div>
+                          </div>
+                        )
+                      ))}
+                      {Array.isArray(bd.matchedSkills) && bd.matchedSkills.length > 0 && (
+                        <div style={{ marginTop: '0.4rem', display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                          {bd.matchedSkills.slice(0, 8).map((s, si) => (
+                            <span key={si} style={{ fontSize: '0.65rem', fontWeight: 800, padding: '0.1rem 0.45rem', borderRadius: '999px', background: '#dcfce7', color: '#15803d', border: '1px solid #16a34a' }}>{s}</span>
+                          ))}
+                        </div>
+                      )}
+                      {Array.isArray(bd.missingSkills) && bd.missingSkills.length > 0 && (
+                        <div style={{ marginTop: '0.3rem', display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                          {bd.missingSkills.slice(0, 6).map((s, si) => (
+                            <span key={si} style={{ fontSize: '0.65rem', fontWeight: 800, padding: '0.1rem 0.45rem', borderRadius: '999px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #dc2626' }}>{s}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()}
+
                 <div className={styles.jobCompany}>{job.company} • {job.location}</div>
 
                 {/* Job Type & Salary */}
