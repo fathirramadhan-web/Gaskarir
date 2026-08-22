@@ -52,6 +52,8 @@ export default function JobFinderPage() {
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set())
   const [savedResumes, setSavedResumes] = useState<{ id: string; file_name: string; extracted_text?: string }[]>([])
   const [useSavedResumeId, setUseSavedResumeId] = useState<string>('')
+  const [coverLetter, setCoverLetter] = useState<{ title: string; text: string } | null>(null)
+  const [generatingLetterFor, setGeneratingLetterFor] = useState<string>('')
 
   // Sort: match score desc first (null last), then original order
   const sortedResults = [...results].sort((a, b) => {
@@ -70,6 +72,40 @@ export default function JobFinderPage() {
 
   function toggleExpandJob(id: string) {
     setExpandedJobs(prev => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  function getCvTextForLetter(): string {
+    if (cvFile) return '' // handled by caller via extract flow
+    const saved = savedResumes.find(r => r.id === useSavedResumeId)
+    return saved?.extracted_text || ''
+  }
+
+  async function handleCoverLetter(job: JobListing, i: number) {
+    const key = job.externalId || String(i)
+    setGeneratingLetterFor(key)
+    try {
+      let cvText = getCvTextForLetter()
+      if (cvFile) {
+        const formData = new FormData()
+        formData.append('file', cvFile)
+        const extractJson = await fetchApi<{ extractedText?: string }>('/api/resumes/extract', { method: 'POST', body: formData })
+        cvText = extractJson?.extractedText || ''
+      }
+      const json = await fetchApi<{ content: string }>('/api/jobs/cover-letter', {
+        method: 'POST',
+        body: JSON.stringify({
+          cvText,
+          jobTitle: job.title || 'Posisi',
+          company: job.company,
+          jobDescription: job.description,
+        }),
+      })
+      setCoverLetter({ title: `${job.title} — ${job.company || ''}`, text: json?.content || '' })
+    } catch (err: unknown) {
+      setErrorModal({ title: 'Gagal', message: err instanceof Error ? err.message : 'Gagal membuat surat lamaran.' })
+    } finally {
+      setGeneratingLetterFor('')
+    }
   }
 
   // Load saved resumes once (for "use saved CV" option)
@@ -171,6 +207,38 @@ export default function JobFinderPage() {
             <h2 className={styles.modalTitle}>{errorModal.title}</h2>
             <p className={styles.modalDesc}>{errorModal.message}</p>
             <button className={styles.modalBtn} onClick={() => setErrorModal(null)}>Mengerti</button>
+          </div>
+        </div>
+      )}
+
+      {/* Cover Letter Modal */}
+      {coverLetter && (
+        <div className={styles.modalOverlay} onClick={() => setCoverLetter(null)}>
+          <div className={styles.modalContent} style={{ maxWidth: '560px', width: '90%' }} onClick={e => e.stopPropagation()}>
+            <span className={`material-symbols-outlined ${styles.modalIcon}`} style={{ color: '#2563eb' }}>mail</span>
+            <h2 className={styles.modalTitle} style={{ fontSize: '1.1rem' }}>{coverLetter.title}</h2>
+            <div
+              style={{
+                textAlign: 'left', whiteSpace: 'pre-wrap', fontSize: '0.9rem', lineHeight: 1.6,
+                color: '#000', background: '#fff', border: '2px solid #000', borderRadius: '8px',
+                padding: '1rem 1.25rem', maxHeight: '50vh', overflowY: 'auto', margin: '0.75rem 0',
+              }}
+            >
+              {coverLetter.text}
+            </div>
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                className={styles.modalBtn}
+                onClick={() => navigator.clipboard.writeText(coverLetter.text).then(() => {
+                  const btn = document.activeElement as HTMLButtonElement
+                  if (btn) btn.textContent = 'Tersalin!'
+                  setTimeout(() => { if (btn) btn.textContent = 'Copy Surat' }, 1500)
+                })}
+              >
+                Copy Surat
+              </button>
+              <button className={styles.modalBtn} onClick={() => setCoverLetter(null)}>Tutup</button>
+            </div>
           </div>
         </div>
       )}
@@ -509,6 +577,20 @@ export default function JobFinderPage() {
 
                 {/* Action Buttons */}
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <button
+                    onClick={() => handleCoverLetter(job, i)}
+                    disabled={generatingLetterFor === (job.externalId || String(i))}
+                    style={{
+                      padding: '0.5rem 1rem',
+                      background: '#fef08a', color: '#000',
+                      border: '2px solid #000', borderRadius: '6px',
+                      fontWeight: 800, fontSize: '0.875rem',
+                      cursor: 'pointer',
+                      boxShadow: '3px 3px 0 0 #000',
+                    }}
+                  >
+                    {generatingLetterFor === (job.externalId || String(i)) ? 'Membuat surat...' : 'Buat Surat Lamaran'}
+                  </button>
                   {job.applyUrl && job.applyUrl !== '#' && (
                     <a
                       href={job.applyUrl}

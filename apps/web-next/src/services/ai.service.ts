@@ -1582,6 +1582,51 @@ Berikan skor (0-100) untuk:
   }
 }
 
+// Cover Letter Generation
+export async function generateCoverLetter(opts: {
+  cvText: string
+  jobTitle: string
+  company?: string
+  jobDescription?: string
+  userId?: string
+}): Promise<string> {
+  const lang = 'id'
+  const systemInstruction = `Anda adalah penulis CV profesional. Tulis surat lamaran (cover letter) berbahasa Indonesia yang profesional dan ATS-friendly.
+Aturan:
+- Maksimal 3 paragraf pendek (total 150-200 kata).
+- Paragraf 1: perkenalan dan posisi yang dilamar.
+- Paragraf 2: kecocokan skill/pengalaman kandidat dengan lowongan (berdasarkan CV).
+- Paragraf 3: penutup dan ajakan interview.
+- JANGAN mengarang pengalaman, skill, atau angka yang tidak ada di CV.
+- Tanpa markdown, tanpa bullet, tanpa placeholder seperti [Nama]. Gunakan data dari CV untuk nama kandidat jika ada, kalau tidak ada mulai dengan "Dengan hormat,".
+- Kembalikan HANYA isi surat.`
+
+  const cacheKey = buildCacheKey('cover-letter', { cvText: opts.cvText, jobTitle: opts.jobTitle, company: opts.company, jobDescription: opts.jobDescription }, opts.userId)
+  const cached = getCached<string>(cacheKey)
+  if (cached) return cached
+
+  try {
+    if (!ai) throw new Error('AI Provider not configured')
+
+    const response = await ai.chat.completions.create({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: `Posisi: ${opts.jobTitle}\nPerusahaan: ${opts.company || 'tidak disebutkan'}\n\nCV:\n${opts.cvText.substring(0, 8000)}\n\nJob Description:\n${(opts.jobDescription || '').substring(0, 4000)}` }
+      ],
+      temperature: 0.4,
+      max_tokens: 600,
+    })
+
+    const letter = response.choices[0]?.message?.content?.trim() || ''
+    setCache(cacheKey, letter, TTL.JOB_MATCH)
+    return letter
+  } catch (error) {
+    console.error('[AI] Failed to generate cover letter:', error)
+    throw error
+  }
+}
+
 // Example Answer Generation
 export async function generateExampleAnswer(opts: {
   jobTitle: string
