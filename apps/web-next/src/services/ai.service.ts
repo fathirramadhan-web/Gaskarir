@@ -1451,6 +1451,8 @@ export async function generateCVSectionContent(opts: {
     | 'education_description'
     | 'experience_description'
     | 'organization_description'
+    | 'achievement_description'
+    | 'course_description'
   context: string
   language?: 'id' | 'en'
 }): Promise<string> {
@@ -1463,6 +1465,8 @@ export async function generateCVSectionContent(opts: {
     education_description: lang === 'en' ? 'education description' : 'deskripsi pendidikan',
     experience_description: lang === 'en' ? 'work experience description' : 'deskripsi pengalaman kerja',
     organization_description: lang === 'en' ? 'organization experience description' : 'deskripsi pengalaman organisasi',
+    achievement_description: lang === 'en' ? 'achievement description' : 'deskripsi prestasi',
+    course_description: lang === 'en' ? 'course and certification description' : 'deskripsi kursus dan sertifikasi',
   }[opts.section]
   const formatInstruction = opts.section === 'summary'
     ? lang === 'en'

@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import styles from './builder.module.css'
+import { fetchApi } from '@/lib/fetch-api'
 import { SOFT_SKILLS, HARD_SKILLS, SOFTWARE_SKILLS } from './skills-data'
 
 interface PersonalInfo {
@@ -326,14 +327,12 @@ export default function CVBuilderPage() {
   async function handleGenerateAI(section: string, contextObj: any, setter: (val: string) => void) {
     try {
       setGeneratingAI(section)
-      const res = await fetch('/api/cv/generate-content', {
+      const contextStr = typeof contextObj === 'string' ? contextObj : JSON.stringify(contextObj)
+      const json = await fetchApi<{ content?: string }>('/api/cv/generate-content', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ section, context: contextObj, language: cvLanguage })
+        body: JSON.stringify({ section, context: contextStr, language: cvLanguage })
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || t('Gagal membuat konten dengan AI', 'Failed to generate content with AI'))
-      if (json.data?.content) setter(json.data.content)
+      if (json?.content) setter(json.content)
     } catch (err: any) {
       setErrorModal({ title: t('Gagal', 'Error'), message: err.message })
     } finally {
@@ -1805,7 +1804,7 @@ export default function CVBuilderPage() {
         </Link>
       </nav>
 
-      <div className={styles.container}>
+      <div className={`${styles.container} ${step !== 8 ? styles.containerWide : ''}`}>
         {/* Timeline */}
         <div className={styles.timelineViewport}>
           <div className={styles.timeline}>
@@ -2398,6 +2397,7 @@ export default function CVBuilderPage() {
             </div>
           </div>
         )}
+        </div>{/* /editor column */}
 
         {/* Live Preview Pane (steps 1-7) */}
         {step !== 8 && (
@@ -2410,7 +2410,6 @@ export default function CVBuilderPage() {
             </div>
           </div>
         )}
-        </div>
         </div>
 
         {/* Modal State Management */}

@@ -3,9 +3,11 @@
 import { useState, useRef } from 'react'
 import Link from 'next/link'
 import styles from './jobs-setup.module.css'
+import { fetchApi } from '@/lib/fetch-api'
 
 interface JobListing {
   id?: string
+  externalId?: string
   title?: string
   company?: string
   location?: string
@@ -16,6 +18,8 @@ interface JobListing {
   requirements?: string[]
   applyUrl?: string
   source?: string
+  datePosted?: string
+  emails?: string
   matchScore?: number | null
   matchBreakdown?: unknown
 }
@@ -100,22 +104,19 @@ export default function JobFinderPage() {
       if (cvFile) {
         const formData = new FormData()
         formData.append('file', cvFile)
-        const extractRes = await fetch('/api/resumes/extract', { method: 'POST', body: formData })
-        const extractJson = await extractRes.json()
-        cvText = extractJson.data?.extractedText || ''
+        const extractJson = await fetchApi<{ extractedText?: string }>('/api/resumes/extract', { method: 'POST', body: formData })
+        cvText = extractJson?.extractedText || ''
       }
 
-      const res = await fetch('/api/jobs/search', {
+      const json = await fetchApi<{ data?: JobListing[] } | JobListing[]>('/api/jobs/search', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           query: query.trim(),
           location: location.trim() || undefined,
           cvText: cvText || undefined,
         }),
       })
-      const json = await res.json()
-      setResults(json.data || [])
+      setResults(Array.isArray(json) ? json : (json as { data?: JobListing[] }).data || [])
     } catch (err: unknown) {
       console.error('Job search failed:', err)
       const message = err instanceof Error ? err.message : 'Pencarian gagal.'
@@ -394,12 +395,12 @@ export default function JobFinderPage() {
 
                 {job.description && (
                   <div style={{ fontSize: '0.875rem', color: '#4b5563', lineHeight: 1.5, marginBottom: '0.75rem', whiteSpace: 'pre-wrap' }}>
-                    {expandedJobs[job.externalId]
+                    {expandedJobs[job.externalId || String(i)]
                       ? job.description
                       : `${job.description.substring(0, 200)}${job.description.length > 200 ? '...' : ''}`}
                     {job.description.length > 200 && (
                       <button
-                        onClick={() => toggleExpandJob(job.externalId)}
+                        onClick={() => toggleExpandJob(job.externalId || String(i))}
                         style={{
                           background: 'none',
                           border: 'none',
@@ -412,7 +413,7 @@ export default function JobFinderPage() {
                           fontSize: '0.875rem'
                         }}
                       >
-                        {expandedJobs[job.externalId] ? 'Sembunyikan' : 'Selengkapnya'}
+                        {expandedJobs[job.externalId || String(i)] ? 'Sembunyikan' : 'Selengkapnya'}
                       </button>
                     )}
                   </div>
@@ -453,9 +454,8 @@ export default function JobFinderPage() {
                       btn.disabled = true
                       btn.textContent = 'Menyimpan...'
                       try {
-                        const res = await fetch('/api/jobs', {
+                        const saved = await fetchApi('/api/jobs', {
                           method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
                             externalId: job.externalId,
                             title: job.title,
@@ -471,16 +471,10 @@ export default function JobFinderPage() {
                             matchBreakdown: job.matchBreakdown,
                           }),
                         })
-                        if (res.ok) {
-                          btn.textContent = 'Tersimpan!'
-                          btn.style.background = '#dcfce7'
-                          btn.style.color = '#16a34a'
-                          btn.style.borderColor = '#16a34a'
-                        } else {
-                          btn.textContent = 'Gagal'
-                          btn.disabled = false
-                          setTimeout(() => { btn.textContent = 'Simpan' }, 2000)
-                        }
+                        btn.textContent = 'Tersimpan!'
+                        btn.style.background = '#dcfce7'
+                        btn.style.color = '#16a34a'
+                        btn.style.borderColor = '#16a34a'
                       } catch {
                         btn.textContent = 'Gagal'
                         btn.disabled = false

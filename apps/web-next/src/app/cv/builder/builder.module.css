@@ -97,12 +97,15 @@
 }
 
 /* Editor + Live Preview split */
+.containerWide {
+  max-width: 1500px;
+}
 .editorGrid {
   display: block;
 }
 .editorGrid.hasPreview {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   align-items: start;
   gap: 2rem;
 }
@@ -133,9 +136,12 @@
   text-align: center;
   padding: 2rem 1rem;
 }
-@media (max-width: 1024px) {
+@media (max-width: 860px) {
   .editorGrid.hasPreview {
     grid-template-columns: 1fr;
+  }
+  .editorGrid.hasPreview .timeline {
+    min-width: 0;
   }
   .previewPane {
     position: static;
