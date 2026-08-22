@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import styles from './tracker.module.css'
+import { fetchApi } from '@/lib/fetch-api'
 
 const STATUS_LIST = [
   { key: 'all', label: 'Semua', icon: 'list' },
@@ -71,17 +72,46 @@ export default function JobTrackerPage() {
   const [formNotes, setFormNotes] = useState('')
   const [formNextAction, setFormNextAction] = useState('')
   const [formDeadline, setFormDeadline] = useState('')
+  const [sortBy, setSortBy] = useState<'updated' | 'deadline' | 'title'>('updated')
+
+  // Sort apps: updated desc (default), deadline asc, title A-Z
+  const sortedApps = [...apps].sort((a, b) => {
+    if (sortBy === 'deadline') {
+      if (!a.deadline) return 1
+      if (!b.deadline) return -1
+      return a.deadline.localeCompare(b.deadline)
+    }
+    if (sortBy === 'title') return (a.title || '').localeCompare(b.title || '')
+    return (b.updated_at || '').localeCompare(a.updated_at || '')
+  })
+
+  function exportCsv() {
+    const rows = [
+      ['Posisi', 'Perusahaan', 'Status', 'Dilamar', 'Next Action', 'Deadline', 'Catatan'],
+      ...apps.map(a => [
+        a.title || '', a.company || '', STATUS_LABELS[a.status] || a.status,
+        a.applied_at ? a.applied_at.split('T')[0] : '',
+        a.next_action || '', a.deadline || '', (a.notes || '').replace(/\n/g, ' '),
+      ]),
+    ]
+    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n')
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `job-tracker-${new Date().toISOString().split('T')[0]}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
 
   const fetchData = useCallback(async () => {
     try {
-      const [appsRes, statsRes] = await Promise.all([
-        fetch('/api/jobs/applications'),
-        fetch('/api/jobs/stats'),
+      const [appsData, statsData] = await Promise.all([
+        fetchApi<Application[]>('/api/jobs/applications'),
+        fetchApi<Stats>('/api/jobs/stats'),
       ])
-      const appsJson = await appsRes.json()
-      const statsJson = await statsRes.json()
-      setApps(appsJson.data || [])
-      setStats(statsJson.data || { total: 0, saved: 0, applied: 0, interview: 0, offer: 0, accepted: 0, rejected: 0 })
+      setApps(Array.isArray(appsData) ? appsData : [])
+      setStats(statsData || { total: 0, saved: 0, applied: 0, interview: 0, offer: 0, accepted: 0, rejected: 0 })
     } catch (err) {
       console.error('Failed to fetch tracker data:', err)
     } finally {
@@ -110,9 +140,8 @@ export default function JobTrackerPage() {
     setFormLoading(true)
 
     try {
-      const res = await fetch('/api/jobs/applications', {
+      await fetchApi('/api/jobs/applications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: formTitle.trim(),
           company: formCompany.trim() || undefined,
@@ -122,10 +151,8 @@ export default function JobTrackerPage() {
           deadline: formDeadline || undefined,
         }),
       })
-      if (res.ok) {
-        resetForm()
-        fetchData()
-      }
+      resetForm()
+      fetchData()
     } catch (err) {
       console.error('Failed to add application:', err)
     } finally {
@@ -135,9 +162,8 @@ export default function JobTrackerPage() {
 
   async function handleUpdateStatus(appId: string, newStatus: string) {
     try {
-      await fetch(`/api/jobs/applications/${appId}`, {
+      await fetchApi(`/api/jobs/applications/${appId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus }),
       })
       fetchData()
@@ -150,9 +176,8 @@ export default function JobTrackerPage() {
     if (!editApp) return
     setFormLoading(true)
     try {
-      await fetch(`/api/jobs/applications/${editApp.id}`, {
+      await fetchApi(`/api/jobs/applications/${editApp.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status: formStatus,
           notes: formNotes.trim() || undefined,
@@ -172,7 +197,7 @@ export default function JobTrackerPage() {
   async function handleDeleteApp(appId: string) {
     if (!confirm('Hapus lamaran ini?')) return
     try {
-      await fetch(`/api/jobs/applications/${appId}`, { method: 'DELETE' })
+      await fetchApi(`/api/jobs/applications/${appId}`, { method: 'DELETE' })
       fetchData()
     } catch (err) {
       console.error('Failed to delete application:', err)
@@ -187,7 +212,7 @@ export default function JobTrackerPage() {
     setFormDeadline(app.deadline || '')
   }
 
-  const filtered = filter === 'all' ? apps : apps.filter(a => a.status === filter)
+  const filtered = (filter === 'all' ? sortedApps : sortedApps.filter(a => a.status === filter))
 
   function formatDate(dateStr: string | null) {
     if (!dateStr) return '-'
@@ -386,6 +411,34 @@ export default function JobTrackerPage() {
                 ({filtered.length})
               </span>
             </div>
+            {apps.length > 0 && (
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <select
+                  value={sortBy}
+                  onChange={e => setSortBy(e.target.value as typeof sortBy)}
+                  aria-label="Urutkan"
+                  style={{
+                    padding: '0.35rem 0.6rem', border: '2px solid #000', borderRadius: '8px',
+                    fontWeight: 700, fontSize: '0.8rem', background: '#fff', cursor: 'pointer',
+                  }}
+                >
+                  <option value="updated">Terbaru diupdate</option>
+                  <option value="deadline">Deadline terdekat</option>
+                  <option value="title">Nama A-Z</option>
+                </select>
+                <button
+                  onClick={exportCsv}
+                  title="Export CSV"
+                  style={{
+                    width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: '#fff', border: '2px solid #000', borderRadius: '8px', cursor: 'pointer',
+                    boxShadow: '2px 2px 0 0 #000',
+                  }}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>download</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {loading ? (
