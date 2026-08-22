@@ -116,7 +116,7 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
       // Auto-restart if we intended to keep recording (isRecordingRef is the intent)
       // BUT don't restart if there was a network error (let the UI handle retry)
       if (isRecordingRef.current) {
-        console.log('[Speech] Recognition ended unexpectedly, attempting to restart...')
+        console.warn('[Speech] Recognition ended unexpectedly')
         const timer = setTimeout(() => {
           if (isRecordingRef.current && !internalIsActiveRef.current) {
             try {

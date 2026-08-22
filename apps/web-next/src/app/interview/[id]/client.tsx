@@ -295,7 +295,6 @@ export default function InterviewSessionPage() {
 
     setGreetingPlayed(true)
     setActiveGreeting(introText)
-    console.log('[Interview] Triggering greeting speak')
     speakText(introText, generatedPersona.gender)
   }, [showIntro, showMicModal, greetingPlayed, generatedPersona, interviewData, speakText])
 
@@ -310,7 +309,6 @@ export default function InterviewSessionPage() {
     
     // Check if we should skip this automatic play (because handleNext handled it)
     if (skipNextSpeakRef.current) {
-      console.log('[Interview] Skipping automatic question speak (handled manually)')
       skipNextSpeakRef.current = false
       return
     }
@@ -319,7 +317,6 @@ export default function InterviewSessionPage() {
       const text = questions[currentQ].question_text
       const gender = generatedPersona?.gender || 'male'
       
-      console.log('[Interview] Triggering question speak:', currentQ)
       speakText(text, gender)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -341,7 +338,6 @@ export default function InterviewSessionPage() {
   const handleReady = useCallback(() => {
     if (userReady || isProcessingRef.current) return
     isProcessingRef.current = true
-    console.log('[Interview] Transitioning to READY state')
     
     const isEn = interviewData?.language === 'en'
     const fallback = isEn ? "Great, let's start." : "Bagus, mari kita mulai."
@@ -368,7 +364,6 @@ export default function InterviewSessionPage() {
     .then(res => res.json())
     .then(json => {
       const ack = json.data || fallback
-      console.log('[Interview] Received dynamic acknowledgement:', ack)
       setFeedbackComment(ack)
       setLoadingFeedback(false)
       // Set userReady NOW — greeting disappears, bubble shows ack + question 1
@@ -427,7 +422,6 @@ export default function InterviewSessionPage() {
                       !submitting;
 
     if (canListen) {
-       console.log('[Interview] Auto-starting mic after AI finished')
        // Small delay to ensure no echo from AI voice ends
        const timer = setTimeout(() => {
          // Double check state inside timeout to prevent race conditions
@@ -444,7 +438,6 @@ export default function InterviewSessionPage() {
   // Auto-stop recording when AI starts speaking
   useEffect(() => {
     if (isAiSpeaking && isRecording) {
-      console.log('[Interview] Auto-stopping mic because AI started speaking')
       stopRecording()
     }
   }, [isAiSpeaking, isRecording, stopRecording])
@@ -495,7 +488,6 @@ export default function InterviewSessionPage() {
 
   const startMicTest = async () => {
     try {
-      console.log('[MicTest] Requesting microphone permission...')
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       micStreamRef.current = stream
       setIsMicActive(true) // Trigger re-render to hide the "Allow" button
@@ -530,7 +522,6 @@ export default function InterviewSessionPage() {
       
       updateLevel()
       setMicError(null)
-      console.log('[MicTest] Permission granted and visualizer started')
     } catch (err: unknown) {
       setIsMicActive(false)
       
@@ -648,13 +639,11 @@ export default function InterviewSessionPage() {
       ? Math.round((Date.now() - answerStartTime) / 1000)
       : 0
 
-    console.log('[Interview] handleNext: processing Q', currentQ, '| transcript length:', currentTranscript?.length, '| id:', id)
 
     // Submit answer
     if (currentTranscript && id !== 'demo') {
       try {
         await submitAnswer(id, questions[currentQ].id, currentTranscript, duration)
-        console.log('[Interview] handleNext: answer submitted successfully')
       } catch (err) {
         console.error('Failed to submit answer:', err)
       }
@@ -666,7 +655,6 @@ export default function InterviewSessionPage() {
     let fbComment: string | null = null
     let nextQuestionItem: { text: string; type: string } | null = null
     if (currentTranscript && id !== 'demo') {
-      console.log('[Interview] handleNext: fetching feedback...')
       try {
         const fb = await getAnswerFeedback(
           id,
@@ -681,13 +669,11 @@ export default function InterviewSessionPage() {
         setFeedbackSentiment(fb.sentiment || 'neutral')
         nextQuestionItem = fb.nextQuestion
         setLoadingFeedback(false)
-        console.log('[Interview] handleNext: feedback received:', fbComment?.substring(0, 50))
       } catch (err) {
         console.error('[Interview] handleNext: feedback FAILED:', err)
         setLoadingFeedback(false)
       }
     } else {
-      console.log('[Interview] handleNext: skipping feedback (demo or no transcript)', { transcript: currentTranscript?.length, id })
     }
 
     // Attempt to append new question to local state before incrementing currentQ
@@ -703,7 +689,6 @@ export default function InterviewSessionPage() {
     if (fbComment && hasNextQuestion) {
       // Set feedback + advance to next question atomically
       // Bubble will show: feedback + next question text
-      console.log('[Interview] handleNext: showing feedback + Q', nextQIndex)
       skipNextSpeakRef.current = true
       setFeedbackComment(fbComment)
       setCurrentQ(nextQIndex)
@@ -714,7 +699,6 @@ export default function InterviewSessionPage() {
       speakText(combinedText, gender)
     } else if (fbComment) {
       // Last question — transition to QnA
-      console.log('[Interview] handleNext: last question, transitioning to QnA')
       const closingPrompt = interviewData?.language === 'en' 
         ? "That was the last question. Do you have any questions for me?" 
         : "Itu tadi pertanyaan terakhir. Apakah Anda memiliki pertanyaan untuk saya terkait posisi atau perusahaan ini?"
@@ -726,7 +710,6 @@ export default function InterviewSessionPage() {
       setIsQnaMode(true)
     } else {
       // No feedback (demo or error) — just move to next normally
-      console.log('[Interview] handleNext: NO feedback, advancing to Q', nextQIndex)
       setFeedbackComment(null)
       if (hasNextQuestion) {
         setCurrentQ(nextQIndex)
