@@ -54,6 +54,16 @@ export default function JobFinderPage() {
   const [useSavedResumeId, setUseSavedResumeId] = useState<string>('')
   const [coverLetter, setCoverLetter] = useState<{ title: string; text: string } | null>(null)
   const [generatingLetterFor, setGeneratingLetterFor] = useState<string>('')
+  const [savedSearches, setSavedSearches] = useState<SavedSearchRow[]>([])
+  const [checkingSearchId, setCheckingSearchId] = useState<string>('')
+
+  interface SavedSearchRow {
+    id: string
+    query: string
+    location: string | null
+    new_count: number
+    last_run_at: string | null
+  }
 
   // Sort: match score desc first (null last), then original order
   const sortedResults = [...results].sort((a, b) => {
@@ -113,7 +123,51 @@ export default function JobFinderPage() {
     fetchApi<{ id: string; file_name: string; extracted_text?: string }[]>('/api/resumes')
       .then(data => setSavedResumes(Array.isArray(data) ? data.filter(r => r.extracted_text) : []))
       .catch(() => {})
+    loadSavedSearches()
   }, [])
+
+  function loadSavedSearches() {
+    fetchApi<SavedSearchRow[]>('/api/jobs/saved-searches')
+      .then(data => setSavedSearches(Array.isArray(data) ? data : []))
+      .catch(() => {})
+  }
+
+  async function handleSaveSearch() {
+    try {
+      await fetchApi('/api/jobs/saved-searches', {
+        method: 'POST',
+        body: JSON.stringify({ query: query.trim(), location: location.trim() }),
+      })
+      loadSavedSearches()
+    } catch (err: unknown) {
+      setErrorModal({ title: 'Gagal', message: err instanceof Error ? err.message : 'Gagal simpan pencarian.' })
+    }
+  }
+
+  async function handleCheckSearch(id: string) {
+    setCheckingSearchId(id)
+    try {
+      const json = await fetchApi<{ total: number; newCount: number; firstRun: boolean }>(`/api/jobs/saved-searches/${id}/check`, { method: 'POST' })
+      setErrorModal({
+        title: 'Hasil Cek',
+        message: json.firstRun
+          ? `Baseline tersimpan: ${json.total} lowongan. Cek berikutnya akan hitung yang baru.`
+          : `${json.newCount} lowongan baru (dari ${json.total} total).`,
+      })
+      loadSavedSearches()
+    } catch (err: unknown) {
+      setErrorModal({ title: 'Gagal', message: err instanceof Error ? err.message : 'Gagal cek pencarian.' })
+    } finally {
+      setCheckingSearchId('')
+    }
+  }
+
+  async function handleDeleteSearch(id: string) {
+    try {
+      await fetchApi(`/api/jobs/saved-searches/${id}`, { method: 'DELETE' })
+      setSavedSearches(prev => prev.filter(s => s.id !== id))
+    } catch {}
+  }
 
   function validateFile(file: File): string | null {
     const ext = '.' + file.name.split('.').pop()?.toLowerCase()
@@ -392,7 +446,68 @@ export default function JobFinderPage() {
               {searching ? 'Mencari...' : 'Cari Lowongan'}
             </button>
           </div>
+          {query.trim() && !searching && (
+            <button
+              onClick={handleSaveSearch}
+              style={{
+                padding: '0.45rem 1rem', background: '#fff', color: '#000',
+                border: '2px solid #000', borderRadius: '8px',
+                fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer',
+                boxShadow: '2px 2px 0 0 #000', whiteSpace: 'nowrap',
+              }}
+            >
+              Simpan Pencarian
+            </button>
+          )}
         </div>
+
+        {/* Saved Searches Panel */}
+        {savedSearches.length > 0 && (
+          <div style={{ marginTop: '1.5rem' }}>
+            <div className={styles.sectionLabel}>Pencarian Tersimpan</div>
+            {savedSearches.map(s => (
+              <div key={s.id} className={styles.neoCardOutline} style={{ cursor: 'default', padding: '0.85rem 1.1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: '160px' }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#000' }}>
+                    {s.query}{s.location ? ` — ${s.location}` : ''}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#6b7280', fontWeight: 700 }}>
+                    {s.last_run_at ? `Cek terakhir: ${new Date(s.last_run_at).toLocaleDateString('id-ID')}` : 'Belum pernah dicek'}
+                    {s.new_count > 0 && ` — ${s.new_count} BARU`}
+                  </div>
+                </div>
+                {s.new_count > 0 && (
+                  <span style={{
+                    fontSize: '0.7rem', fontWeight: 800, padding: '0.2rem 0.6rem',
+                    borderRadius: '999px', background: '#dcfce7', color: '#15803d',
+                    border: '2px solid #16a34a',
+                  }}>{s.new_count} baru</span>
+                )}
+                <button
+                  onClick={() => handleCheckSearch(s.id)}
+                  disabled={checkingSearchId === s.id}
+                  style={{
+                    padding: '0.4rem 0.9rem', background: '#000', color: '#fff',
+                    border: '2px solid #000', borderRadius: '8px',
+                    fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer',
+                  }}
+                >
+                  {checkingSearchId === s.id ? 'Mengecek...' : 'Cek Baru'}
+                </button>
+                <button
+                  onClick={() => handleDeleteSearch(s.id)}
+                  aria-label="Hapus pencarian"
+                  style={{
+                    width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: '#fff', border: '2px solid #000', borderRadius: '8px', cursor: 'pointer',
+                  }}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>delete</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Loading State */}
         {searching && (
