@@ -1,5 +1,4 @@
 import mammoth from 'mammoth'
-import { PDFParse } from 'pdf-parse'
 import { extractResumeContent } from '@/services/ai.service'
 import {
   decodeCvBuilderTextFromPdfBuffer,
@@ -62,7 +61,16 @@ function getFileKind(file: File) {
   return 'document'
 }
 
+// Lazy-load pdf-parse at runtime (not module scope) so Next.js build-time
+// "collecting page data" never evaluates pdfjs-dist — its legacy build throws
+// `DOMMatrix is not defined` in Node without browser polyfills.
+async function loadPDFParse() {
+  const { PDFParse } = await import('pdf-parse')
+  return PDFParse
+}
+
 async function extractPdfText(buffer: Buffer) {
+  const PDFParse = await loadPDFParse()
   const parser = new PDFParse({ data: buffer })
 
   try {
@@ -74,6 +82,7 @@ async function extractPdfText(buffer: Buffer) {
 }
 
 async function extractPdfBuilderMetadataText(buffer: Buffer) {
+  const PDFParse = await loadPDFParse()
   const parser = new PDFParse({ data: buffer })
 
   try {
@@ -112,6 +121,7 @@ async function extractPdfBuilderMetadataText(buffer: Buffer) {
 }
 
 async function renderPdfPreviewImages(buffer: Buffer): Promise<InlineImage[]> {
+  const PDFParse = await loadPDFParse()
   const parser = new PDFParse({ data: buffer })
 
   try {
