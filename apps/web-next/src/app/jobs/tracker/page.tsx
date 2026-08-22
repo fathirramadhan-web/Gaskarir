@@ -214,6 +214,35 @@ export default function JobTrackerPage() {
       </nav>
 
       <div className={styles.container}>
+        {/* Pipeline funnel */}
+        {stats.total > 0 && (
+          <div style={{ background: '#fff', border: '3px solid #000', borderRadius: '10px', padding: '1rem 1.25rem', marginBottom: '1.5rem', boxShadow: '4px 4px 0 0 #000' }}>
+            <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#000', marginBottom: '0.6rem' }}>Pipeline</div>
+            {(() => {
+              const stages = [
+                { key: 'saved', label: 'Disimpan', n: stats.saved, color: '#6b7280' },
+                { key: 'applied', label: 'Dilamar', n: stats.applied, color: '#1d4ed8' },
+                { key: 'interview', label: 'Interview', n: stats.interview, color: '#eab308' },
+                { key: 'offer', label: 'Offering', n: stats.offer, color: '#16a34a' },
+                { key: 'accepted', label: 'Diterima', n: stats.accepted, color: '#15803d' },
+              ]
+              return stages.map(s => (
+                <div key={s.key} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.4rem' }}>
+                  <div style={{ width: '80px', fontWeight: 800, fontSize: '0.75rem', color: '#374151' }}>{s.label}</div>
+                  <div style={{ flex: 1, height: '14px', background: '#f3f4f6', borderRadius: '999px', overflow: 'hidden' }}>
+                    <div style={{
+                      width: `${Math.max((s.n / stats.total) * 100, s.n > 0 ? 6 : 0)}%`,
+                      height: '100%', background: s.color,
+                      transition: 'width 0.3s',
+                    }} />
+                  </div>
+                  <div style={{ width: '28px', fontWeight: 800, fontSize: '0.8rem', color: '#000', textAlign: 'right' }}>{s.n}</div>
+                </div>
+              ))
+            })()}
+          </div>
+        )}
+
         {/* Stats Overview */}
         <div className={styles.statsGrid}>
           <div className={styles.statCard}>
@@ -394,6 +423,15 @@ export default function JobTrackerPage() {
                     {app.applied_at && (
                       <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b7280' }}>
                         Apply: {formatDate(app.applied_at)}
+                      </span>
+                    )}
+                    {app.status === 'applied' && app.updated_at && Date.now() - new Date(app.updated_at).getTime() > 7 * 24 * 60 * 60 * 1000 && (
+                      <span style={{
+                        fontSize: '0.75rem', fontWeight: 800,
+                        padding: '0.2rem 0.6rem', borderRadius: '999px',
+                        background: '#ffedd5', color: '#c2410c', border: '2px solid #ea580c',
+                      }}>
+                        Follow up ({Math.floor((Date.now() - new Date(app.updated_at).getTime()) / (7 * 24 * 60 * 60 * 1000))} minggu)
                       </span>
                     )}
                     {app.deadline && (
