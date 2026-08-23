@@ -1173,3 +1173,13 @@
   .resultCard, .resultHero { box-shadow: 6px 6px 0 0 rgba(0,0,0,1); }
   .testHeader { flex-direction: column; }
 }
+
+
+@media (max-width: 640px) {
+  .papiTableWrapper {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    border: 2px solid #000;
+    border-radius: 8px;
+  }
+}
