@@ -48,6 +48,13 @@ export async function POST(
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
 
+    // Guard: questions may already exist (double POST from React StrictMode /
+    // retries). Never regenerate — return the existing set to keep it consistent.
+    const existing = await QuestionService.getQuestions(id)
+    if (existing.length > 0) {
+      return NextResponse.json({ data: existing })
+    }
+
     const questions = await QuestionService.generateQuestions(id, {
       jobTitle: interview.job_title,
       industry: interview.industry,

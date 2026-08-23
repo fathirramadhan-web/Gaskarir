@@ -1422,3 +1422,98 @@
     line-height: 1.45;
   }
 }
+
+/* ─── Mobile Responsive Enhancements ─── */
+@media (max-width: 640px) {
+  .page {
+    height: 100dvh;
+  }
+
+  .userVideoTopRight {
+    width: 72px;
+    height: 104px;
+    top: 0.5rem;
+    right: 0.5rem;
+    border-radius: 10px;
+  }
+
+  .userVideoTopRight span {
+    font-size: 2rem;
+  }
+
+  .aiAvatarCircle {
+    width: 88px;
+    height: 88px;
+    border-width: 3px;
+  }
+
+  .aiAvatarCircle span {
+    font-size: 2.4rem !important;
+  }
+
+  .chatBubble {
+    max-width: calc(100vw - 2rem);
+    max-height: 32vh;
+    border-radius: 18px;
+  }
+
+  .feedbackBubble {
+    max-width: calc(100vw - 2rem);
+    padding: 0.75rem 1rem;
+    font-size: 0.85rem;
+  }
+
+  .bottomArea {
+    gap: 0.6rem;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    width: 100%;
+  }
+
+  .listeningIndicator {
+    font-size: 0.8rem;
+    padding: 0 1rem;
+    text-align: center;
+  }
+
+  .bottomControlPill {
+    gap: 0.25rem;
+    padding: 0.4rem;
+    max-width: calc(100vw - 1.5rem);
+  }
+
+  .controlPillBtn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .controlPillBtn span {
+    font-size: 1.3rem;
+  }
+}
+
+@media (max-height: 600px) and (orientation: landscape) {
+  .centerStage {
+    gap: 0.75rem;
+    padding: 0.5rem;
+  }
+
+  .aiAvatarCircle {
+    width: 64px;
+    height: 64px;
+  }
+
+  .chatBubble {
+    max-height: 40vh;
+    font-size: 0.95rem;
+  }
+
+  .userVideoTopRight {
+    width: 56px;
+    height: 80px;
+  }
+
+  .bottomArea {
+    padding-bottom: 0.5rem;
+    gap: 0.4rem;
+  }
+}

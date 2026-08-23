@@ -19,7 +19,20 @@ export class QuestionService {
       .order('question_order', { ascending: true })
 
     if (error) throw error
-    return (data || []) as QuestionRow[]
+    const rows = (data || []) as QuestionRow[]
+
+    // Dedupe: legacy double-generation could insert two rows per order.
+    // Keep the LATEST row per question_order (created_at desc wins).
+    const byOrder = new Map<number, QuestionRow>()
+    for (const row of rows) {
+      const prev = byOrder.get(row.question_order)
+      if (!prev || (row.created_at ?? '') >= (prev.created_at ?? '')) {
+        byOrder.set(row.question_order, row)
+      }
+    }
+    return [...byOrder.values()].sort(
+      (a, b) => a.question_order - b.question_order
+    )
   }
 
   /**
