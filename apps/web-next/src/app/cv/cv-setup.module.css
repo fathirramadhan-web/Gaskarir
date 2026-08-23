@@ -1248,3 +1248,62 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ─── /cv page mobile fixes ─── */
+@media (max-width: 640px) {
+  .topBar {
+    padding: 1rem;
+  }
+
+  .title {
+    font-size: 1rem;
+    padding: 0 2.5rem;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  .brand,
+  .closeBtn {
+    left: 0.75rem;
+    right: 0.75rem;
+  }
+
+  .closeBtn {
+    left: auto;
+  }
+}
+
+/* Long filename must never push layout — truncate with ellipsis.
+   Applied via :where so inline-styled nodes in page.tsx stay untouched
+   where possible; the upload row uses global descendant guard below. */
+@media (max-width: 640px) {
+  .neoCardOutline > div {
+    min-width: 0;
+  }
+
+  .neoCardOutline div[style*='flex: 1'] {
+    min-width: 0;
+  }
+
+  .neoCardOutline div[style*='flex: 1'] > div:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  /* "Buat dengan AI" promo card: stack on narrow screens */
+  .neoCardOutline > div[style*='justify-content: space-between'] {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 0.5rem;
+  }
+
+  /* Bottom nav: make buttons full width when stacked */
+  .bottomNav > div,
+  .bottomNav .btnBack,
+  .bottomNav .btnNext {
+    width: 100%;
+  }
+}
