@@ -422,3 +422,23 @@
     justify-content: center;
   }
 }
+
+
+/* ─── Mobile: long filename & section cards ─── */
+@media (max-width: 640px) {
+  .heroFile {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: block;
+  }
+
+  .sectionCard {
+    padding: 1rem;
+  }
+
+  .sectionTitle {
+    font-size: 1.05rem;
+  }
+}
