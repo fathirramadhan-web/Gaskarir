@@ -266,3 +266,21 @@
   text-align: center;
   box-shadow: 2px 2px 0px 0px #000;
 }
+
+/* ─── Mobile ─── */
+@media (max-width: 480px) {
+  .page {
+    padding: 16px;
+    min-height: 100dvh;
+  }
+
+  .brandLogo {
+    width: 60px;
+    height: 60px;
+  }
+
+  .formCard {
+    max-width: 100%;
+    padding: 1rem;
+  }
+}

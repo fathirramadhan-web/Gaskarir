@@ -1241,3 +1241,17 @@
   width: 100%;
   margin-top: 1rem;
 }
+
+/* ─── Mobile grid collapses ─── */
+@media (max-width: 640px) {
+  .jobTitleRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .topBarReview {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}

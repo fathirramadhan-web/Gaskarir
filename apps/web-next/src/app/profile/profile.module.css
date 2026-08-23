@@ -710,3 +710,10 @@
     max-height: 92vh;
   }
 }
+
+
+@media (max-width: 640px) {
+  .skillTabGroup {
+    grid-template-columns: 1fr;
+  }
+}

@@ -413,3 +413,12 @@
     font-size: 3.5rem;
   }
 }
+
+
+@media (max-width: 480px) {
+  .actionBtn {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+}
