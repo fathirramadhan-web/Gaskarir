@@ -1350,4 +1350,36 @@
   .jobMetaGrid {
     grid-template-columns: 1fr;
   }
+
+  .page { padding-bottom: 1.5rem; }
+
+  /* Top bar: compact on mobile so brand/title don't wrap off-screen */
+  .topBar { padding: 0.9rem 1rem; }
+  .brand { font-size: 0.95rem; left: 0.9rem; position: static; }
+  .title { font-size: 0.95rem; margin: 0 auto; text-align: center; padding: 0 2.5rem 0 0; }
+  .closeBtn { font-size: 1.2rem; right: 0.9rem; left: auto; }
+
+  /* Summary grid already collapses, but force-card single column fix */
+  .topSummaryGrid .summaryItem { min-width: 0; }
+
+  /* Test overview cards: stack header on narrow screens, badge wrap */
+  .neoCardHeader { flex-wrap: wrap; gap: 0.6rem; }
+  .neoCardHeader > div { min-width: 0; }
+  .metaBadge { white-space: nowrap; font-size: 0.7rem; padding: 0.2rem 0.45rem; }
+
+  /* Choice grid was using styles.grid (undefined) -> 1 col */
+  .grid2 { grid-template-columns: 1fr; gap: 1rem; }
+
+  /* Bottom nav already stacks, reinforce full-width buttons */
+  .bottomNav { gap: 0.6rem; }
+  .btnBack, .btnNext { flex-basis: 100%; width: 100%; min-height: 44px; }
+
+  /* Timeline tighter on very narrow screens */
+  .stepLabel { font-size: 0.6rem; line-height: 1.1; }
+  .stepCircle { width: 30px; height: 30px; font-size: 1rem; }
+  .timelineLine, .timelineActiveLine { left: 14px; right: 14px; top: 15px; }
+  .stepItem { width: 60px; }
+
+  /* Warning/action spacing */
+  .warningBox, .tipsCard { padding: 0.8rem; font-size: 0.9rem; gap: 0.55rem; }
 }

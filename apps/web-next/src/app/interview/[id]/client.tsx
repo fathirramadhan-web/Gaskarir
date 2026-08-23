@@ -678,8 +678,9 @@ export default function InterviewSessionPage() {
     }
 
     // Attempt to append new question to local state before incrementing currentQ
+    // Skip if it already exists (server may return the existing row for this order)
     if (nextQuestionItem) {
-      setQuestions(prev => [...prev, nextQuestionItem])
+      setQuestions(prev => prev.some(q => q.id === nextQuestionItem!.id) ? prev : [...prev, nextQuestionItem])
     }
 
     // Re-evaluate if we have a next question using updated length if appended

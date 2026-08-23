@@ -115,7 +115,10 @@ export async function POST(
     })
     
     let nextQuestionData = null;
-    if (!isLastQuestion && feedback.nextQuestionText) {
+    // Hard cap: never insert beyond the configured question_count.
+    const maxOrder = Number((interview as unknown as { question_count?: number }).question_count) || 5;
+    const targetOrder = currentQuestionIndex + 2;
+    if (!isLastQuestion && feedback.nextQuestionText && targetOrder <= maxOrder) {
       let type = feedback.nextQuestionType || 'behavioral'
       let text = feedback.nextQuestionText
 

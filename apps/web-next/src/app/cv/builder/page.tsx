@@ -4,7 +4,7 @@ import React, { useState, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import styles from './builder.module.css'
-import { fetchApi } from '@/lib/fetch-api'
+import { fetchApi, fetchApiBlob } from '@/lib/fetch-api'
 import { SOFT_SKILLS, HARD_SKILLS, SOFTWARE_SKILLS } from './skills-data'
 
 interface PersonalInfo {
@@ -567,6 +567,19 @@ export default function CVBuilderPage() {
     if (!file) return
     const reader = new FileReader()
     reader.onload = () => autofillFromResume(String(reader.result || ''))
+    // PDF/DOCX/image are binary — text extraction garbles them. Read what we
+    // can as text; for binary docs, try the server-extracted resume flow later.
+    if (/\.(pdf|docx?|png|jpe?g)$/i.test(file.name)) {
+      setErrorModal({
+        title: t('Format Belum Didukung', 'Format Not Supported'),
+        message: t(
+          'Isi otomatis saat ini hanya membaca file teks (txt/md). Untuk PDF/DOCX, salin isinya ke kolom manual atau upload di fitur CV Analysis.',
+          'Autofill currently reads text files (txt/md) only. For PDF/DOCX, paste the content manually or upload via CV Analysis.'
+        ),
+      })
+      e.target.value = ''
+      return
+    }
     reader.readAsText(file)
     e.target.value = ''
   }
@@ -1266,9 +1279,8 @@ export default function CVBuilderPage() {
     if (!validateRequiredFields()) return
     setSaving(true)
     try {
-      const res = await fetch('/api/cv/builds', {
+      await fetchApi('/api/cv/builds', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: personalInfo.fullName ? `CV - ${personalInfo.fullName}` : 'Untitled CV',
           template,
@@ -1282,11 +1294,11 @@ export default function CVBuilderPage() {
           custom_sections: { languages: getLocalizedLanguagesPayload(), organizations, courses, achievements: getLocalizedAchievementsPayload(), socialMedias, extracurriculars, hobbies, portfolios, customItems },
         }),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || t('Gagal menyimpan', 'Failed to save'))
       try { localStorage.removeItem(DRAFT_KEY) } catch {}
-    } catch (err: any) {
-      setErrorModal({ title: t('Gagal', 'Error'), message: err.message })
+      // Saved — show success feedback
+      setErrorModal({ title: t('Berhasil', 'Success'), message: t('CV berhasil disimpan ke riwayat Anda.', 'CV saved to your history.') })
+    } catch (err: unknown) {
+      setErrorModal({ title: t('Gagal', 'Error'), message: err instanceof Error ? err.message : t('Terjadi kesalahan tak terduga.', 'Unexpected error.') })
     } finally {
       setSaving(false)
     }
@@ -1338,16 +1350,12 @@ export default function CVBuilderPage() {
     const controller = new AbortController()
     const timeoutId = window.setTimeout(async () => {
       try {
-        const res = await fetch('/api/cv/export/pdf', {
+        const blob = await fetchApiBlob('/api/cv/export/pdf', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(getCvExportPayload()),
           signal: controller.signal,
         })
 
-        if (!res.ok) throw new Error('PDF generation failed')
-
-        const blob = await res.blob()
         if (controller.signal.aborted || requestId !== pdfRequestRef.current) return
 
         const nextPdf = {
@@ -1397,9 +1405,8 @@ export default function CVBuilderPage() {
   async function handleDownloadDOCX() {
     if (!validateRequiredFields()) return
     try {
-      const res = await fetch('/api/cv/export/docx', {
+      const blob = await fetchApiBlob('/api/cv/export/docx', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           template,
           personalInfo,
@@ -1414,12 +1421,6 @@ export default function CVBuilderPage() {
         }),
       })
 
-      if (!res.ok) {
-        const json = await res.json()
-        throw new Error(json.error || t('Gagal membuat DOCX', 'Failed to create DOCX'))
-      }
-
-      const blob = await res.blob()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -1428,11 +1429,11 @@ export default function CVBuilderPage() {
       a.click()
       window.URL.revokeObjectURL(url)
       document.body.removeChild(a)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('DOCX generation failed:', err)
       setErrorModal({
         title: t('Gagal', 'Error'),
-        message: err.message || t('Gagal membuat DOCX. Pastikan file template sudah ada.', 'Failed to create DOCX. Make sure the template file exists.'),
+        message: err instanceof Error ? err.message : t('Gagal membuat DOCX. Pastikan file template sudah ada.', 'Failed to create DOCX. Make sure the template file exists.'),
       })
     }
   }
@@ -1852,7 +1853,7 @@ export default function CVBuilderPage() {
             <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', padding: '0.6rem', marginBottom: '1rem', border: '1.5px dashed #93c5fd', borderRadius: '10px', cursor: 'pointer', color: '#2563eb', fontWeight: 600, fontSize: '0.9rem' }}>
               <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>upload_file</span>
               {t('Upload CV lama (txt) untuk isi otomatis', 'Upload old CV (txt) to autofill')}
-              <input type="file" accept=".txt,.md,.csv,text/*" onChange={handleResumeFile} style={{ display: 'none' }} />
+              <input type="file" accept=".pdf,.doc,.docx,.txt,.md,image/*" onChange={handleResumeFile} style={{ display: 'none' }} />
             </label>
             <div className={styles.formGrid}>
               <div className={styles.formGroup}>
