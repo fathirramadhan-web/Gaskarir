@@ -58,6 +58,7 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
   // Internal ref to track the actual state of the recognition engine
   // This helps avoid "InvalidStateError: recognition has already started"
   const internalIsActiveRef = useRef(false)
+  const sessionConsumedIndexRef = useRef(0)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -75,11 +76,28 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
     recognition.lang = lang
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
-      let currentSessionTranscript = ''
-      for (let i = 0; i < event.results.length; i++) {
-        currentSessionTranscript += event.results[i][0].transcript
+      // Build transcript ONLY from final results, tracking which result indexes
+      // we've already consumed. event.results is cumulative across the session;
+      // re-reading everything each event (old behavior) duplicated phrases
+      // exponentially ("sayasaya mengharapkansaya mengharapkan...") and broke
+      // scoring. Interim results are shown but never merged into the base.
+      let finalized = ''
+      for (let i = sessionConsumedIndexRef.current; i < event.results.length; i++) {
+        const result = event.results[i]
+        if (result.isFinal) {
+          finalized += result[0].transcript + ' '
+          sessionConsumedIndexRef.current = i + 1
+        }
       }
-      const newTranscript = (accumulatedRef.current + ' ' + currentSessionTranscript).trim()
+      if (finalized) {
+        accumulatedRef.current = (accumulatedRef.current + ' ' + finalized).trim()
+      }
+      // Live view: committed finals + current interim tail
+      let interim = ''
+      for (let i = sessionConsumedIndexRef.current; i < event.results.length; i++) {
+        interim += event.results[i][0].transcript
+      }
+      const newTranscript = (accumulatedRef.current + ' ' + interim).trim()
       setTranscript(newTranscript)
       transcriptRef.current = newTranscript
     }
@@ -112,6 +130,7 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
     recognition.onend = () => {
       internalIsActiveRef.current = false
       accumulatedRef.current = transcriptRef.current
+      sessionConsumedIndexRef.current = 0
       
       // Auto-restart if we intended to keep recording (isRecordingRef is the intent)
       // BUT don't restart if there was a network error (let the UI handle retry)
@@ -194,6 +213,7 @@ export function useSpeechRecognition(lang: string = 'id-ID'): SpeechRecognitionH
 
   const resetTranscript = useCallback(() => {
     accumulatedRef.current = ''
+    sessionConsumedIndexRef.current = 0
     transcriptRef.current = ''
     setTranscript('')
   }, [])

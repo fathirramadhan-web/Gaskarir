@@ -219,6 +219,15 @@ Hasilkan ${opts.questionCount} pertanyaan yang ${opts.interviewType === 'behavio
         const lower = q.text.toLowerCase()
         return !techKeywords.some((kw) => lower.includes(kw))
       })
+      // Dedupe by normalized 25-char prefix — AI sometimes returns the same
+      // question twice.
+      const seen = new Set<string>()
+      const uniq: typeof questions = []
+      for (const q of questions) {
+        const key = q.text.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 25)
+        if (!seen.has(key)) { seen.add(key); uniq.push(q) }
+      }
+      questions = uniq
       // Top up from HR-only fallback list if the filter removed too many
       const hrPool = [
         'Ceritakan tentang latar belakang Anda dan apa yang membuat Anda tertarik pada posisi ini.',
@@ -232,6 +241,12 @@ Hasilkan ${opts.questionCount} pertanyaan yang ${opts.interviewType === 'behavio
         'Pernahkah Anda gagal mencapai target? Apa pelajaran yang Anda ambil?',
         'Kapan Anda bisa mulai bekerja, dan ada pertimbangan apa yang memengaruhi keputusan Anda?',
       ].map((text) => ({ text, type: 'behavioral' as const }))
+      // Shuffle the HR pool so top-ups vary between sessions instead of
+      // always starting from the same first item.
+      for (let i = hrPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[hrPool[i], hrPool[j]] = [hrPool[j], hrPool[i]]
+      }
       let poolIdx = 0
       while (questions.length < opts.questionCount && poolIdx < hrPool.length) {
         const candidate = hrPool[poolIdx]
