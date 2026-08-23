@@ -22,11 +22,13 @@ export class QuestionService {
     const rows = (data || []) as QuestionRow[]
 
     // Dedupe: legacy double-generation could insert two rows per order.
-    // Keep the LATEST row per question_order (created_at desc wins).
+    // Keep the EARLIEST row per question_order — that is the question the
+    // client already showed/spoke; later rows are dynamic-question duplicates
+    // and picking them caused display vs TTS vs example-answer mismatch.
     const byOrder = new Map<number, QuestionRow>()
     for (const row of rows) {
       const prev = byOrder.get(row.question_order)
-      if (!prev || (row.created_at ?? '') >= (prev.created_at ?? '')) {
+      if (!prev || (row.created_at ?? '') < (prev.created_at ?? '')) {
         byOrder.set(row.question_order, row)
       }
     }

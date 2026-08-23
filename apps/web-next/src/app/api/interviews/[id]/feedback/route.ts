@@ -119,35 +119,67 @@ export async function POST(
       let type = feedback.nextQuestionType || 'behavioral'
       let text = feedback.nextQuestionText
 
-      // HR/behavioral guard: force type and reject technical phrasing so a
-      // technical question never leaks into an HR interview.
+      // HR/behavioral guard: force type and reject clearly technical phrasing.
+      // NOTE: keep this filter NARROW — over-aggressive keywords caused every
+      // dynamic question to be replaced by the same static fallback (bug:
+      // Q3..Q5 identical). Only reject unambiguous technical questions.
       if (interview.interview_type === 'behavioral') {
         const techKeywords = [
-          'teknis', 'technical', 'kode', 'code', 'coding', 'framework',
-          'algoritma', 'algorithm', 'stack', 'database', 'api', 'deploy',
-          'debug', 'testing', 'test case', 'arsitektur', 'architecture',
-          'pipeline', 'model ai', 'machine learning', 'gemini', 'openai',
-          'llm', 'backend', 'frontend', 'refactor',
+          'kode', 'code', 'coding', 'framework', 'algoritma', 'algorithm',
+          'stack teknologi', 'database', 'deploy', 'debug', 'test case',
+          'arsitektur sistem', 'machine learning model', 'refactor',
+          'google gemini', 'openai api', 'llm',
         ]
         const lower = text.toLowerCase()
         const isTechnical =
-          techKeywords.some((kw) => lower.includes(kw)) || type === 'technical'
+          techKeywords.some((kw) => lower.includes(kw)) ||
+          type === 'technical' ||
+          type === 'situational'
         if (isTechnical) {
-          text = 'Bagaimana Anda menangani stres atau tekanan di tempat kerja? Ceritakan pengalaman pribadi Anda.'
-          type = 'behavioral'
-        } else {
-          type = 'behavioral'
+          // Ask the AI again with an explicit HR-only instruction instead of
+          // using a canned fallback (which made repeated questions).
+          try {
+            const retry = await generateAnswerFeedback({
+              jobTitle: interview.job_title,
+              questionText,
+              questionType,
+              transcript,
+              durationSeconds,
+              language: interview.language === 'en' ? 'en' : 'id',
+              generateNextQuestion: true,
+              interviewType: 'behavioral',
+              interviewStyle: undefined,
+              resumeText: undefined, // remove CV context: main drift source
+              previousQuestions: askedQuestions.concat(
+                '(REMINDER: next question MUST be a general HR topic: motivation, strengths/weaknesses, teamwork, stress handling, career goals. STRICTLY NO technical/situational questions.)'
+              ),
+            })
+            if (retry.nextQuestionText && retry.nextQuestionType !== 'technical') {
+              text = retry.nextQuestionText
+            }
+          } catch {
+            // keep original text if retry fails
+          }
         }
+        type = 'behavioral'
       }
 
-      // Insert the newly generated question into the database so it's persisted
-      const newQuestion = await QuestionService.addDynamicQuestion(
-        id,
-        currentQuestionIndex + 2, // 1-based order, so currentQ (0-based) + 2
-        text,
-        type
+      // Insert only if no question exists at this order yet (double-submit /
+      // StrictMode guard). If one exists, return it instead of duplicating.
+      const existingAtOrder = (await QuestionService.getQuestions(id)).find(
+        (q) => q.question_order === currentQuestionIndex + 2
       )
-      nextQuestionData = newQuestion
+      if (existingAtOrder) {
+        nextQuestionData = existingAtOrder
+      } else {
+        const newQuestion = await QuestionService.addDynamicQuestion(
+          id,
+          currentQuestionIndex + 2, // 1-based order, so currentQ (0-based) + 2
+          text,
+          type
+        )
+        nextQuestionData = newQuestion
+      }
     }
 
     return NextResponse.json({ 
