@@ -116,12 +116,35 @@ export async function POST(
     
     let nextQuestionData = null;
     if (!isLastQuestion && feedback.nextQuestionText) {
-      const type = feedback.nextQuestionType || 'behavioral'
+      let type = feedback.nextQuestionType || 'behavioral'
+      let text = feedback.nextQuestionText
+
+      // HR/behavioral guard: force type and reject technical phrasing so a
+      // technical question never leaks into an HR interview.
+      if (interview.interview_type === 'behavioral') {
+        const techKeywords = [
+          'teknis', 'technical', 'kode', 'code', 'coding', 'framework',
+          'algoritma', 'algorithm', 'stack', 'database', 'api', 'deploy',
+          'debug', 'testing', 'test case', 'arsitektur', 'architecture',
+          'pipeline', 'model ai', 'machine learning', 'gemini', 'openai',
+          'llm', 'backend', 'frontend', 'refactor',
+        ]
+        const lower = text.toLowerCase()
+        const isTechnical =
+          techKeywords.some((kw) => lower.includes(kw)) || type === 'technical'
+        if (isTechnical) {
+          text = 'Bagaimana Anda menangani stres atau tekanan di tempat kerja? Ceritakan pengalaman pribadi Anda.'
+          type = 'behavioral'
+        } else {
+          type = 'behavioral'
+        }
+      }
+
       // Insert the newly generated question into the database so it's persisted
       const newQuestion = await QuestionService.addDynamicQuestion(
         id,
         currentQuestionIndex + 2, // 1-based order, so currentQ (0-based) + 2
-        feedback.nextQuestionText,
+        text,
         type
       )
       nextQuestionData = newQuestion

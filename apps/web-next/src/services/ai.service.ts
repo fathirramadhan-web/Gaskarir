@@ -200,8 +200,48 @@ Hasilkan ${opts.questionCount} pertanyaan yang ${opts.interviewType === 'behavio
 
     const content = response.choices[0]?.message?.content || '{"questions": []}'
     const data = JSON.parse(content)
-    const questions: GeneratedQuestion[] = data.questions || []
-    
+    let questions: GeneratedQuestion[] = data.questions || []
+
+    // HARD ENFORCEMENT: for behavioral/HR interviews, reject any question the
+    // model labeled technical/situational AND filter technical phrasing that
+    // slips through mislabeled as behavioral (small models drift on technical
+    // job titles like "AI Engineer").
+    if (opts.interviewType === 'behavioral') {
+      const techKeywords = [
+        'teknis', 'technical', 'kode', 'code', 'coding', 'framework',
+        'algoritma', 'algorithm', 'stack', 'database', 'api', 'deploy',
+        'debug', 'testing', 'test case', 'arsitektur', 'architecture',
+        'pipeline', 'model ai', 'machine learning', 'integrasi gemini',
+        'google gemini', 'openai', 'llm', 'backend', 'frontend', 'refactor',
+      ]
+      questions = questions.filter((q) => {
+        if (q.type !== 'behavioral') return false
+        const lower = q.text.toLowerCase()
+        return !techKeywords.some((kw) => lower.includes(kw))
+      })
+      // Top up from HR-only fallback list if the filter removed too many
+      const hrPool = [
+        'Ceritakan tentang latar belakang Anda dan apa yang membuat Anda tertarik pada posisi ini.',
+        'Apa kelebihan dan kekurangan terbesar Anda menurut pengalaman Anda sendiri?',
+        'Ceritakan pengalaman Anda saat bekerja dalam tim yang memiliki pandangan berbeda. Bagaimana Anda menanganinya?',
+        'Bagaimana cara Anda menangani stres atau tekanan di tempat kerja?',
+        'Apa motivasi utama Anda dalam mencari pekerjaan baru saat ini?',
+        'Di mana Anda melihat diri Anda lima tahun ke depan?',
+        'Ceritakan saat Anda menerima kritik keras dari atasan. Bagaimana respons Anda?',
+        'Bagaimana Anda memprioritaskan pekerjaan saat deadline menumpuk?',
+        'Pernahkah Anda gagal mencapai target? Apa pelajaran yang Anda ambil?',
+        'Kapan Anda bisa mulai bekerja, dan ada pertimbangan apa yang memengaruhi keputusan Anda?',
+      ].map((text) => ({ text, type: 'behavioral' as const }))
+      let poolIdx = 0
+      while (questions.length < opts.questionCount && poolIdx < hrPool.length) {
+        const candidate = hrPool[poolIdx]
+        poolIdx += 1
+        if (!questions.some((q) => q.text === candidate.text)) {
+          questions.push(candidate)
+        }
+      }
+    }
+
     return questions.slice(0, opts.questionCount)
   } catch (error) {
     console.error('[AI] Failed to generate questions:', error)
